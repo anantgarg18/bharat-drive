@@ -31,6 +31,8 @@ var mirror_camera: Camera3D
 var mirror_enabled:=true
 var save_elapsed:=0.0
 var trip_km:=0.0
+const PROFILE:="user://real_ncr_profile.cfg"
+var profile_ready:=false
 
 func _ready() -> void:
 	Engine.max_fps = 30
@@ -80,6 +82,7 @@ func _ready() -> void:
 		car.save_path = "user://atlas_drive_v5.json"
 		add_child(car)
 		car.select_vehicle(19,2)
+		car.transmission.explicit_direction=true
 		var hits := atlas.search("Malviya Nagar Metro Station")
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))
@@ -92,6 +95,15 @@ func _ready() -> void:
 			var direction := atlas.graph.get_point_position(connected[0])-near
 			car.rotation.y = atan2(-direction.x,-direction.y)
 		car.position = Vector3(near.x,0.05,near.y)
+		var cfg:=ConfigFile.new()
+		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args()
+		if saved:
+			car.select_vehicle(clampi(int(cfg.get_value("drive","model",19)),0,Catalog.NAMES.size()-1),clampi(int(cfg.get_value("drive","paint",2)),0,Catalog.PAINTS.size()-1))
+			car.restore()
+			var restored:=Vector2(car.position.x,car.position.z)
+			if atlas.nearest(restored).distance_to(restored)>120.0:
+				car.position=Vector3(near.x,0.05,near.y)
+			trip_km=maxf(0.0,float(cfg.get_value("drive","trip",0.0)))
 		traffic=LocalTraffic.new()
 		traffic.atlas=atlas
 		traffic.player=car
@@ -106,11 +118,26 @@ func _ready() -> void:
 		add_child(camera)
 		setup_mirror()
 		world.update_around(car.position)
+		if saved:
+			weather=posmod(int(cfg.get_value("drive","weather",0))-1,4)
+			cycle_weather()
+			traffic_level=clampi(int(cfg.get_value("drive","traffic",1)),0,3)
+			traffic.set_density([0,16,24,8][traffic_level])
+			quality=posmod(int(cfg.get_value("drive","quality",1))-1,3)
+			toggle_quality()
+			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
+			car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
+			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
+			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
+				route_target=saved_dest
+				route=atlas.route(Vector2(car.position.x,car.position.z),route_target)
+				if not route.is_empty():dest_name=str(cfg.get_value("drive","name","Saved destination"))
 		update_camera(1.0)
 	screen = Screen.new()
 	screen.game = self
 	layer.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	profile_ready=loaded
 	if "--atlas-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture")
 
@@ -122,7 +149,7 @@ func _physics_process(delta: float) -> void:
 	save_elapsed+=delta
 	if save_elapsed>10.0:
 		save_elapsed=0.0
-		car.save_progress()
+		save_profile()
 	world.update_around(car.position)
 	traffic.tick(delta)
 	if cursor<route.size():
@@ -274,8 +301,29 @@ func toggle_quality() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if quality==0 else Viewport.MSAA_2X
 	light.shadow_enabled = quality!=0
 
+func save_profile() -> void:
+	if not profile_ready or not loaded:return
+	if "--atlas-preview" in OS.get_cmdline_user_args():return
+	car.save_progress()
+	var cfg:=ConfigFile.new()
+	cfg.set_value("drive","model",car.model)
+	cfg.set_value("drive","paint",car.paint_index)
+	cfg.set_value("drive","trip",trip_km)
+	cfg.set_value("drive","weather",weather)
+	cfg.set_value("drive","traffic",traffic_level)
+	cfg.set_value("drive","quality",quality)
+	cfg.set_value("drive","camera",camera_mode)
+	cfg.set_value("drive","destination",route_target)
+	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
+	cfg.set_value("drive","name",dest_name)
+	cfg.save(PROFILE)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if profile_ready:save_profile()
+
 func leave() -> void:
-	if loaded:car.save_progress()
+	if loaded:save_profile()
 	get_tree().change_scene_to_file("res://main.tscn")
 
 func capture() -> void:
