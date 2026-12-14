@@ -161,14 +161,28 @@ def main():
         if min(w,d)<2 or max(w,d)>250:continue
         u=(min(ux)+max(ux))/2;v=(min(uz)+max(uz))/2
         x=u*ca-v*sa;z=u*sa+v*ca;t=way.get('tags',{})
-        try:h=float(t.get('height',float(t.get('building:levels',3))*3.1))
-        except (ValueError,TypeError):h=9.3
+        # Honor measured height/levels where available; only vary unsurveyed defaults.
+        measured=False
+        try:
+            if t.get('height'):
+                h=float(str(t['height']).removesuffix(' m').strip());measured=True
+            elif t.get('building:levels'):
+                h=float(t['building:levels'])*3.1;measured=True
+        except (ValueError,TypeError):measured=False
+        if not measured:
+            kind=t.get('building','yes')
+            variation=abs(int(x*3+z*7))%5
+            if kind in ('garage','shed','roof','hut','kiosk'):h=3.2
+            elif kind in ('industrial','warehouse','retail','supermarket'):h=4.8+variation*0.55
+            elif kind in ('apartments','office','commercial','hotel'):h=(3+variation)*3.1
+            elif kind in ('house','residential','detached','terrace'):h=(1+variation%3)*3.1
+            else:h=(1+variation%3)*3.1 if w*d<180 else (2+variation%3)*3.1
         # Preserve actual mapped outline in local metre coordinates; retain old mass fallback.
         ring=p[:-1] if p[0]==p[-1] else p
         if len(ring)>96:
             ring=ring[::math.ceil(len(ring)/96)]
         outline=[[round(a-x,2),round(b-z,2)] for a,b in ring]
-        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2),round(-angle,5),outline,str(t.get("building","yes")),str(t.get("building:material",""))])
+        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2),round(-angle,5),outline,str(t.get("building","yes")),str(t.get("building:material","")),measured])
     if len(edges)<1000:raise ValueError('Insufficient real road data')
     # Keep largest undirected component for reliable navigation snaps, while retaining one-way edges.
     parent=list(range(len(nodes)))
@@ -184,7 +198,7 @@ def main():
     largest=Counter(roots).most_common(1)[0][0]
     routable=[i for i,r in enumerate(roots) if r==largest]
     # Publish derived database in unencrypted form alongside APK.
-    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values())}}
+    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values())}}
     (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
     print('ATLAS VERIFIED SOURCE',out['stats'])
 if __name__=='__main__':
