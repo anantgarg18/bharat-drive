@@ -20,6 +20,8 @@ var wheel_last := 0.0
 var analog_steer := 0.0
 var wheel_angle := 0.0
 var use_wheel := true
+var map_cache_pos:=Vector2(INF,INF)
+var map_segments: Array[Vector4]=[]
 var right_wheel := false
 var steering_response := 1
 const PREFS := "user://atlas_controls.cfg"
@@ -215,17 +217,26 @@ func _draw() -> void:
 	draw_arc(center,radius,0,TAU,64,Color(1,1,1,0.32),2,true)
 	var pos := Vector2(game.car.position.x,game.car.position.z)
 	var scale := radius/430.0
-	var tile := Vector2i(floori(pos.x/400),floori(pos.y/400))
-	for x in range(tile.x-1,tile.x+2):
-		for y in range(tile.y-1,tile.y+2):
-			var key := "%d,%d"%[x,y]
-			if not game.atlas.tiles.has(key):continue
-			for r in game.atlas.tiles[key]["r"]:
-				var a := center+(Vector2(float(r[0]),float(r[1]))-pos)*scale
-				var b := center+(Vector2(float(r[2]),float(r[3]))-pos)*scale
-				if a.distance_to(center)<radius and b.distance_to(center)<radius:draw_line(a,b,Color("607d8e"),1.3,true)
+	if not map_cache_pos.is_finite() or map_cache_pos.distance_to(pos)>35.0:
+		map_cache_pos=pos
+		map_segments.clear()
+		var tile:=Vector2i(floori(pos.x/400),floori(pos.y/400))
+		for x in range(tile.x-1,tile.x+2):
+			for y in range(tile.y-1,tile.y+2):
+				var key:="%d,%d"%[x,y]
+				if not game.atlas.tiles.has(key):continue
+				for r in game.atlas.tiles[key]["r"]:
+					var a:=Vector2(float(r[0]),float(r[1]))
+					var b:=Vector2(float(r[2]),float(r[3]))
+					if a.distance_squared_to(pos)<225000.0 or b.distance_squared_to(pos)<225000.0:
+						map_segments.append(Vector4(a.x,a.y,b.x,b.y))
+	for segment in map_segments:
+		var a:=center+(Vector2(segment.x,segment.y)-pos)*scale
+		var b:=center+(Vector2(segment.z,segment.w)-pos)*scale
+		if a.distance_squared_to(center)<radius*radius and b.distance_squared_to(center)<radius*radius:
+			draw_line(a,b,Color("607d8e"),1.3,true)
 	if not game.route.is_empty():
-		for i in range(maxi(0,game.cursor-1),game.route.size()-1):
+		for i in range(maxi(0,game.cursor-1),mini(game.route.size()-1,game.cursor+200)):
 			var a: Vector2=center+(game.route[i]-pos)*scale
 			var b: Vector2=center+(game.route[i+1]-pos)*scale
 			if a.distance_to(center)<radius and b.distance_to(center)<radius:draw_line(a,b,accent,4,true)
@@ -234,6 +245,7 @@ func _draw() -> void:
 		draw_line(center,center+dir*58,accent,3,true)
 	draw_circle(center,5,Color("ffe19c"))
 	label_at(Vector2(24,240),"© OpenStreetMap",11,Color.WHITE)
+	label_at(Vector2(24,255),"%d FPS  |  %s"%[Engine.get_frames_per_second(),["SMOOTH","BALANCED","ULTRA"][game.quality]],12,Color.WHITE)
 	if game.dest_name!="":
 		var r:=Rect2(size.x*0.5-177,18,354,50)
 		card(r,bg)
@@ -268,7 +280,7 @@ func draw_cockpit() -> void:
 	var info:=Vector2(w*0.5+103,h-66)
 	center_text(info-Vector2(0,10),"%.1f km"%float(game.trip_km),18,Color.WHITE)
 	center_text(info+Vector2(0,13),"TRIP",11,Color("b8c6ca"))
-	if game.mirror_enabled and is_instance_valid(game.mirror):
+	if game.mirror_enabled and game.quality>0 and is_instance_valid(game.mirror):
 		var r:=Rect2(w*0.5-126,81,252,78)
 		card(r.grow(5),Color("181d20"))
 		draw_set_transform(r.get_center(),0.0,Vector2(-1,1))
@@ -541,8 +553,11 @@ func open_settings() -> void:
 		steering_response=(steering_response+1)%3
 		save_controls()
 		open_settings())
-	add_button(grid,"Graphics / "+["LOW","BALANCED","ULTRA"][game.quality],func():
+	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","ULTRA"][game.quality],func():
 		game.toggle_quality()
+		open_settings())
+	add_button(grid,"Auto graphics / "+("ON" if game.adaptive_enabled else "OFF"),func():
+		game.adaptive_enabled=not game.adaptive_enabled
 		open_settings())
 	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
 		game.toggle_traffic()
