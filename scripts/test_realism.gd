@@ -169,6 +169,16 @@ func run_test() -> void:
 		push_error("Sky shader or mapped street data missing")
 		quit(1)
 		return
+	if game.pedestrians.people.size()!=32:
+		push_error("Pedestrian pool missing")
+		quit(1)
+		return
+	for i in range(12):game.pedestrians.tick(0.6)
+	if game.pedestrians.spawned<1:
+		push_error("No valid simulated sidewalk paths")
+		quit(1)
+		return
+	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
 	game.queue_free()
 	await process_frame
