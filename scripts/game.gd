@@ -108,6 +108,7 @@ func _ready() -> void:
 	layer.add_child(menu)
 	menu.resume_requested.connect(_resume)
 	menu.atlas_requested.connect(_open_atlas)
+	menu.atlas_vehicle_requested.connect(_open_atlas_vehicle)
 	menu.vehicle_requested.connect(_select_vehicle)
 	menu.mission_requested.connect(_start_mission)
 	menu.cancel_requested.connect(_cancel_mission)
@@ -271,6 +272,10 @@ func _switch_quality() -> void:
 	career.quality = quality
 	apply_quality()
 	career.save()
+
+func _open_atlas_vehicle(index: int,paint: int) -> void:
+	get_tree().set_meta("atlas_vehicle",[index,paint])
+	_open_atlas()
 
 func _open_atlas() -> void:
 	career.save()
