@@ -403,6 +403,7 @@ func capture_graphics() -> void:
 	# Captures a consistent 3D scene with real data, no mockup or postprocessing.
 	screen.close_panel()
 	traffic.tick(0.6)
+	choose_vehicle(0,3)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("atlas-graphics-day.png")
@@ -410,6 +411,10 @@ func capture_graphics() -> void:
 	update_camera(1.0)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("atlas-graphics-car.png")
+	choose_vehicle(15,5)
+	update_camera(1.0)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("atlas-graphics-offroad.png")
 	camera_mode=0
 	cycle_weather()
 	update_camera(1.0)
