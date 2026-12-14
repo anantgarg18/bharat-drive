@@ -125,6 +125,11 @@ func run_test() -> void:
 		push_error("Missing façade or junction geometry")
 		quit(1)
 		return
+	if game.world.facade_shaders.size()!=4 or game.world.collision_face_count<1:
+		push_error("Missing shader facade or footprint collision geometry")
+		quit(1)
+		return
+	print("PASS: facade shaders and footprint collision ",game.world.collision_face_count," triangles; elevated rail segments ",game.atlas.data.get("stats",{}).get("elevated_rail_segments",0))
 	print("PASS: edge-aligned facades and road joins ",game.world.facade_count," / ",game.world.road_join_count)
 	print("PASS: real footprint rendering and atlas scene, ",game.world.rendered_buildings," buildings in loaded chunks")
 	print("ASSET CHECK: tree=",game.world.tree_parts.size()," lamp=",game.world.lamp_parts.size()," shop=",game.world.shop_parts.size()," cart=",game.world.cart_parts.size()," car=",ResourceLoader.exists("res://assets/realism/CarConcept.glb"))
