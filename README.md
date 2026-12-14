@@ -51,3 +51,6 @@ Street detail pass: source road names displayed on generated signboards, lane co
 - https://www.netcarshow.com/ — public automotive styling and proportion reference.
 - https://www.vehicle-referenceimages.com/ — component and interior reference photography. See https://www.vehicle-referenceimages.com/terms and pricing. Do not scrape, redistribute, bundle photographs, or acquire paid downloads under the zero-budget constraint.
 - Use original meshes or individually verified redistribution-compatible 3D assets, with author, license and source attribution. Reference photographs are not game-ready 3D geometry. Manufacturer trademarks and design rights require separate consideration.
+
+## v0.8 driving-game interface
+Original UI inspired by the control simplicity of Dr. Driving (SUD Inc.), not copied artwork or branding. Real NCR has a touch-rotation wheel, separate textured pedals, circular speedometer, compact map, small action controls, and optional arrow steering. Home presents the 3D vehicle with play/free/career/garage actions; garage uses previous/next selection and colour swatches. Existing modes remain. Legacy fictional-city HUD receives matching wheel and pedal styling. Android touch and visuals require device validation.
