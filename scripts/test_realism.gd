@@ -276,6 +276,22 @@ func run_test() -> void:
 		quit(1)
 		return
 	print("PASS: map viewport segment clipping")
+	for viewport in [Vector2(800,400),Vector2(400,800),Vector2(500,500)]:
+		var extent:=Vector2(1600,2000)
+		var fitting: float=nav.fit_span(extent,viewport)
+		var scale_value: float=minf(viewport.x,viewport.y)*0.5/fitting
+		if extent.x*scale_value>viewport.x or extent.y*scale_value>viewport.y:
+			push_error("Route fit clips on narrow screen")
+			quit(1)
+			return
+	var original_span: float=nav.span
+	nav.zoom(NAN)
+	nav.zoom(-1.0)
+	if nav.span!=original_span:
+		push_error("Invalid zoom accepted")
+		quit(1)
+		return
+	print("PASS: route fit aspect ratios and invalid zoom guard")
 	nav.queue_free()
 	game.screen.large_controls=true
 	game.screen.layout()
