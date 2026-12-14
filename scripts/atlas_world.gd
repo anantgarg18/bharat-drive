@@ -23,6 +23,13 @@ var last_tile := Vector2i(99999,99999)
 var tree_scene: PackedScene
 var lamp_scene: PackedScene
 var tree_parts: Array = []
+var tree_low_parts: Array=[]
+var tree_lod_groups: Array[Node3D]=[]
+var lod_elapsed:=0.0
+var stream_peak_ms:=0.0
+var stream_total_ms:=0.0
+var stream_count:=0
+var stream_interval:=0.12
 var lamp_parts: Array = []
 var shop_parts: Array = []
 var cart_parts: Array = []
@@ -181,6 +188,7 @@ func _ready() -> void:
 	utility_mesh=make_mesh(Color("73776c"),"","",1.0)
 	grass_tuft_mesh=make_grass_tuft()
 	tree_parts=load_parts("res://assets/realism/tree.glb",5.5)
+	tree_low_parts=load_parts("res://assets/realism/tree_low.glb",5.5)
 	lamp_parts=load_parts("res://assets/realism/lamp.glb",6.8)
 	shop_parts=load_parts("res://assets/realism/shopfront.glb",3.0)
 	cart_parts=load_parts("res://assets/realism/foodcart.glb",2.35)
@@ -257,6 +265,10 @@ func load_parts(path: String,height: float) -> Array:
 	return out
 
 func update_around(pos: Vector3,immediate: bool=false) -> void:
+	lod_elapsed+=get_physics_process_delta_time()
+	if immediate or lod_elapsed>=0.35:
+		lod_elapsed=0.0
+		refresh_tree_lod(pos)
 	ground.position=Vector3(pos.x,-0.12,pos.z)
 	var tile:=Vector2i(floori(pos.x/400),floori(pos.z/400))
 	if tile!=last_tile or immediate:
@@ -282,7 +294,7 @@ func update_around(pos: Vector3,immediate: bool=false) -> void:
 			return
 	if not pending_chunks.is_empty():
 		stream_elapsed+=get_physics_process_delta_time()
-		if stream_elapsed>=0.12:
+		if stream_elapsed>=stream_interval:
 			stream_elapsed=0.0
 			load_next_chunk(pos)
 			if pending_chunks.is_empty():refresh_night_lights(pos)
@@ -294,7 +306,13 @@ func tile_distance(key: String,pos: Vector3) -> float:
 func load_next_chunk(pos: Vector3) -> void:
 	var key: String=pending_chunks.pop_front()
 	if atlas.tiles.has(key) and not chunks.has(key):
+		var started:=Time.get_ticks_usec()
 		chunks[key]=create_chunk(atlas.tiles[key],pos)
+		var elapsed:=float(Time.get_ticks_usec()-started)/1000.0
+		stream_peak_ms=maxf(stream_peak_ms,elapsed)
+		stream_total_ms+=elapsed
+		stream_count+=1
+		stream_interval=clampf(elapsed/1000.0*3.0,0.12,0.35)
 
 func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal: Vector3) -> void:
 	for p in [a,b,c,a,c,d]:
@@ -475,7 +493,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 								var factor:=0.65+float(posmod(int(q.x+q.z)+blade,6))*0.09
 								tufts.append(Transform3D(Basis(Vector3.UP,float(blade)*1.7)*Basis.from_scale(Vector3.ONE*factor),q+Vector3(0,0.06,0)))
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if clear and not tree_parts.is_empty() and scanned_trees.size()<[18,42,90][quality_level] and tree_pos.distance_to(origin)<[100.0,190.0,350.0][quality_level]:
+					if clear and not tree_parts.is_empty() and scanned_trees.size()<tree_budget(false) and tree_pos.distance_to(origin)<[100.0,190.0,350.0][quality_level]:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
 					elif clear and tree_parts.is_empty():
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
@@ -601,10 +619,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,metal_mesh,frames,true)
 	for t in data.get("trees",[]):
 		var tp:=Vector3(float(t[0]),0,float(t[1]))
-		if not tree_parts.is_empty() and scanned_trees.size()<[22,48,100][quality_level]:
+		if not tree_parts.is_empty() and scanned_trees.size()<tree_budget(true):
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
 	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
-	instance_parts(root,tree_parts,scanned_trees)
+	instance_tree_lod(root,scanned_trees,origin)
 	camera_vegetation(root,scanned_trees)
 	batch(root,foliage_mesh,trees,false)
 	batch(root,shrub_mesh,shrubs,false)
@@ -872,7 +890,7 @@ func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transfor
 				if not Geometry2D.is_point_in_polygon(q,ring) or not atlas.clear_street_point(q,0.7):continue
 				var p:=Vector3(q.x,0,q.y)
 				var scale:=0.72+float(posmod(int(q.x+q.y),5))*0.10
-				if not tree_parts.is_empty() and scanned.size()<[18,42,90][quality_level] and p.distance_to(origin)<[100.0,190.0,350.0][quality_level]:
+				if not tree_parts.is_empty() and scanned.size()<tree_budget(false) and p.distance_to(origin)<[100.0,190.0,350.0][quality_level]:
 					scanned.append(Transform3D(Basis(Vector3.UP,float(posmod(int(q.x),17)))*Basis.from_scale(Vector3.ONE*scale),p))
 				elif tree_parts.is_empty():
 					trunks.append(Transform3D(Basis.from_scale(Vector3(0.25,2.9,0.25)*scale),p+Vector3(0,1.45*scale,0)))
@@ -1125,3 +1143,54 @@ func make_building_sign(root: Node3D,name: String,t: Transform3D) -> void:
 	label.outline_size=1
 	label.position.z=0.038
 	node.add_child(label)
+
+# Spatially grouped tree models: high detail near the car, simpler original meshes farther away.
+func tree_budget(mapped: bool) -> int:
+	if tree_low_parts.is_empty():return [22,48,100][quality_level] if mapped else [18,42,90][quality_level]
+	return [38,78,125][quality_level] if mapped else [32,68,110][quality_level]
+
+func instance_tree_lod(root: Node3D,transforms: Array[Transform3D],origin: Vector3) -> void:
+	if tree_low_parts.is_empty():
+		instance_parts(root,tree_parts,transforms)
+		return
+	var cells: Dictionary={}
+	for t in transforms:
+		var key:=Vector2i(floori(t.origin.x/80.0),floori(t.origin.z/80.0))
+		if not cells.has(key):cells[key]=[]
+		cells[key].append(t)
+	for key in cells:
+		var cell:=Node3D.new()
+		root.add_child(cell)
+		cell.position=Vector3(float(key.x)*80.0+40.0,0,float(key.y)*80.0+40.0)
+		var local: Array[Transform3D]=[]
+		for t in cells[key]:
+			var copy: Transform3D=t
+			copy.origin-=cell.position
+			local.append(copy)
+		var high:=Node3D.new()
+		var low:=Node3D.new()
+		cell.add_child(high)
+		cell.add_child(low)
+		if quality_level>0:instance_parts(high,tree_parts,local)
+		for part in tree_low_parts:
+			var combined: Array[Transform3D]=[]
+			for t in local:combined.append(t*part[1])
+			batch(low,part[0],combined,false,part[2])
+		tree_lod_groups.append(cell)
+		set_tree_lod(cell,origin)
+
+func set_tree_lod(cell: Node3D,pos: Vector3) -> void:
+	var high:=cell.get_child(0) as Node3D
+	var low:=cell.get_child(1) as Node3D
+	var distance:=cell.global_position.distance_to(pos)
+	var cutoff: float=[0.0,85.0,145.0][quality_level]
+	var use_high:=quality_level>0 and distance<cutoff+(12.0 if high.visible else -12.0)
+	high.visible=use_high
+	low.visible=not use_high
+
+func refresh_tree_lod(pos: Vector3) -> void:
+	for i in range(tree_lod_groups.size()-1,-1,-1):
+		var cell:=tree_lod_groups[i]
+		if not is_instance_valid(cell) or cell.is_queued_for_deletion():
+			tree_lod_groups.remove_at(i)
+		else:set_tree_lod(cell,pos)
