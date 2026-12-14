@@ -51,6 +51,8 @@ var rail_pillar_mesh: BoxMesh
 var entrance_mesh: BoxMesh
 var landscaped_trees:=0
 var street_detail_count:=0
+var commercial_fronts:=0
+var facade_style_counts: Array[int]=[0,0,0,0,0,0,0]
 var signal_housing: BoxMesh
 var signal_red: BoxMesh
 var signal_amber: BoxMesh
@@ -101,6 +103,16 @@ func _ready() -> void:
 		facade.set_shader_parameter("surface_tex",tex)
 		facade_colors.append(facade)
 		facade_shaders.append(facade)
+	for style in range(1,4):
+		var extra:=facade_shaders[style-1].duplicate() as ShaderMaterial
+		extra.set_shader_parameter("architecture",float(style))
+		if style==1:
+			extra.set_shader_parameter("wall_tint",Color("879caa"))
+			extra.set_shader_parameter("glass_tint",Color("263e50"))
+		elif style==2:extra.set_shader_parameter("wall_tint",Color("d2c5b0"))
+		else:extra.set_shader_parameter("wall_tint",Color("a3a19a"))
+		facade_shaders.append(extra)
+		facade_colors.append(extra)
 	rail_mesh=make_mesh(Color("aaa9a0"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
 	rail_pillar_mesh=make_mesh(Color("96958c"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
 	entrance_mesh=make_mesh(Color("34626a"),"","",1)
@@ -283,8 +295,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var trims: Array[Transform3D]=[]
 	var masses: Array[Transform3D]=[]
 	var wall_groups: Array[SurfaceTool]=[]
-	var wall_counts: Array[int]=[0,0,0,0]
-	for i in range(4):
+	var wall_counts: Array[int]=[0,0,0,0,0,0,0]
+	for i in range(facade_colors.size()):
 		var surface:=SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		wall_groups.append(surface)
@@ -376,16 +388,27 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var angle:=float(b[5]) if b.size()>5 else 0.0
 		var basis:=Basis(Vector3.UP,angle)
 		var group:=posmod(int(p.x+p.z),4)
-		if b.size()>8 and String(b[8]).contains("brick"):group=2
+		var building_kind:=String(b[7]) if b.size()>7 else "yes"
+		var material_tag:=String(b[8]) if b.size()>8 else ""
+		if material_tag.contains("brick"):group=2
+		if material_tag.contains("glass") or building_kind in ["office","commercial","hotel"] and size.y>=15.0:group=4
+		elif building_kind in ["retail","supermarket","commercial"]:group=5
+		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
 		if valid_footprint:
 			has_geometry=true
 			wall_counts[group]+=1
+			facade_style_counts[group]+=1
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
-		if p.distance_to(origin)<(165.0 if quality_level==2 else 105.0) and facade_count<18000:
+		if group<4 and p.distance_to(origin)<(165.0 if quality_level==2 else 105.0) and facade_count<18000:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
+		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0):
+			var frontage:=streetfront_transform(b,p,data["r"])
+			if not frontage.is_empty():
+				shops.append(frontage["transform"])
+				commercial_fronts+=1
 		# Preserve collision for nearby structures; oriented bounding boxes approximate irregular footprints.
 		if not valid_footprint:
 			var shape:=BoxShape3D.new()
@@ -405,7 +428,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		collision_face_count+=int(collision.size()/3.0)
 	root.set_meta("facades",windows.size()+warm_windows.size())
 	if has_geometry:
-		for i in range(4):
+		for i in range(facade_colors.size()):
 			if wall_counts[i]>0:commit_surface(root,wall_groups[i],facade_colors[i])
 		commit_surface(root,roofs,roof_mesh.material)
 		rendered_buildings+=data["b"].size()
@@ -752,3 +775,41 @@ func build_street_details(root: Node3D,data: Dictionary,origin: Vector3) -> void
 	batch(root,signal_red,red,false)
 	batch(root,signal_amber,amber,false)
 	batch(root,signal_green,green,false)
+
+# Align generic retail props to a footprint edge facing a nearby real road.
+# No claim that an untagged building is an actual shop.
+func streetfront_transform(b: Array,p: Vector3,roads: Array) -> Dictionary:
+	if b.size()<7 or b[6].size()<3:return {}
+	var ring:=PackedVector2Array()
+	for raw in b[6]:ring.append(Vector2(float(raw[0])+p.x,float(raw[1])+p.z))
+	if ring.size()>2 and ring[0].distance_to(ring[ring.size()-1])<0.1:ring.remove_at(ring.size()-1)
+	if ring.size()<3:return {}
+	if Geometry2D.is_polygon_clockwise(ring):ring.reverse()
+	var best: Dictionary={}
+	var score:=-INF
+	for i in range(ring.size()):
+		var a:=ring[i]
+		var c:=ring[(i+1)%ring.size()]
+		var length:=a.distance_to(c)
+		if length<3.8:continue
+		var tangent:=(c-a).normalized()
+		var outward:=Vector2(tangent.y,-tangent.x)
+		var mid:=(a+c)*0.5
+		for r in roads:
+			var ra:=Vector2(float(r[0]),float(r[1]))
+			var rb:=Vector2(float(r[2]),float(r[3]))
+			if ra.distance_to(rb)<0.2:continue
+			var foot:=Geometry2D.get_closest_point_to_segment(mid,ra,rb)
+			var offset:=foot-mid
+			var distance:=offset.length()
+			var clearance:=distance-float(r[4])*0.5
+			if distance<0.2 or clearance<2.0 or clearance>15.0:continue
+			if outward.dot(offset.normalized())<0.72:continue
+			var value:=-clearance+minf(length,15.0)*0.20
+			if value<=score:continue
+			var scale:=clampf(length/5.8,0.65,1.0)
+			var point:=mid+outward*0.20
+			var yaw:=atan2(outward.x,outward.y)
+			best={"transform":Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(Vector3.ONE*scale),Vector3(point.x,0,point.y))}
+			score=value
+	return best
