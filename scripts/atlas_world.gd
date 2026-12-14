@@ -55,6 +55,8 @@ var service_parts: Array=[]
 var module_count:=0
 var pending_chunks: Array[String]=[]
 var stream_elapsed:=0.0
+var last_prefetch:=Vector2i(99999,99999)
+var prefetch_count:=0
 var facade_count:=0
 var road_join_count:=0
 var railing_mesh: BoxMesh
@@ -264,30 +266,44 @@ func load_parts(path: String,height: float) -> Array:
 	print("REALISM IMPORTED MODEL ",path," mesh parts ",out.size())
 	return out
 
-func update_around(pos: Vector3,immediate: bool=false) -> void:
+# Keep the current neighbourhood resident and prefetch one neighbouring strip
+# before crossing a tile boundary. No simultaneous construction of a whole strip.
+func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZERO) -> void:
 	lod_elapsed+=get_physics_process_delta_time()
 	if immediate or lod_elapsed>=0.35:
 		lod_elapsed=0.0
 		refresh_tree_lod(pos)
 	ground.position=Vector3(pos.x,-0.12,pos.z)
 	var tile:=Vector2i(floori(pos.x/400),floori(pos.z/400))
-	if tile!=last_tile or immediate:
+	var ahead:=tile
+	if not immediate and motion.length()>3.0:
+		var predict:=pos+motion.normalized()*clampf(motion.length()*3.0,40.0,105.0)
+		var future:=Vector2i(floori(predict.x/400),floori(predict.z/400))
+		# Limit speculative work to a single cardinal neighbour.
+		if future.x!=tile.x and (future.y==tile.y or absf(motion.x)>=absf(motion.z)):
+			ahead.x=tile.x+signi(future.x-tile.x)
+		elif future.y!=tile.y:
+			ahead.y=tile.y+signi(future.y-tile.y)
+	if tile!=last_tile or ahead!=last_prefetch or immediate:
 		last_tile=tile
-		pending_chunks.clear()
+		last_prefetch=ahead
 		var needed: Dictionary={}
 		var radius:=2 if quality_level==2 else 1
-		for x in range(tile.x-radius,tile.x+radius+1):
-			for z in range(tile.y-radius,tile.y+radius+1):
-				var key:="%d,%d"%[x,z]
-				if not atlas.tiles.has(key):continue
-				needed[key]=true
-				if not chunks.has(key):pending_chunks.append(key)
+		for center in [tile,ahead]:
+			for x in range(center.x-radius,center.x+radius+1):
+				for z in range(center.y-radius,center.y+radius+1):
+					var key:="%d,%d"%[x,z]
+					if atlas.tiles.has(key):needed[key]=true
+		pending_chunks.clear()
+		for key in needed:
+			if not chunks.has(key):pending_chunks.append(key)
 		for key in chunks.keys():
 			if not needed.has(key):
 				facade_count=maxi(0,facade_count-int(chunks[key].get_meta("facades",0)))
 				chunks[key].queue_free()
 				chunks.erase(key)
 		pending_chunks.sort_custom(func(a: String,b: String):return tile_distance(a,pos)<tile_distance(b,pos))
+		if ahead!=tile:prefetch_count+=1
 		if immediate:
 			while not pending_chunks.is_empty():load_next_chunk(pos)
 			refresh_night_lights(pos)
