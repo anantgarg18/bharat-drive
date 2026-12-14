@@ -239,6 +239,36 @@ func run_test() -> void:
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
+	# Check all three control sizes and handedness for non-overlapping primary controls.
+	game.screen.use_wheel=true
+	for mode in range(3):
+		game.screen.control_size=mode
+		for mirror_layout in [false,true]:
+			game.screen.right_wheel=mirror_layout
+			game.screen.layout()
+			var wheel_rect: Rect2=game.screen.buttons["wheel"]
+			var gas_rect: Rect2=game.screen.buttons["gas"]
+			var brake_rect: Rect2=game.screen.buttons["brake"]
+			if wheel_rect.intersects(gas_rect) or wheel_rect.intersects(brake_rect) or gas_rect.intersects(brake_rect):
+				push_error("Primary control overlap")
+				quit(1)
+				return
+			if mode==1 and (wheel_rect.size.x<250.0 or gas_rect.size.x<120.0 or brake_rect.size.x<140.0):
+				push_error("Large controls below target size")
+				quit(1)
+				return
+	game.screen.control_size=1
+	game.screen.right_wheel=false
+	game.screen.layout()
+	var pedal_rect: Rect2=game.screen.buttons["gas"]
+	game.screen.touch(98,pedal_rect.get_center())
+	game.screen.drag(98,Vector2(pedal_rect.end.x+8,pedal_rect.get_center().y))
+	if not game.screen.held("gas"):
+		push_error("Pedal touch tolerance failed")
+		quit(1)
+		return
+	game.screen.release(98)
+	print("PASS: large touch controls, mirrored layout and pedal tolerance")
 	var before_pos: Vector3=game.car.position
 	var before_world: Node3D=game.world
 	game.choose_vehicle(6,0)
