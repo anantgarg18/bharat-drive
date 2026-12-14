@@ -21,6 +21,31 @@ func run_test() -> void:
 	if game.route.is_empty():
 		quit(1)
 		return
+	game.screen.close_panel()
+	game.screen.layout()
+	var wheel: Rect2=game.screen.buttons["wheel"]
+	var center:=wheel.get_center()
+	game.screen.touch(7,center+Vector2(0,-80))
+	game.screen.drag(7,center+Vector2(80,0))
+	if absf(game.screen.analog_steer)<0.5:
+		push_error("Wheel rotation input failed")
+		quit(1)
+		return
+	var pedal: Rect2=game.screen.buttons["gas"]
+	game.screen.touch(8,pedal.get_center())
+	if not game.screen.held("gas"):
+		push_error("Simultaneous accelerator input failed")
+		quit(1)
+		return
+	game.screen.release(7)
+	game.screen.release(8)
+	if game.screen.analog_steer!=0.0 or game.screen.held("gas"):
+		quit(1)
+		return
+	game.screen.open_garage()
+	await process_frame
+	game.screen.close_panel()
+	print("PASS: game-style wheel, simultaneous pedal and garage UI")
 	game.traffic.tick(0.6)
 	if game.traffic.cars.size()!=24:
 		quit(1)
