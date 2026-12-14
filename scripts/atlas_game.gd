@@ -89,7 +89,7 @@ func _ready() -> void:
 		car.rotation.y=float(spawn["yaw"])
 		car.position=Vector3(near.x,0.05,near.y)
 		var cfg:=ConfigFile.new()
-		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args()
+		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args() and not "--graphics-preview" in OS.get_cmdline_user_args()
 		if saved:
 			car.select_vehicle(clampi(int(cfg.get_value("drive","model",19)),0,Catalog.NAMES.size()-1),clampi(int(cfg.get_value("drive","paint",2)),0,Catalog.PAINTS.size()-1))
 			car.restore()
@@ -219,12 +219,33 @@ func update_camera(delta: float) -> void:
 	if camera_mode==1:offset=Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
 	elif camera_mode==2:offset=Vector3(0,dimensions.y*0.70,-dimensions.z*0.48)
 	elif camera_mode==3:offset=Vector3(dimensions.z*1.1,dimensions.y+1.8,dimensions.z*0.7)
-	camera.global_position = camera.global_position.lerp(car.global_transform*offset,minf(delta*8.0,1.0))
+	var desired:=car.global_transform*offset
+	if camera_mode in [0,3]:
+		var anchor:=car.global_position+Vector3(0,dimensions.y*0.8,0)
+		if camera_mode==3:
+			var other:=car.global_transform*Vector3(-offset.x,offset.y,offset.z)
+			var checked:=camera_clearance(anchor,desired)
+			var alternate:=camera_clearance(anchor,other)
+			desired=alternate if alternate.distance_squared_to(anchor)>checked.distance_squared_to(anchor) else checked
+		else:desired=camera_clearance(anchor,desired)
+		camera.global_position=camera_clearance(anchor,camera.global_position.lerp(desired,minf(delta*8.0,1.0)))
+	else:camera.global_position=desired
 	var target:=Vector3(0,dimensions.y*0.60,-9)
 	if camera_mode==1:target=Vector3(offset.x,offset.y,-20)
 	elif camera_mode==3:target=Vector3(0,dimensions.y*0.5,0)
 	camera.look_at(car.global_transform*target,Vector3.UP)
 	update_mirror()
+
+func camera_clearance(anchor: Vector3,desired: Vector3) -> Vector3:
+	if anchor.distance_squared_to(desired)<0.01:return desired
+	var space:=get_world_3d().direct_space_state
+	var query:=PhysicsRayQueryParameters3D.create(anchor,desired,1)
+	query.hit_back_faces=true
+	var hit:=space.intersect_ray(query)
+	if hit.is_empty():return desired
+	var point: Vector3=hit["position"]
+	var distance:=maxf(0.45,anchor.distance_to(point)-0.35)
+	return anchor+(desired-anchor).normalized()*distance
 
 func toggle_camera() -> void:
 	camera_mode = (camera_mode+1)%4
@@ -328,7 +349,7 @@ func apply_renderer_features() -> void:
 
 func save_profile() -> void:
 	if not profile_ready or not loaded:return
-	if "--atlas-preview" in OS.get_cmdline_user_args():return
+	if "--atlas-preview" in OS.get_cmdline_user_args() or "--graphics-preview" in OS.get_cmdline_user_args():return
 	car.save_progress()
 	var cfg:=ConfigFile.new()
 	cfg.set_value("drive","model",car.model)
@@ -413,6 +434,7 @@ func capture_graphics() -> void:
 	screen.close_panel()
 	traffic.tick(0.6)
 	for i in range(8):pedestrians.tick(0.6)
+	await get_tree().physics_frame
 	choose_vehicle(0,3)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -433,6 +455,7 @@ func capture_graphics() -> void:
 	var places:=atlas.search("New Colony Gurugram")
 	if not places.is_empty():
 		spawn_place(places[0])
+		await get_tree().physics_frame
 		for i in range(8):pedestrians.tick(0.6)
 		camera_mode=0
 		update_camera(1.0)
