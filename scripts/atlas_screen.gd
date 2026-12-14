@@ -251,9 +251,12 @@ func draw_cockpit() -> void:
 	# Instrument fascia for all cars; not an exact manufacturer cabin.
 	var w:=size.x
 	var h:=size.y
-	var dash_y:=h*0.78
+	var dash_y:=h*0.83
 	draw_colored_polygon(PackedVector2Array([Vector2(0,dash_y-22),Vector2(w*0.22,dash_y-45),Vector2(w*0.78,dash_y-45),Vector2(w,dash_y-22),Vector2(w,h),Vector2(0,h)]),Color(0.035,0.041,0.047,0.95))
 	draw_line(Vector2(0,dash_y-21),Vector2(w,dash_y-21),Color("62696a"),3,true)
+	# Keep the windshield clear; generic narrow pillars instead of clipping the imported shell.
+	draw_colored_polygon(PackedVector2Array([Vector2(0,0),Vector2(w*0.035,0),Vector2(w*0.075,dash_y-24),Vector2(0,dash_y)]),Color(0.055,0.065,0.073,0.94))
+	draw_colored_polygon(PackedVector2Array([Vector2(w,0),Vector2(w*0.965,0),Vector2(w*0.925,dash_y-24),Vector2(w,dash_y)]),Color(0.055,0.065,0.073,0.94))
 	draw_line(Vector2(w*0.32,dash_y+8),Vector2(w*0.68,dash_y+8),Color("91999b"),2,true)
 	var rpm_center:=Vector2(w*0.5-103,h-66)
 	draw_circle(rpm_center,43,Color("101719"),true,-1,true)
