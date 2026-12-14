@@ -42,6 +42,12 @@ var nav_elapsed:=0.0
 var frame_stats_elapsed:=0.0
 var last_draw_calls:=0
 var last_triangles:=0
+var benchmark_active:=false
+var benchmark_elapsed:=0.0
+var benchmark_frames:=PackedFloat32Array()
+var benchmark_result: Dictionary={}
+var benchmark_peak_draws:=0
+var benchmark_peak_primitives:=0
 var light: DirectionalLight3D
 var mirror: SubViewport
 var mirror_camera: Camera3D
@@ -161,6 +167,45 @@ func _ready() -> void:
 		call_deferred("capture")
 	elif "--graphics-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture_graphics")
+
+func start_benchmark() -> void:
+	benchmark_active=true
+	benchmark_elapsed=0.0
+	benchmark_frames.clear()
+	benchmark_peak_draws=0
+	benchmark_peak_primitives=0
+	screen.notice="Performance recording: drive normally for 15 seconds"
+
+func _process(delta: float) -> void:
+	if not benchmark_active or not loaded or not is_instance_valid(screen) or screen.panel_open:return
+	benchmark_elapsed+=delta
+	benchmark_frames.append(delta*1000.0)
+	benchmark_peak_draws=maxi(benchmark_peak_draws,last_draw_calls)
+	benchmark_peak_primitives=maxi(benchmark_peak_primitives,last_triangles)
+	if benchmark_elapsed>=15.0:
+		benchmark_active=false
+		benchmark_result=summarize_frames(benchmark_frames)
+		benchmark_result["profile"]=["Smooth","Balanced","Ultra"][quality]
+		benchmark_result["renderer"]=RenderingServer.get_current_rendering_method()
+		benchmark_result["target_fps"]=target_fps
+		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
+		benchmark_result["peak_primitives"]=benchmark_peak_primitives
+		benchmark_result["final_scale"]=live_scale
+		var file:=FileAccess.open("user://performance_report.json",FileAccess.WRITE)
+		if file:file.store_string(JSON.stringify(benchmark_result))
+		screen.notice="Performance: %.1f FPS average | %.1f ms p95"%[benchmark_result["mean_fps"],benchmark_result["p95_ms"]]
+		print("DEVICE PERFORMANCE REPORT ",benchmark_result)
+
+func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
+	if samples.is_empty():return {"mean_fps":0.0,"p95_ms":0.0,"hitches":0,"frames":0}
+	var ordered:=samples.duplicate()
+	ordered.sort()
+	var total:=0.0
+	var hitches:=0
+	for ms in ordered:
+		total+=ms
+		if ms>=50.0:hitches+=1
+	return {"mean_fps":1000.0*float(ordered.size())/maxf(1.0,total),"p95_ms":ordered[clampi(ceili(float(ordered.size())*0.95)-1,0,ordered.size()-1)],"hitches":hitches,"frames":ordered.size()}
 
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
@@ -387,6 +432,8 @@ func cycle_weather() -> void:
 	var road:=world.road_mesh.material as StandardMaterial3D
 	road.roughness=0.42 if weather==3 else 0.86
 	road.albedo_color=Color("737b80") if weather==3 else Color("969897")
+	(world.concrete_road_mesh.material as StandardMaterial3D).roughness=0.57 if weather==3 else 0.86
+	(world.earth_road_mesh.material as StandardMaterial3D).albedo_color=Color("86755d") if weather==3 else Color("ab9477")
 
 func spawn_place(p: Array) -> void:
 	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0)
