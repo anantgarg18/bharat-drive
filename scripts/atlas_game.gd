@@ -462,6 +462,15 @@ func capture_graphics() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-graphics-gurugram.png")
+	for index in [2,11,22]:
+		var source:=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
+		if not ResourceLoader.exists(source):continue
+		choose_vehicle(index,1)
+		camera_mode=3
+		update_camera(1.0)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-daily-%d.png"%index)
 	camera_mode=0
 	cycle_weather()
 	update_camera(1.0)
