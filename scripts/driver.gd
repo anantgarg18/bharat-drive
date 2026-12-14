@@ -20,6 +20,8 @@ var steer_smoothed := 0.0
 var engine_audio: AudioStreamPlayer3D
 var shell: Node3D
 var wheels: Array[Node3D] = []
+var contact_shadow: MeshInstance3D
+const Contact=preload("res://scripts/contact_shadow.gd")
 const SAVE_FILE := "user://drive_v1.json"
 var save_path := SAVE_FILE
 var speed_cap := 300.0
@@ -67,6 +69,10 @@ func select_vehicle(index: int, paint: int) -> void:
 		shell.remove_child(child)
 		child.queue_free()
 	wheels = Art.fleet(shell,model,Catalog.PAINTS[paint_index])
+	if is_instance_valid(contact_shadow):
+		remove_child(contact_shadow)
+		contact_shadow.queue_free()
+	contact_shadow=Contact.make(self,Catalog.SIZES[model])
 	build_signal_lamps()
 	collision_shape.size = Catalog.SIZES[model]
 	collision_node.position.y = Catalog.SIZES[model].y*0.5+0.025
