@@ -35,5 +35,5 @@ func _initialize() -> void:
 			push_error("Vehicle speed test failed")
 			quit(1)
 			return
-	print("PASS: 50 jobs and ten vehicles")
+	print("PASS: 50 jobs and twenty-four vehicles")
 	quit(0)

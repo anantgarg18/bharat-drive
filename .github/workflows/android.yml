@@ -92,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --path . --script res://scripts/test_career.gd 2>&1 | tee career.log
-          grep -F "PASS: 50 jobs and ten vehicles" career.log
+          grep -F "PASS: 50 jobs and twenty-four vehicles" career.log
       - name: Exercise integrated scene and menus
         shell: bash
         run: |

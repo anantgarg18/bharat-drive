@@ -132,17 +132,17 @@ func rebuild() -> void:
 		button(content,"CAREER MODE  /  Earn rewards and progress",func():
 			play_mode_requested.emit(false)
 			open_page(2))
-		button(content,"GARAGE  /  10 vehicle classes",func():open_page(1))
+		button(content,"GARAGE  /  24 vehicle classes",func():open_page(1))
 		button(content,"CONTINUE CURRENT MODE",func():resume_requested.emit())
 		button(content,"RECOVERY  /  return to starting point",func():
 			reset_requested.emit()
 			resume_requested.emit())
 		content.add_child(make_label("No Internet required. Progress is saved locally.",16,Color("b8cbdc")))
 	elif tab==1:
-		content.add_child(make_label("Select vehicle and finish  /  10 models, 12 colours",27))
+		content.add_child(make_label("Select vehicle and finish  /  24 models, 12 colours",27))
 		garage_preview(content)
 		var grid := GridContainer.new()
-		grid.columns = 2
+		grid.columns = 3
 		grid.add_theme_constant_override("h_separation",10)
 		grid.add_theme_constant_override("v_separation",9)
 		content.add_child(grid)

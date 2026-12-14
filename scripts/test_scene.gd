@@ -24,7 +24,7 @@ func run_test() -> void:
 		quit(1)
 		return
 	game._open_menu()
-	for i in range(10):
+	for i in range(24):
 		game._select_vehicle(i,i%12)
 		if game.car.model!=i or game.car.wheels.is_empty():
 			push_error("Garage vehicle selection failed")

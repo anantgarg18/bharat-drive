@@ -24,3 +24,5 @@ OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright . 
 Real NCR has a simplified search/garage/menu interface and freely selectable existing fictional vehicles. No actual branded models have been licensed or included. Navigation respects basic one-way tags but not complex turn restrictions or live traffic; geometry is flat and not a real driving guide. Selected road material is 4K if download succeeds, not guaranteed 4K display.
 
 Primary offline data source: BBBike NewDelhi regional PBF (https://download.bbbike.org/osm/bbbike/NewDelhi/), clipped to the stated corridor. Full mapped vehicle-accessible road classes within that corridor; detailed building masses near both endpoint neighborhoods. The largest connected road component is used for route snapping.
+
+24 original drivable vehicle designs: 14 additional silhouettes spanning city hatchbacks, crossovers, MPVs, off-roaders, electric sedans, luxury limousines, grand tourers, track and supercars. All fictional names, no claimed licensed manufacturer likenesses. Maximum programmed speed remains 300 km/h.
