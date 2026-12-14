@@ -389,6 +389,11 @@ func run_test() -> void:
 		push_error("Land batch count exceeds source polygons")
 		quit(1)
 		return
+	if game.world.shutter_mesh==null or game.world.shop_sign_mesh==null or game.world.entrance_step_mesh==null:
+		push_error("Street frontage materials unavailable")
+		quit(1)
+		return
+	print("PASS: bounded street frontage materials; generated ",game.world.frontage_count)
 	print("PASS: batched terrain and tagged roof geometry ",game.world.land_batches," / ",game.world.rendered_land,"; pitched roofs ",game.world.pitched_roofs)
 	print("PASS: vegetation LOD and stream statistics ",game.world.tree_low_parts.size()," parts; ",game.world.stream_count," chunks")
 	print("PASS: source surface tags and frame statistics ",game.atlas.data["stats"].get("tagged_road_surfaces",0)," / ",game.world.source_surface_count)
