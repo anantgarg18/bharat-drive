@@ -93,7 +93,7 @@ func spawn(index: int) -> void:
 		var angle:=rng.randf_range(-0.4,0.4) if index<8 else rng.randf_range(-PI,PI)
 		var distance:=float(32+index*13)+rng.randf_range(-4.0,12.0) if index<8 else rng.randf_range(40.0,230.0)
 		var near:=p+heading.rotated(angle)*distance
-		var a:=atlas.graph.get_closest_point(near)
+		var a:=atlas.closest_node(near)
 		if a<0:continue
 		var links:=atlas.graph.get_point_connections(a)
 		if links.is_empty():continue
@@ -133,7 +133,7 @@ func tick(dt: float) -> void:
 	if not is_instance_valid(player):return
 	refresh_lanes()
 	respawn_timer+=dt
-	var spawn_budget:=2
+	var spawn_budget:=1 if OS.has_feature("android") else 2
 	for i in range(cars.size()):
 		var car:=cars[i]
 		var r:=records[i]
