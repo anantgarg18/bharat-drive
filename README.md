@@ -83,3 +83,5 @@ Seven architectural shader profiles, including separate glass office, retail and
 
 ## v0.15 Street life
 Original low-poly articulated pedestrian figures (32 pooled; 8–32 active by quality), bounded simulated sidewalk walking and clothing variation. Spatial clearance index checks road and building boundaries for pedestrians and new roadside greenery. Green strips, shrubs and additional trees; façade weathering uses world-space material variation. No actual pedestrian or vegetation census and no photorealistic people claim. Actual location renders include a second Gurugram capture. Existing modes and previous releases preserved.
+
+Visual QA from Build 41: camera collision ray avoids building walls; side camera selects the less obstructed side. Startup prefers mapped wider roads when available. Detailed tree model receives a larger near-field budget; primitive tree fallback used only if the imported model is absent. Optional CC0 sparse_grass material (https://polyhaven.com/a/sparse_grass) for verges/green areas. Camera collision has a synthetic wall test; GPU and physical device verification remain necessary.
