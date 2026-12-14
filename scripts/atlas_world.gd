@@ -3,6 +3,11 @@ const Atlas = preload("res://scripts/atlas_data.gd")
 var atlas: Atlas
 var chunks: Dictionary = {}
 var road_mesh: BoxMesh
+var concrete_road_mesh: BoxMesh
+var earth_road_mesh: BoxMesh
+var source_surface_count:=0
+var source_sidewalk_count:=0
+var named_building_count:=0
 var wall_mesh: BoxMesh
 var alt_wall_mesh: BoxMesh
 var roof_mesh: BoxMesh
@@ -75,7 +80,10 @@ var grass_tuft_mesh: ArrayMesh
 var utility_mesh: BoxMesh
 
 func _ready() -> void:
-	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",4.0)
+	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",7.0)
+	(road_mesh.material as StandardMaterial3D).normal_scale=0.18
+	concrete_road_mesh=make_mesh(Color("b1a99a"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
+	earth_road_mesh=make_mesh(Color("ab9477"),"res://assets/realism/ground_color.jpg" if ResourceLoader.exists("res://assets/realism/ground_color.jpg") else "res://assets/ground.png","",3.0)
 	wall_mesh = make_mesh(Color("ada79b"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
 	alt_wall_mesh = make_mesh(Color("a99c87"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
 	roof_mesh = make_mesh(Color("82786e"),"res://assets/stone.png","",5.0)
@@ -317,6 +325,7 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,co
 		var uv2: Array[Vector2]=[Vector2.ZERO,Vector2(length,0),Vector2(length,h),Vector2(0,h)]
 		for n in [0,1,2,0,2,3]:
 			st.set_normal(normal)
+			st.set_color(building_tint(b,p))
 			st.set_uv(uv[n])
 			st.set_uv2(uv2[n])
 			st.add_vertex(corners[n])
@@ -337,6 +346,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
 	add_child(root)
 	var roads: Array[Transform3D]=[]
+	var concrete_roads: Array[Transform3D]=[]
+	var earth_roads: Array[Transform3D]=[]
 	var lines: Array[Transform3D]=[]
 	var walks: Array[Transform3D]=[]
 	var trees: Array[Transform3D]=[]
@@ -365,12 +376,15 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var balcony_rails: Array[Transform3D]=[]
 	var parapets: Array[Transform3D]=[]
 	var joins: Array[Transform3D]=[]
+	var concrete_joins: Array[Transform3D]=[]
+	var earth_joins: Array[Transform3D]=[]
 	var road_endpoints: Dictionary={}
 	var streetlight_positions: Array[Vector3]=[]
 	var warm_windows: Array[Transform3D]=[]
 	var awnings: Array[Transform3D]=[]
 	var conditioners: Array[Transform3D]=[]
 	var named_roads: Dictionary={}
+	var local_named_buildings:=0
 	var curb_breaks: Array[Transform3D]=[]
 	var frames: Array[Transform3D]=[]
 	var trims: Array[Transform3D]=[]
@@ -388,16 +402,22 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	for r in data["r"]:
 		for p in [Vector2(float(r[0]),float(r[1])),Vector2(float(r[2]),float(r[3]))]:
 			var key:=Vector2i(roundi(p.x*2.0),roundi(p.y*2.0))
-			var e: Array=road_endpoints.get(key,[0,0.0,p])
+			var e: Array=road_endpoints.get(key,[0,0.0,p,0])
 			e[0]=int(e[0])+1
-			e[1]=maxf(float(e[1]),float(r[4]))
+			if float(r[4])>=float(e[1]):
+				e[1]=float(r[4])
+				e[3]=road_surface_class(String(r[9]) if r.size()>9 else "")
 			road_endpoints[key]=e
 	for e in road_endpoints.values():
 		if int(e[0])<2:continue
 		var p: Vector2=e[2]
 		var width:=float(e[1])
-		joins.append(Transform3D(Basis.from_scale(Vector3(width,0.056,width)),Vector3(p.x,-0.002,p.y)))
-	road_join_count+=joins.size()
+		var patch:=Transform3D(Basis.from_scale(Vector3(width,0.056,width)),Vector3(p.x,-0.002,p.y))
+		match int(e[3]):
+			1:concrete_joins.append(patch)
+			2:earth_joins.append(patch)
+			_:joins.append(patch)
+	road_join_count+=joins.size()+concrete_joins.size()+earth_joins.size()
 	var has_geometry:=false
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
@@ -412,11 +432,22 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var lanes:=clampi(int(r[8]),1,8) if r.size()>8 else 2
 		var center:=(a+b)*0.5
 		var basis:=Basis(Vector3.UP,yaw)
-		roads.append(Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length+0.35)),center))
+		var road_tag:=String(r[9]) if r.size()>9 else ""
+		var surface_class:=road_surface_class(road_tag)
+		if road_tag!="":source_surface_count+=1
+		var road_transform:=Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length+0.35)),center)
+		match surface_class:
+			1:concrete_roads.append(road_transform)
+			2:earth_roads.append(road_transform)
+			_:roads.append(road_transform)
+		var sidewalk:=int(r[10]) if r.size()>10 else -1
+		if sidewalk>=0:source_sidewalk_count+=1
 		var side_dir:=Vector3(-direction.z,0,direction.x)
 		if width>=5.0 and not road_type.contains("motorway") and not road_type.contains("link"):
 			for side in [-1.0,1.0]:
 				var sign_side:=float(side)
+				var bit:=1 if sign_side<0.0 else 2
+				if sidewalk>=0 and (sidewalk & bit)==0:continue
 				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(a.x*2.0),roundi(a.z*2.0))][0])>=3 else 0.0
 				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(b.x*2.0),roundi(b.z*2.0))][0])>=3 else 0.0
 				var walk_length:=maxf(0.2,length-cut_a-cut_b)
@@ -469,7 +500,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 					else:
 						frames.append(Transform3D(Basis.from_scale(Vector3(0.12,6.2,0.12)),lp+Vector3(0,3.1,0)))
 						frames.append(Transform3D(basis*Basis.from_scale(Vector3(1.5,0.13,0.22)),lp+Vector3(0,6.1,0)))
-		if width>=8.0:
+		if width>=8.0 and surface_class!=2:
 			var count:=maxi(1,int(length/8.0))
 			for i in range(count):
 				var p:=a.lerp(b,(float(i)+0.5)/float(count))
@@ -520,6 +551,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				shops.append(frontage["transform"])
 				commercial_fronts+=1
 		# Preserve collision for nearby structures; oriented bounding boxes approximate irregular footprints.
+		if b.size()>10 and String(b[10])!="" and local_named_buildings<3 and p.distance_to(origin)<115.0:
+			var front:=streetfront_transform(b,p,data["r"])
+			if not front.is_empty():
+				var placement: Transform3D=front["transform"]
+				make_building_sign(root,String(b[10]),placement)
+				local_named_buildings+=1
+				named_building_count+=1
 		if not valid_footprint:
 			var shape:=BoxShape3D.new()
 			shape.size=size
@@ -544,6 +582,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		rendered_buildings+=data["b"].size()
 	batch(root,road_mesh,roads,false)
 	batch(root,road_mesh,joins,false)
+	batch(root,concrete_road_mesh,concrete_roads,false)
+	batch(root,concrete_road_mesh,concrete_joins,false)
+	batch(root,earth_road_mesh,earth_roads,false)
+	batch(root,earth_road_mesh,earth_joins,false)
 	batch(root,line_mesh,lines,false)
 	batch(root,wall_mesh,masses,true)
 	batch(root,sidewalk_mesh,walks,false)
@@ -1049,3 +1091,37 @@ func attach_facade_modules(b: Array,p: Vector3,size: Vector3,roads: Array,balcon
 			else:services.append(t)
 			count+=1
 	return count
+
+func road_surface_class(value: String) -> int:
+	var name:=value.to_lower()
+	if name.begins_with("concrete") or name in ["paving_stones","sett","cobblestone","paved"]:return 1 if name!="paved" else 0
+	if name in ["unpaved","ground","dirt","earth","sand","gravel","fine_gravel","compacted","mud","grass"]:return 2
+	return 0
+
+func building_tint(b: Array,p: Vector3) -> Color:
+	if b.size()>12 and String(b[12])!="":
+		var tint:=Color.from_string(String(b[12]),Color(0,0,0,0))
+		if tint.a>0.0:
+			return Color.WHITE.lerp(tint,0.48)
+	var variation:=0.87+float(posmod(int(p.x*5+p.z*7),18))*0.012
+	return Color(variation,variation,variation)
+
+func make_building_sign(root: Node3D,name: String,t: Transform3D) -> void:
+	# Text is sourced from the building's actual OSM name. Physical sign is illustrative.
+	var node:=Node3D.new()
+	root.add_child(node)
+	node.position=t.origin+Vector3(0,2.5,0)
+	node.basis=t.basis.orthonormalized()
+	var sign:=MeshInstance3D.new()
+	var box:=BoxMesh.new()
+	box.size=Vector3(clampf(float(name.length())*0.085,1.2,3.8),0.35,0.06)
+	sign.mesh=box
+	sign.material_override=sign_mesh.material
+	node.add_child(sign)
+	var label:=Label3D.new()
+	label.text=name.left(40)
+	label.font_size=42
+	label.pixel_size=0.0031
+	label.outline_size=1
+	label.position.z=0.038
+	node.add_child(label)
