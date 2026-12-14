@@ -415,6 +415,10 @@ func capture_graphics() -> void:
 	update_camera(1.0)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("atlas-graphics-offroad.png")
+	choose_vehicle(21,4)
+	update_camera(1.0)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("atlas-graphics-wedge.png")
 	camera_mode=0
 	cycle_weather()
 	update_camera(1.0)
