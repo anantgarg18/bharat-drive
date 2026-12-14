@@ -24,7 +24,7 @@ func _ready() -> void:
 		add_child(body)
 		var color: Color=[Color("c8c9c9"),Color("354456"),Color("9a3732"),Color("837b70"),Color("d3d9d5")][i%5]
 		var model: int=[2,11,22,6,1,8,3,10,7,4,5,12][i%12]
-		var high_detail:=i<3
+		var high_detail:=i<3 and not OS.has_feature("android")
 		var wheel_nodes:=Art.fleet(body,model,color,high_detail)
 		if body.has_node("ImportedDailyVehicle"):detailed_count+=1
 		preload("res://scripts/contact_shadow.gd").make(body,Catalog.SIZES[model])
@@ -133,6 +133,7 @@ func tick(dt: float) -> void:
 	if not is_instance_valid(player):return
 	refresh_lanes()
 	respawn_timer+=dt
+	var spawn_budget:=2
 	for i in range(cars.size()):
 		var car:=cars[i]
 		var r:=records[i]
@@ -142,7 +143,9 @@ func tick(dt: float) -> void:
 			r["a"]=-1
 			continue
 		if int(r["a"])<0 or car.position.distance_to(player.position)>400.0:
-			if respawn_timer>0.5:spawn(i)
+			if respawn_timer>0.5 and spawn_budget>0:
+				spawn_budget-=1
+				spawn(i)
 			continue
 		var local_player:=car.to_local(player.global_position)
 		var desired:=float(r["target_speed"])
