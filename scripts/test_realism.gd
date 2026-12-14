@@ -116,6 +116,11 @@ func run_test() -> void:
 	game.toggle_photo()
 	game.orbit_photo(0.3)
 	game.toggle_photo()
+	if game.world.facade_count<1 or game.world.road_join_count<1:
+		push_error("Missing façade or junction geometry")
+		quit(1)
+		return
+	print("PASS: edge-aligned facades and road joins ",game.world.facade_count," / ",game.world.road_join_count)
 	print("PASS: real footprint rendering and atlas scene, ",game.world.rendered_buildings," buildings in loaded chunks")
 	print("ASSET CHECK: tree=",game.world.tree_parts.size()," lamp=",game.world.lamp_parts.size()," shop=",game.world.shop_parts.size()," cart=",game.world.cart_parts.size()," car=",ResourceLoader.exists("res://assets/realism/CarConcept.glb"))
 	game.queue_free()
