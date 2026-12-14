@@ -1,5 +1,6 @@
 extends Node3D
 const Art=preload("res://scripts/vehicle_art.gd")
+const Catalog=preload("res://scripts/catalog.gd")
 const Atlas=preload("res://scripts/atlas_data.gd")
 var atlas: Atlas
 var player: Node3D
@@ -21,13 +22,13 @@ func _ready() -> void:
 		var model: int=[1,2,3,6,8,10,11,12][i%8]
 		var wheel_nodes:=Art.fleet(body,model,color)
 		var shape:=BoxShape3D.new()
-		shape.size=Vector3(1.8,1.45,3.8)
+		shape.size=Catalog.SIZES[model]
 		var col:=CollisionShape3D.new()
 		col.shape=shape
-		col.position.y=0.75
+		col.position.y=Catalog.SIZES[model].y*0.5
 		body.add_child(col)
 		cars.append(body)
-		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"wheels":wheel_nodes})
+		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":wheel_nodes})
 		body.visible=false
 		body.collision_layer=0
 
@@ -54,7 +55,8 @@ func spawn(index: int) -> void:
 	records[index]["a"]=a
 	records[index]["b"]=b
 	records[index]["progress"]=0.0
-	records[index]["speed"]=rng.randf_range(6.0,13.0)
+	records[index]["target_speed"]=rng.randf_range(6.0,13.0)
+	records[index]["speed"]=float(records[index]["target_speed"])
 	cars[index].visible=true
 	cars[index].collision_layer=4
 	place(index)
@@ -74,8 +76,16 @@ func tick(dt: float) -> void:
 			if respawn_timer>0.5:spawn(i)
 			continue
 		var local_player:=car.to_local(player.global_position)
-		var stopped:=absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -14.0
-		if not stopped:
+		var desired:=float(r["target_speed"])
+		if absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -20.0:
+			desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
+		for j in range(density):
+			if i==j or not cars[j].visible:continue
+			var rel:=car.to_local(cars[j].global_position)
+			if absf(rel.x)<2.3 and rel.z<0.0 and rel.z> -16.0:
+				desired=minf(desired,maxf(0.0,(-rel.z-6.0)*0.70))
+		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
+		if float(r["speed"])>0.02:
 			r["progress"]=float(r["progress"])+float(r["speed"])*dt
 			var a:=int(r["a"])
 			var b:=int(r["b"])
