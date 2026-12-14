@@ -80,3 +80,6 @@ Verified source GLB metadata identifies individual FL/FR/RL/RR tyre and wheel-pa
 
 ## v0.14 District visual variation
 Seven architectural shader profiles, including separate glass office, retail and industrial surfaces selected from mapped tags where present. Restored placement of existing openly licensed shopfront assets along selected nearby road-facing footprint edges. Unknown building uses are artistic estimates, not claims about real businesses. Initial spawn prefers denser mapped streets near Malviya Nagar instead of a wide but sparse road; one-way restrictions are respected. No real-city photogrammetry yet.
+
+## v0.15 Street life
+Original low-poly articulated pedestrian figures (32 pooled; 8–32 active by quality), bounded simulated sidewalk walking and clothing variation. Spatial clearance index checks road and building boundaries for pedestrians and new roadside greenery. Green strips, shrubs and additional trees; façade weathering uses world-space material variation. No actual pedestrian or vegetation census and no photorealistic people claim. Actual location renders include a second Gurugram capture. Existing modes and previous releases preserved.
