@@ -128,6 +128,10 @@ static func build(parent: Node3D, paint: Color) -> Array[Node3D]:
 	return wheels
 
 static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
+	var source_path:=external_car_path(index)
+	if source_path!="" and ResourceLoader.exists(source_path):
+		var imported_model:=collect_car(parent,index,paint,source_path)
+		if not imported_model.is_empty():return imported_model
 	if index == 0:
 		return build(parent,paint)
 	if index==9:
@@ -426,3 +430,63 @@ static func concept_car(parent: Node3D,paint: Color) -> Array[Node3D]:
 		wheels.append(placeholder)
 	print("REALISM IMPORTED CONCEPT CAR; wheel pivots ",wheels.size())
 	return wheels
+
+# Collect Cars by drcollect, CC BY 4.0, original +Z nose, adapted to Godot -Z.
+static func external_car_path(index: int) -> String:
+	match index:
+		0:return "res://assets/realism/collect_hypercar.glb"
+		15:return "res://assets/realism/collect_rally.glb"
+		21:return "res://assets/realism/collect_wedge.glb"
+	return ""
+
+static func collect_car(parent: Node3D,index: int,paint: Color,path: String) -> Array[Node3D]:
+	var packed:=load(path) as PackedScene
+	if packed==null:return []
+	var model_root:=packed.instantiate() as Node3D
+	if model_root==null:return []
+	var boxes: Array[AABB]=[]
+	model_bounds(model_root,Transform3D.IDENTITY,boxes)
+	if boxes.is_empty():
+		model_root.free()
+		return []
+	var bounds:=boxes[0]
+	for b in boxes:bounds=bounds.merge(b)
+	if bounds.size.z<0.1 or bounds.size.y<0.1:
+		model_root.free()
+		return []
+	var fit:=Catalog.SIZES[index]
+	var scale:=fit.z/bounds.size.z
+	var pivot:=Node3D.new()
+	pivot.name="ImportedCollectVehicle"
+	parent.add_child(pivot)
+	pivot.rotation.y=PI
+	pivot.add_child(model_root)
+	model_root.scale=Vector3.ONE*scale
+	model_root.position=Vector3(-bounds.get_center().x*scale,-bounds.position.y*scale,-bounds.get_center().z*scale)
+	repaint_collect(model_root,paint)
+	var wheels: Array[Node3D]=[]
+	# The source meshes may have baked origins. Do not rotate mesh nodes with unknown pivots.
+	# Until the rig is verified, a harmless dummy is used, leaving the imported wheels static.
+	var placeholder:=Node3D.new()
+	pivot.add_child(placeholder)
+	wheels.append(placeholder)
+	print("IMPORTED COLLECT VEHICLE ",index," ",path)
+	return wheels
+
+static func repaint_collect(node: Node3D,paint: Color) -> void:
+	if node is MeshInstance3D and node.mesh!=null:
+		for i in range(node.mesh.get_surface_count()):
+			var source: Material=node.mesh.surface_get_material(i)
+			if not source is StandardMaterial3D:continue
+			var n:=source.resource_name.to_lower()
+			if n.contains("paint") or n.contains("body") or n.contains("coachwork"):
+				var m:=source.duplicate() as StandardMaterial3D
+				m.albedo_color=paint
+				m.metallic=0.35
+				m.roughness=0.26
+				m.clearcoat_enabled=true
+				m.clearcoat=0.55
+				m.clearcoat_roughness=0.22
+				node.set_surface_override_material(i,m)
+	for child in node.get_children():
+		if child is Node3D:repaint_collect(child,paint)
