@@ -19,7 +19,7 @@ func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE if small_map else MOUSE_FILTER_STOP
 	clip_contents=not small_map
 	resized.connect(queue_redraw)
-	if is_instance_valid(game):world_center=vehicle_position()
+	if is_instance_valid(game) and game.loaded:world_center=vehicle_position()
 
 func vehicle_position() -> Vector2:
 	return Vector2(game.car.position.x,game.car.position.z)
@@ -175,7 +175,7 @@ func _draw() -> void:
 	var route_lines: Array[PackedVector2Array]=[]
 	if game.route.size()>1:
 		var start:=maxi(0,game.cursor-1)
-		var stop:=mini(start+120,game.route.size()-1) if small_map else game.route.size()-1
+		var stop: int=mini(start+120,game.route.size()-1) if small_map else game.route.size()-1
 		for i in range(start,stop):
 			route_lines.append(PackedVector2Array([game.route[i],game.route[i+1]]))
 		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("10222d"),7.0)
