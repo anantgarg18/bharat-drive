@@ -20,6 +20,10 @@ var lamp_scene: PackedScene
 var tree_parts: Array = []
 var lamp_parts: Array = []
 var shop_parts: Array = []
+var balcony_parts: Array=[]
+var cage_parts: Array=[]
+var service_parts: Array=[]
+var module_count:=0
 var cart_parts: Array = []
 var details := true
 var rendered_buildings := 0
@@ -169,6 +173,9 @@ func _ready() -> void:
 	tree_parts=load_parts("res://assets/realism/tree.glb",5.5)
 	lamp_parts=load_parts("res://assets/realism/lamp.glb",6.8)
 	shop_parts=load_parts("res://assets/realism/shopfront.glb",3.0)
+	balcony_parts=load_parts("res://assets/realism/facade_balcony.glb",3.0)
+	cage_parts=load_parts("res://assets/realism/facade_cage.glb",3.0)
+	service_parts=load_parts("res://assets/realism/facade_services.glb",3.0)
 	cart_parts=load_parts("res://assets/realism/foodcart.glb",2.35)
 	ground=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
@@ -326,6 +333,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var fence_rails: Array[Transform3D]=[]
 	var lamps: Array[Transform3D]=[]
 	var shops: Array[Transform3D]=[]
+	var balcony_modules: Array[Transform3D]=[]
+	var cage_modules: Array[Transform3D]=[]
+	var service_modules: Array[Transform3D]=[]
 	var carts: Array[Transform3D]=[]
 	var windows: Array[Transform3D]=[]
 	var window_frames: Array[Transform3D]=[]
@@ -476,7 +486,11 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
-		if group<4 and p.distance_to(origin)<(165.0 if quality_level==2 else 105.0) and facade_count<18000:
+		var added_modules:=0
+		if valid_footprint and group<4 and size.y>=5.6 and p.distance_to(origin)<(200.0 if quality_level==2 else 135.0) and balcony_modules.size()+cage_modules.size()+service_modules.size()<60:
+			added_modules=attach_facade_modules(b,p,size,data["r"],balcony_modules,cage_modules,service_modules)
+			module_count+=added_modules
+		if group<4 and p.distance_to(origin)<(165.0 if quality_level==2 else 105.0) and facade_count<18000 and added_modules==0:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0):
 			var frontage:=streetfront_transform(b,p,data["r"])
@@ -540,6 +554,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,bark_mesh,trunks,false)
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
+	instance_parts(root,balcony_parts,balcony_modules)
+	instance_parts(root,cage_parts,cage_modules)
+	instance_parts(root,service_parts,service_modules)
 	instance_parts(root,cart_parts,carts)
 	build_transit(root,data,origin)
 	build_street_details(root,data,origin)
@@ -954,3 +971,59 @@ func make_grass_tuft() -> ArrayMesh:
 	mat.roughness=0.97
 	st.set_material(mat)
 	return st.commit()
+
+# Place authored facade modules along road-facing actual footprint edges.
+# Visual interpretation only; not a survey of architectural appearance.
+func attach_facade_modules(b: Array,p: Vector3,size: Vector3,roads: Array,balconies: Array[Transform3D],cages: Array[Transform3D],services: Array[Transform3D]) -> int:
+	if b.size()<7 or b[6].size()<3:return 0
+	if balcony_parts.is_empty() or cage_parts.is_empty() or service_parts.is_empty():return 0
+	var ring:=PackedVector2Array()
+	for raw in b[6]:ring.append(Vector2(float(raw[0])+p.x,float(raw[1])+p.z))
+	if ring.size()>2 and ring[0].distance_to(ring[ring.size()-1])<0.1:ring.remove_at(ring.size()-1)
+	if ring.size()<3:return 0
+	if Geometry2D.is_polygon_clockwise(ring):ring.reverse()
+	var best: Dictionary={}
+	var score:=-INF
+	for i in range(ring.size()):
+		var a:=ring[i]
+		var c:=ring[(i+1)%ring.size()]
+		var length:=a.distance_to(c)
+		if length<5.0:continue
+		var tangent:=(c-a).normalized()
+		var outward:=Vector2(tangent.y,-tangent.x)
+		var mid:=(a+c)*0.5
+		for r in roads:
+			var ra:=Vector2(float(r[0]),float(r[1]))
+			var rb:=Vector2(float(r[2]),float(r[3]))
+			if ra.distance_to(rb)<0.2:continue
+			var offset:=Geometry2D.get_closest_point_to_segment(mid,ra,rb)-mid
+			var distance:=offset.length()
+			var clearance:=distance-float(r[4])*0.5
+			if clearance<2.2 or clearance>20.0 or outward.dot(offset.normalized())<0.70:continue
+			var value:=minf(length,18.0)*0.20-clearance
+			if value>score:
+				score=value
+				best={"a":a,"tangent":tangent,"outward":outward,"length":length}
+	if best.is_empty():return 0
+	var length:=float(best["length"])
+	var start: Vector2=best["a"]
+	var tangent: Vector2=best["tangent"]
+	var outward: Vector2=best["outward"]
+	var floors:=clampi(int(size.y/3.0),2,5)
+	var storey:=size.y/float(floors)
+	var columns:=clampi(int(length/5.7),1,3)
+	var bay:=length/float(columns)
+	var count:=0
+	var yaw:=atan2(outward.x,outward.y)
+	for floor in range(1,mini(floors,4)):
+		for column in range(columns):
+			if count>=6:return count
+			var mode:=posmod(int(p.x+p.z)+column+floor*2,3)
+			var point:=start+tangent*(float(column)+0.5)*bay+outward*0.30
+			var scale:=Vector3(clampf(bay/6.5,0.65,1.05),clampf(storey/3.0,0.80,1.10),0.72)
+			var t:=Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(scale),Vector3(point.x,float(floor)*storey,point.y))
+			if mode==0:balconies.append(t)
+			elif mode==1:cages.append(t)
+			else:services.append(t)
+			count+=1
+	return count
