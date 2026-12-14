@@ -41,6 +41,15 @@ void fragment() {
 		base *= 0.80+0.20*sin(UV2.x*17.0);
 	}
 	float building_variant=hash2(floor(world_pos.xz/31.0));
+	// Inexpensive plaster bands, painted plinths and subtle brick joints.
+	float plinth=1.0-smoothstep(0.48,0.58,UV2.y);
+	base=mix(base,base*vec3(0.72,0.77,0.76),plinth*0.44);
+	float course=fract(UV2.y/0.24);
+	float joint=1.0-smoothstep(0.02,0.10,min(course,1.0-course));
+	float brickrow=floor(UV2.y/0.24);
+	float brick=fract(UV2.x/0.47+mod(brickrow,2.0)*0.5);
+	joint=max(joint,(1.0-smoothstep(0.02,0.06,min(brick,1.0-brick))));
+	base=mix(base,base*0.77,joint*0.35*step(0.87,building_variant)*(1.0-step(0.5,architecture)));
 	// Low-cost architectural variation without new draw calls.
 	if (architecture < 0.5 && building_variant > 0.70) {
 		opening *= smoothstep(0.23,0.27,bay.x)*(1.0-smoothstep(0.73,0.77,bay.x));
