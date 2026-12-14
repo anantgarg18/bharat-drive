@@ -72,3 +72,6 @@ World façade shader uses real footprint edge UVs, repeatable photographic surfa
 
 ## v0.12 Fleet and city variation
 Three detailed original concept models replace Apex GT, Trail 4x4 and Aero Coupe at the same catalog indices; source: Collect Cars by drcollect, CC BY 4.0, https://github.com/drcollect/collect-cars and https://creativecommons.org/licenses/by/4.0/. Changes: scale, orientation, paint. Imported wheel pivots are not yet verified and wheels remain static. CI requires all three imported meshes, not a procedural fallback. Unknown building heights are now varied using footprint size and building type; tagged heights/levels take precedence. Landscaping is generated within mapped parks. These are illustrative approximations rather than exact locations. Stable v0.11 remains available.
+
+## v0.13 Streetscape experiment
+Weather-specific procedural sky shader (clouds, haze and sun), plus tagged OpenStreetMap street crossings and traffic signal nodes. Rendered poles and markings are approximate and are not a recreation of specific hardware; signals currently decorative and not connected to AI. No photorealistic claim. Preserves v0.12 branch and v0.11 stable release.
