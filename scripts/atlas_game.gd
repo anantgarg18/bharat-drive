@@ -27,6 +27,14 @@ var dest_name := ""
 var camera_mode := 0
 var loaded := false
 var quality := 1
+var target_fps:=30
+var adaptive_graphics:=true
+var performance_elapsed:=0.0
+var low_fps_samples:=0
+var high_fps_samples:=0
+var live_scale:=0.72
+var hud_elapsed:=0.0
+var cached_remaining:=0.0
 var light: DirectionalLight3D
 var mirror: SubViewport
 var mirror_camera: Camera3D
@@ -37,7 +45,7 @@ const PROFILE:="user://real_ncr_profile.cfg"
 var profile_ready:=false
 
 func _ready() -> void:
-	Engine.max_fps = 30
+	Engine.max_fps = target_fps
 	loaded = atlas.load_map()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -111,12 +119,15 @@ func _ready() -> void:
 		camera.current = true
 		camera.far = 900.0
 		camera.fov = 62.0
-		get_viewport().scaling_3d_scale=0.85
-		get_viewport().msaa_3d=Viewport.MSAA_2X
+		get_viewport().scaling_3d_scale=0.72
+		get_viewport().msaa_3d=Viewport.MSAA_DISABLED
 		add_child(camera)
 		setup_mirror()
-		world.update_around(car.position)
+		world.update_around(car.position,true)
 		if saved:
+			target_fps=60 if int(cfg.get_value("drive","fps",30))==60 else 30
+			Engine.max_fps=target_fps
+			adaptive_graphics=bool(cfg.get_value("drive","adaptive",true))
 			weather=posmod(int(cfg.get_value("drive","weather",0))-1,4)
 			cycle_weather()
 			traffic_level=clampi(int(cfg.get_value("drive","traffic",1)),0,3)
@@ -136,7 +147,7 @@ func _ready() -> void:
 	layer.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	profile_ready=loaded
-	if loaded:apply_renderer_features()
+	if loaded:apply_quality()
 	if "--atlas-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture")
 	elif "--graphics-preview" in OS.get_cmdline_user_args():
@@ -153,25 +164,45 @@ func _physics_process(delta: float) -> void:
 		save_profile()
 	world.update_around(car.position)
 	traffic.tick(delta)
-	pedestrians.density=[8,22,32][quality]
+	pedestrians.density=[6,12,22][quality]
 	pedestrians.tick(delta)
+	update_performance(delta)
 	if cursor<route.size():
-		var pos := Vector2(car.position.x,car.position.z)
-		while cursor<route.size() and pos.distance_to(route[cursor])<25.0:
-			cursor+=1
-		if cursor>=route.size():
-			screen.notice = "Destination reached"
+		var pos:=Vector2(car.position.x,car.position.z)
+		advance_route(pos)
+		if cursor>=route.size():screen.notice="Destination reached"
 		else:
 			reroute_elapsed+=delta
-			if reroute_elapsed>3.0:
+			if reroute_elapsed>4.0:
 				reroute_elapsed=0.0
-				if pos.distance_to(route[cursor])>115.0:
+				var previous:=route[maxi(0,cursor-1)]
+				if Geometry2D.get_closest_point_to_segment(pos,previous,route[cursor]).distance_to(pos)>60.0:
 					var new_path:=atlas.route(pos,route_target)
 					if not new_path.is_empty():
 						route=new_path
 						cursor=0
 	update_camera(delta)
-	screen.queue_redraw()
+	hud_elapsed+=delta
+	if hud_elapsed>=0.033:
+		hud_elapsed=0.0
+		screen.queue_redraw()
+
+func advance_route(pos: Vector2) -> void:
+	# Do not skip a succession of closely-spaced turns within a 25 m radius.
+	while cursor<route.size():
+		if pos.distance_to(route[cursor])<=7.0:
+			cursor+=1
+			continue
+		if cursor>0 and cursor<route.size()-1:
+			var previous:=route[cursor-1]
+			var current:=route[cursor]
+			var dir:=(current-previous).normalized()
+			var along:=(pos-current).dot(dir)
+			var next:=route[cursor+1]
+			if along>0.0 and Geometry2D.get_closest_point_to_segment(pos,current,next).distance_to(pos)<8.0:
+				cursor+=1
+				continue
+		break
 
 func set_destination(p: Array) -> void:
 	if not loaded:return
@@ -312,7 +343,7 @@ func cycle_weather() -> void:
 func spawn_place(p: Array) -> void:
 	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0)
 	car.teleport(spawn["position"],float(spawn["yaw"]))
-	world.update_around(car.position)
+	world.update_around(car.position,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
 	route.clear()
@@ -323,6 +354,7 @@ func spawn_place(p: Array) -> void:
 func reset_to_road() -> void:
 	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0)
 	car.teleport(spawn["position"],float(spawn["yaw"]))
+	world.update_around(car.position,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
 	update_camera(1.0)
@@ -333,13 +365,51 @@ func choose_vehicle(index: int,paint: int) -> void:
 	update_camera(1.0)
 
 func toggle_quality() -> void:
-	quality = (quality+1)%3
-	get_viewport().scaling_3d_scale = [0.65,0.85,1.0][quality]
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if quality==0 else (Viewport.MSAA_4X if quality==2 else Viewport.MSAA_2X)
-	light.shadow_enabled = quality!=0
-	light.directional_shadow_max_distance=[70.0,115.0,180.0][quality]
+	quality=(quality+1)%3
+	apply_quality()
+
+func apply_quality() -> void:
+	live_scale=[0.58,0.72,1.0][quality]
+	get_viewport().scaling_3d_scale=live_scale
+	get_viewport().msaa_3d=Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED
+	light.shadow_enabled=quality!=0
+	light.directional_shadow_max_distance=[45.0,75.0,125.0][quality]
+	camera.far=[420.0,650.0,900.0][quality]
+	traffic.active_budget=[6,10,20][quality]
 	world.set_quality(quality,car.position)
+	low_fps_samples=0
+	high_fps_samples=0
 	apply_renderer_features()
+
+func update_performance(dt: float) -> void:
+	if not adaptive_graphics or not OS.has_feature("android"):return
+	performance_elapsed+=dt
+	if performance_elapsed<2.0:return
+	performance_elapsed=0.0
+	var fps:=Engine.get_frames_per_second()
+	if fps<float(target_fps)*0.84:
+		low_fps_samples+=1
+		high_fps_samples=0
+	elif fps>float(target_fps)*0.95:
+		high_fps_samples+=1
+		low_fps_samples=0
+	else:
+		low_fps_samples=0
+		high_fps_samples=0
+	if low_fps_samples>=2:
+		low_fps_samples=0
+		live_scale=maxf(0.50,live_scale-0.07)
+		get_viewport().scaling_3d_scale=live_scale
+		traffic.active_budget=maxi(4,traffic.active_budget-2)
+		if live_scale<=0.57:
+			light.shadow_enabled=false
+			get_viewport().msaa_3d=Viewport.MSAA_DISABLED
+	elif high_fps_samples>=6:
+		high_fps_samples=0
+		live_scale=minf([0.58,0.72,1.0][quality],live_scale+0.04)
+		get_viewport().scaling_3d_scale=live_scale
+		traffic.active_budget=mini([6,10,20][quality],traffic.active_budget+1)
+
 
 func apply_renderer_features() -> void:
 	var renderer:=RenderingServer.get_current_rendering_method()
@@ -367,6 +437,8 @@ func save_profile() -> void:
 	cfg.set_value("drive","weather",weather)
 	cfg.set_value("drive","traffic",traffic_level)
 	cfg.set_value("drive","quality",quality)
+	cfg.set_value("drive","fps",target_fps)
+	cfg.set_value("drive","adaptive",adaptive_graphics)
 	cfg.set_value("drive","camera",camera_mode)
 	cfg.set_value("drive","destination",route_target)
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
