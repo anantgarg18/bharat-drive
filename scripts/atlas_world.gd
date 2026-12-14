@@ -73,10 +73,20 @@ func create_chunk(data: Dictionary) -> Node3D:
 			for i in range(maxi(1,int(a.distance_to(b)/12.0))):
 				var p := a.lerp(b,(float(i)+0.5)/float(maxi(1,int(a.distance_to(b)/12.0))))
 				lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.14,0.012,minf(4.0,a.distance_to(b)*0.6))),p+Vector3(0,0.044,0)))
+	var obstacles := StaticBody3D.new()
+	obstacles.collision_layer=1
+	obstacles.collision_mask=0
+	root.add_child(obstacles)
 	for b in data["b"]:
 		var size := Vector3(float(b[2]),float(b[4]),float(b[3]))
 		var p := Vector3(float(b[0]),size.y/2.0,float(b[1]))
 		buildings.append(Transform3D(Basis.from_scale(size),p))
+		var shape := BoxShape3D.new()
+		shape.size = size
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position = p
+		obstacles.add_child(collider)
 	batch(root,road_mesh,roads,false)
 	batch(root,line_mesh,lines,false)
 	batch(root,wall_mesh,buildings,true)

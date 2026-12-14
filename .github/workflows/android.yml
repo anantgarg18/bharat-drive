@@ -29,7 +29,11 @@ jobs:
         run: python3 tools/textures.py
       - name: Fetch real NCR roads and open materials
         run: |
-          python3 tools/atlas.py
+          if curl -fL --retry 1 --max-time 180 https://download.bbbike.org/osm/bbbike/NewDelhi/NewDelhi.osm.pbf -o /tmp/ncr.osm.pbf && python3 -m pip install --quiet osmium; then
+            ATLAS_PBF=/tmp/ncr.osm.pbf python3 tools/atlas.py
+          else
+            python3 tools/atlas.py
+          fi
           python3 tools/atlas_materials.py
       - uses: actions/upload-artifact@v4
         with:

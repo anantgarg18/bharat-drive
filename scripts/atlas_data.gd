@@ -16,13 +16,16 @@ func load_map() -> bool:
 	places = data["places"]
 	tiles = data["tiles"]
 	graph.reserve_space(points.size())
-	for i in range(points.size()):
+	var usable: Array = data.get("routable",range(points.size()))
+	for raw_id in usable:
+		var i := int(raw_id)
 		var p: Array = points[i]
 		graph.add_point(i,Vector2(float(p[0]),float(p[1])))
 	for e in data["edges"]:
 		var a := int(e[0])
 		var b := int(e[1])
 		var direction := int(e[2])
+		if not graph.has_point(a) or not graph.has_point(b):continue
 		if direction==-1:
 			graph.connect_points(b,a,false)
 		else:

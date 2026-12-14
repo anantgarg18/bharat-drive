@@ -19,23 +19,60 @@ def fetch(query):
         except Exception as ex:
             err=ex;print('OSM endpoint:',str(ex))
     raise RuntimeError(str(err))
+def from_pbf(path):
+    import osmium
+    south,west,north,east=map(float,BBOX.split(","))
+    local_boxes=[tuple(map(float,b.split(","))) for b in LOCAL]
+    highway=set("motorway trunk primary secondary tertiary motorway_link trunk_link primary_link secondary_link tertiary_link residential unclassified living_street service".split())
+    roads=[];buildings=[];places=[]
+    def inside(lat,lon,box):return box[0]<=lat<=box[2] and box[1]<=lon<=box[3]
+    def poi(t):return t.get("name") and (t.get("railway") in ("station","halt","subway_entrance") or t.get("place") in ("suburb","neighbourhood","quarter","locality") or t.get("amenity") in ("hospital","school","college","university","fuel","marketplace"))
+    class Handler(osmium.SimpleHandler):
+        def node(self,n):
+            if not n.location.valid():return
+            lat,lon=n.location.lat,n.location.lon
+            if inside(lat,lon,(south,west,north,east)) and poi(n.tags):
+                places.append({"lat":lat,"lon":lon,"tags":dict(n.tags)})
+        def way(self,w):
+            t=dict(w.tags);isroad=t.get("highway") in highway;isbld=bool(t.get("building"));ispo=bool(poi(t))
+            if not (isroad or isbld or ispo):return
+            pts=[];nid=[]
+            for n in w.nodes:
+                if n.location.valid():
+                    pts.append({"lat":n.location.lat,"lon":n.location.lon});nid.append(n.ref)
+            if len(pts)<2:return
+            lat=sum(p["lat"] for p in pts)/len(pts);lon=sum(p["lon"] for p in pts)/len(pts)
+            if not any(inside(p["lat"],p["lon"],(south,west,north,east)) for p in pts):return
+            if isroad:roads.append({"tags":t,"geometry":pts,"nodes":nid})
+            if isbld and any(inside(lat,lon,b) for b in local_boxes):buildings.append({"tags":t,"geometry":pts})
+            if ispo:places.append({"tags":t,"center":{"lat":lat,"lon":lon}})
+    Handler().apply_file(path,locations=True,idx="flex_mem")
+    print("PBF source records",len(roads),len(buildings),len(places))
+    return {"elements":roads},{"elements":buildings},{"elements":places}
+
 def main():
     major='motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link'
     local=major+'|residential|unclassified|living_street|service'
     q='[out:json][timeout:80];(way["highway"~"^('+major+')$"]('+BBOX+');'
     for box in LOCAL:q+='way["highway"~"^('+local+')$"]('+box+');'
     q+=');out geom;'
-    roads=fetch(q)
-    q='[out:json][timeout:80];('
-    for box in LOCAL:q+='way["building"]('+box+');'
-    q+='nwr["name"]["railway"~"station|halt|subway_entrance"]('+BBOX+');node["name"]["place"~"suburb|neighbourhood|quarter|locality"]('+BBOX+');node["name"]["amenity"~"hospital|school|college|university|fuel|marketplace"]('+BBOX+'););out center;'
-    # Separate building outlines so their extents can be derived from real footprints.
-    # Reuse road graph if optional POI/building requests fail.
-    places_raw={'elements':[]};buildings_raw={'elements':[]}
-    try: places_raw=fetch(q)
-    except Exception as ex: print('Optional POI query failed:',ex)
-    try: buildings_raw=fetch('[out:json][timeout:80];(' + ''.join('way["building"]('+b+');' for b in LOCAL)+');out geom;')
-    except Exception as ex: print('Optional footprint query failed:',ex)
+    import os
+    pbf=os.environ.get('ATLAS_PBF','')
+    if pbf and Path(pbf).exists():
+        roads,buildings_raw,places_raw=from_pbf(pbf)
+    else:
+        roads=fetch(q)
+    if not (pbf and Path(pbf).exists()):
+        q='[out:json][timeout:80];('
+        for box in LOCAL:q+='way["building"]('+box+');'
+        q+='nwr["name"]["railway"~"station|halt|subway_entrance"]('+BBOX+');node["name"]["place"~"suburb|neighbourhood|quarter|locality"]('+BBOX+');node["name"]["amenity"~"hospital|school|college|university|fuel|marketplace"]('+BBOX+'););out center;'
+        # Separate building outlines so their extents can be derived from real footprints.
+        # Reuse road graph if optional POI/building requests fail.
+        places_raw={'elements':[]};buildings_raw={'elements':[]}
+        try: places_raw=fetch(q)
+        except Exception as ex: print('Optional POI query failed:',ex)
+        try: buildings_raw=fetch('[out:json][timeout:80];(' + ''.join('way["building"]('+b+');' for b in LOCAL)+');out geom;')
+        except Exception as ex: print('Optional footprint query failed:',ex)
     nodes=[];ids={};edges=[];segments=[];places=[];tiles={};names=set()
     def tile(x,z):
         key=f'{math.floor(x/400)},{math.floor(z/400)}'
@@ -74,7 +111,7 @@ def main():
         if t.get('name') and ids2:add_place(t['name'],nodes[ids2[len(ids2)//2]],'Road')
     for obj in places_raw['elements']:
         t=obj.get('tags',{});p=obj.get('center',obj)
-        if t.get('name') and 'lat' in p and 'lon' in p and not t.get('building'):
+        if t.get('name') and 'lat' in p and 'lon' in p:
             add_place(t['name'],xy(p['lat'],p['lon']),t.get('railway',t.get('place',t.get('amenity','Place'))))
     # Verified example destinations (approximate entrances/neighbourhood centroids, not invented road geometry).
     add_place('Malviya Nagar Metro Station, Delhi',xy(28.5287,77.2033),'Metro')
@@ -90,8 +127,21 @@ def main():
         except (ValueError,TypeError):h=9.3
         tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2)])
     if len(edges)<1000:raise ValueError('Insufficient real road data')
+    # Keep largest undirected component for reliable navigation snaps, while retaining one-way edges.
+    parent=list(range(len(nodes)))
+    def find(a):
+        while parent[a]!=a:
+            parent[a]=parent[parent[a]];a=parent[a]
+        return a
+    for a,b,_ in edges:
+        ra,rb=find(a),find(b)
+        if ra!=rb:parent[rb]=ra
+    from collections import Counter
+    roots=[find(i) for i in range(len(nodes))]
+    largest=Counter(roots).most_common(1)[0][0]
+    routable=[i for i,r in enumerate(roots) if r==largest]
     # Publish derived database in unencrypted form alongside APK.
-    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values())}}
+    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values())}}
     (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
     print('ATLAS VERIFIED SOURCE',out['stats'])
 if __name__=='__main__':

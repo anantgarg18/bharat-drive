@@ -57,6 +57,11 @@ func _ready() -> void:
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))
 		var near := atlas.nearest(start)
+		var first_id := atlas.graph.get_closest_point(near)
+		var connected := atlas.graph.get_point_connections(first_id)
+		if not connected.is_empty():
+			var direction := atlas.graph.get_point_position(connected[0])-near
+			car.rotation.y = atan2(-direction.x,-direction.y)
 		car.position = Vector3(near.x,0.05,near.y)
 		camera = Camera3D.new()
 		camera.current = true
