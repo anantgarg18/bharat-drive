@@ -1,40 +1,199 @@
 extends Control
 var game: Node3D
 var font: Font=ThemeDB.fallback_font
+var small_map:=false
+var heading_up:=false
+var follow:=true
+var world_center:=Vector2.ZERO
+var span:=220.0
+var automatic_zoom:=true
+var refresh_elapsed:=0.0
+var cached_bounds:=Rect2i()
+var cached_level:=-1
+var minor: Array[PackedVector2Array]=[]
+var major: Array[PackedVector2Array]=[]
+var touches: Dictionary={}
+var drag_mouse:=false
 
 func _ready() -> void:
-	mouse_filter=MOUSE_FILTER_IGNORE
+	mouse_filter=MOUSE_FILTER_IGNORE if small_map else MOUSE_FILTER_STOP
+	clip_contents=not small_map
 	resized.connect(queue_redraw)
+	if is_instance_valid(game):world_center=vehicle_position()
+
+func vehicle_position() -> Vector2:
+	return Vector2(game.car.position.x,game.car.position.z)
+
+func vehicle_heading() -> Vector2:
+	var z: Vector3=game.car.global_transform.basis.z
+	return Vector2(-z.x,-z.z).normalized()
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree() or not is_instance_valid(game) or not game.loaded:return
+	if small_map:
+		refresh_elapsed+=dt
+		if refresh_elapsed<0.12:return
+		refresh_elapsed=0.0
+		if automatic_zoom:
+			var target:=clampf(115.0+absf(float(game.car.speed))*6.0,115.0,420.0)
+			if game.cursor<game.route.size()-1:
+				var p: Vector2=game.route[game.cursor]
+				if vehicle_position().distance_to(p)<65.0:target=minf(target,145.0)
+			span=lerpf(span,target,0.45)
+		queue_redraw()
+
+func zoom(factor: float) -> void:
+	span=clampf(span*factor,45.0,24000.0)
+	automatic_zoom=false
+	queue_redraw()
+
+func recenter() -> void:
+	follow=true
+	world_center=vehicle_position()
+	span=220.0
+	queue_redraw()
+
+func fit_route() -> void:
+	if game.route.is_empty():
+		recenter()
+		return
+	var low:=vehicle_position()
+	var high:=low
+	for p in game.route:
+		low=low.min(p)
+		high=high.max(p)
+	world_center=(low+high)*0.5
+	span=clampf(maxf((high.x-low.x)*size.y/maxf(1.0,size.x),high.y-low.y)*0.60+180.0,100.0,24000.0)
+	follow=false
+	queue_redraw()
+
+func pixels_per_metre() -> float:
+	return minf(size.x,size.y)*0.5/maxf(1.0,span)
+
+func pan(delta: Vector2) -> void:
+	if follow:world_center=vehicle_position()
+	follow=false
+	var angle:=vehicle_heading().angle()+PI*0.5 if heading_up else 0.0
+	world_center-=delta.rotated(angle)/pixels_per_metre()
+	queue_redraw()
+
+func _gui_input(event: InputEvent) -> void:
+	if small_map:return
+	if event is InputEventScreenTouch:
+		if event.pressed:touches[event.index]=event.position
+		else:touches.erase(event.index)
+		accept_event()
+	elif event is InputEventScreenDrag:
+		var old: Vector2=touches.get(event.index,event.position)
+		touches[event.index]=event.position
+		if touches.size()==2:
+			for key in touches:
+				if key==event.index:continue
+				var other: Vector2=touches[key]
+				var before:=maxf(10.0,old.distance_to(other))
+				var after:=maxf(10.0,event.position.distance_to(other))
+				zoom(before/after)
+		else:pan(event.relative)
+		accept_event()
+	elif event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom(0.75)
+		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom(1.33)
+		elif event.button_index==MOUSE_BUTTON_LEFT:drag_mouse=event.pressed
+		accept_event()
+	elif event is InputEventMouseMotion and drag_mouse:
+		pan(event.relative)
+		accept_event()
+
+func rebuild(mid: Vector2,extent: Vector2,level: int) -> void:
+	var low:=Vector2i(floori((mid.x-extent.x)/400.0),floori((mid.y-extent.y)/400.0))
+	var high:=Vector2i(floori((mid.x+extent.x)/400.0),floori((mid.y+extent.y)/400.0))
+	var bounds:=Rect2i(low,high-low+Vector2i.ONE)
+	if bounds==cached_bounds and cached_level==level:return
+	cached_bounds=bounds
+	cached_level=level
+	minor.clear()
+	major.clear()
+	for x in range(low.x,high.x+1):
+		for z in range(low.y,high.y+1):
+			var key:="%d,%d"%[x,z]
+			if not game.atlas.tiles.has(key):continue
+			for r in game.atlas.tiles[key]["r"]:
+				var width:=float(r[4])
+				if level==2 and width<8.0:continue
+				if level==1 and width<5.0:continue
+				var line:=PackedVector2Array([Vector2(float(r[0]),float(r[1])),Vector2(float(r[2]),float(r[3]))])
+				if width>=8.0:major.append(line)
+				else:minor.append(line)
+
+func clip_circle(a: Vector2,b: Vector2,radius: float) -> PackedVector2Array:
+	var d:=b-a
+	var len2:=d.length_squared()
+	if len2<0.00001:return PackedVector2Array()
+	var t:=-a.dot(d)/len2
+	var distance2:=(a+d*t).length_squared()
+	if distance2>radius*radius:return PackedVector2Array()
+	var half:=sqrt(maxf(0.0,(radius*radius-distance2)/len2))
+	var start:=maxf(0.0,t-half)
+	var finish:=minf(1.0,t+half)
+	if start>=finish:return PackedVector2Array()
+	return PackedVector2Array([a+d*start,a+d*finish])
+
+func point(p: Vector2,mid: Vector2,angle: float,scale_value: float) -> Vector2:
+	return (p-mid).rotated(-angle)*scale_value
+
+func draw_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale_value: float,center: Vector2,radius: float,color: Color,width: float) -> void:
+	var points:=PackedVector2Array()
+	for segment in lines:
+		var a:=point(segment[0],mid,angle,scale_value)
+		var b:=point(segment[1],mid,angle,scale_value)
+		if small_map:
+			var clipped:=clip_circle(a,b,radius-3.0)
+			if clipped.size()!=2:continue
+			a=clipped[0]
+			b=clipped[1]
+		elif not Rect2(-center-Vector2.ONE*20.0,size+Vector2.ONE*40.0).has_point(a) and not Rect2(-center-Vector2.ONE*20.0,size+Vector2.ONE*40.0).has_point(b):continue
+		points.append(center+a)
+		points.append(center+b)
+	if points.size()>1:draw_multiline(points,color,width,true)
 
 func _draw() -> void:
-	if not is_instance_valid(game) or game.route.is_empty():return
-	draw_rect(Rect2(Vector2.ZERO,size),Color("192d38"))
-	var lo: Vector2=game.route[0]
-	var hi: Vector2=lo
-	for p in game.route:
-		lo=lo.min(p)
-		hi=hi.max(p)
-	var mid := (lo+hi)*0.5
-	var extent := hi-lo+Vector2(2600,2600)
-	var scale := minf((size.x-70)/maxf(1.0,extent.x),(size.y-70)/maxf(1.0,extent.y))
-	var center := size*0.5
-	for key in game.atlas.tiles:
-		var tile: Dictionary=game.atlas.tiles[key]
-		for r in tile["r"]:
-			var a := Vector2(float(r[0]),float(r[1]))
-			var b := Vector2(float(r[2]),float(r[3]))
-			if absf(a.x-mid.x)>extent.x*0.65 or absf(a.y-mid.y)>extent.y*0.65:continue
-			if float(r[4])<8.0:continue
-			draw_line(center+(a-mid)*scale,center+(b-mid)*scale,Color("3f5662"),1.2,true)
-	for i in range(game.route.size()-1):
-		var a: Vector2=center+(game.route[i]-mid)*scale
-		var b: Vector2=center+(game.route[i+1]-mid)*scale
-		draw_line(a,b,Color("081721"),7,true)
-		draw_line(a,b,Color("63c7ff"),4,true)
-	var first: Vector2=center+(game.route[0]-mid)*scale
-	var last: Vector2=center+(game.route[game.route.size()-1]-mid)*scale
-	draw_circle(first,8.0,Color("c0f2cc"))
-	draw_circle(last,9.0,Color("ffcd81"))
-	draw_string(font,first+Vector2(10,-10),"START",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("c0f2cc"))
-	draw_string(font,last+Vector2(10,-10),"DESTINATION",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("ffcd81"))
-	draw_string(font,Vector2(16,size.y-18),"© OpenStreetMap contributors",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("d3dfe2"))
+	if not is_instance_valid(game) or not game.loaded or size.x<10.0 or size.y<10.0:return
+	var center:=size*0.5
+	var radius:=minf(center.x,center.y)
+	var scale_value:=pixels_per_metre()
+	var mid:=vehicle_position() if follow or small_map else world_center
+	var heading:=vehicle_heading()
+	var angle:=heading.angle()+PI*0.5 if heading_up else 0.0
+	if small_map:draw_circle(center,radius,Color("182b35"),true,-1,true)
+	else:draw_rect(Rect2(Vector2.ZERO,size),Color("182b35"))
+	var extent:=Vector2(span,span) if small_map else Vector2(center.x/scale_value,center.y/scale_value)
+	if heading_up:extent=Vector2.ONE*extent.length()
+	var level:=2 if span>3000.0 else (1 if span>700.0 else 0)
+	rebuild(mid,extent+Vector2.ONE*60.0,level)
+	draw_roads(minor,mid,angle,scale_value,center,radius,Color("566a72"),1.2 if small_map else 1.8)
+	draw_roads(major,mid,angle,scale_value,center,radius,Color("899ca1"),2.0 if small_map else 2.6)
+	var route_lines: Array[PackedVector2Array]=[]
+	if game.route.size()>1:
+		var start:=maxi(0,game.cursor-1)
+		var stop:=mini(start+120,game.route.size()-1) if small_map else game.route.size()-1
+		for i in range(start,stop):
+			route_lines.append(PackedVector2Array([game.route[i],game.route[i+1]]))
+		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("10222d"),7.0)
+		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("58c7ff"),4.0)
+		var destination:=point(game.route[-1],mid,angle,scale_value)
+		if not small_map or destination.length()<radius-10.0:draw_circle(center+destination,7,Color("ffc15f"),true,-1,true)
+	var car_point:=point(vehicle_position(),mid,angle,scale_value)
+	var direction:=heading.rotated(-angle)
+	var tip:=center+car_point
+	if not small_map or car_point.length()<radius-12.0:
+		var side:=Vector2(-direction.y,direction.x)
+		draw_circle(tip,15.0,Color("10222d"),true,-1,true)
+		draw_colored_polygon(PackedVector2Array([tip+direction*15,tip-direction*9+side*9,tip-direction*5,tip-direction*9-side*9]),Color("ffe294"))
+	var north:=Vector2(0,-1).rotated(-angle)
+	if small_map:
+		draw_arc(center,radius-1,0,TAU,48,Color("9aadb5"),2,true)
+		var n:=center+north*(radius-11)
+		draw_string(font,n+Vector2(-4,4),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
+	else:
+		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: vehicle heading  •  Blue: route",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
+		draw_string(font,Vector2(14,size.y-14),"%.0f m  |  © OpenStreetMap contributors"%(span*2.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("d6e1e5"))
