@@ -63,6 +63,33 @@ func run_test() -> void:
 	await process_frame
 	game.screen.close_panel()
 	print("PASS: game-style wheel, simultaneous pedal and garage UI")
+	game.car.set_indicator(3)
+	if game.car.indicator_mode!=3 or game.car.signal_lamps.size()!=4:
+		quit(1)
+		return
+	game.car.update_lamps(0.1,true)
+	if (game.car.stop_lamps[0].material_override as StandardMaterial3D).emission_energy_multiplier<1.0:
+		quit(1)
+		return
+	game.car.parking_brake=true
+	game.car.speed=0.0
+	game.car.drive(0.1,true,false,false,false)
+	if absf(game.car.speed)>0.01:
+		push_error("Parking brake failed")
+		quit(1)
+		return
+	game.car.parking_brake=false
+	game.camera_mode=1
+	game.update_camera(1.0)
+	if not is_instance_valid(game.mirror_camera) or game.mirror.render_target_update_mode!=SubViewport.UPDATE_ALWAYS:
+		quit(1)
+		return
+	game.camera_mode=0
+	game.update_camera(1.0)
+	if game.mirror.render_target_update_mode!=SubViewport.UPDATE_DISABLED:
+		quit(1)
+		return
+	print("PASS: signals, parking brake, cockpit mirror lifecycle")
 	game.traffic.tick(0.6)
 	if game.traffic.cars.size()!=24:
 		quit(1)
