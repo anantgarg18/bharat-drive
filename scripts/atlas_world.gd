@@ -50,6 +50,12 @@ var rail_mesh: BoxMesh
 var rail_pillar_mesh: BoxMesh
 var entrance_mesh: BoxMesh
 var landscaped_trees:=0
+var street_detail_count:=0
+var signal_housing: BoxMesh
+var signal_red: BoxMesh
+var signal_amber: BoxMesh
+var signal_green: BoxMesh
+var crossing_material: BoxMesh
 
 func _ready() -> void:
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",4.0)
@@ -98,6 +104,15 @@ func _ready() -> void:
 	rail_mesh=make_mesh(Color("aaa9a0"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
 	rail_pillar_mesh=make_mesh(Color("96958c"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
 	entrance_mesh=make_mesh(Color("34626a"),"","",1)
+	signal_housing=make_mesh(Color("252b2b"),"","",1)
+	signal_red=make_mesh(Color("e53424"),"","",1)
+	signal_amber=make_mesh(Color("e9aa2b"),"","",1)
+	signal_green=make_mesh(Color("39af65"),"","",1)
+	crossing_material=make_mesh(Color("ded8c8"),"","",1)
+	var lamp_mat:=signal_green.material as StandardMaterial3D
+	lamp_mat.emission_enabled=true
+	lamp_mat.emission=Color("39af65")
+	lamp_mat.emission_energy_multiplier=0.7
 	foliage_mesh = SphereMesh.new()
 	foliage_mesh.radial_segments=20
 	foliage_mesh.rings=10
@@ -421,6 +436,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	instance_parts(root,shop_parts,shops)
 	instance_parts(root,cart_parts,carts)
 	build_transit(root,data,origin)
+	build_street_details(root,data,origin)
 	root.set_meta("streetlights",streetlight_positions)
 	return root
 
@@ -678,3 +694,61 @@ func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transfor
 						foliage.append(Transform3D(Basis.from_scale(Vector3(2.9,2.7,2.9)*scale),p+Vector3(cos(angle)*0.90,3.1,sin(angle)*0.90)*scale))
 				count+=1
 				landscaped_trees+=1
+
+# Street furniture only at source-tagged crossings/signals. Shape and pole placement are illustrative.
+func build_street_details(root: Node3D,data: Dictionary,origin: Vector3) -> void:
+	var stripes: Array[Transform3D]=[]
+	var poles: Array[Transform3D]=[]
+	var housings: Array[Transform3D]=[]
+	var red: Array[Transform3D]=[]
+	var amber: Array[Transform3D]=[]
+	var green: Array[Transform3D]=[]
+	for record in data.get("street_nodes",[]):
+		var q:=Vector2(float(record[0]),float(record[1]))
+		if q.distance_to(Vector2(origin.x,origin.z))>420.0:continue
+		var nearest_road: Array=[]
+		var best:=INF
+		for r in data["r"]:
+			var a:=Vector2(float(r[0]),float(r[1]))
+			var b:=Vector2(float(r[2]),float(r[3]))
+			if a.distance_to(b)<0.5:continue
+			var foot:=Geometry2D.get_closest_point_to_segment(q,a,b)
+			var dist:=q.distance_squared_to(foot)
+			if dist<best:
+				best=dist
+				nearest_road=r
+		if nearest_road.is_empty() or best>16.0:continue
+		var a:=Vector2(float(nearest_road[0]),float(nearest_road[1]))
+		var b:=Vector2(float(nearest_road[2]),float(nearest_road[3]))
+		var dir:=(b-a).normalized()
+		var point:=Geometry2D.get_closest_point_to_segment(q,a,b)
+		var width:=float(nearest_road[4])
+		var basis:=Basis(Vector3.UP,atan2(dir.x,dir.y))
+		var center:=Vector3(point.x,0,point.y)
+		var lateral:=Vector3(-dir.y,0,dir.x)
+		var kind:=String(record[2])
+		var crossing:=String(record[3])
+		var marking:=String(record[4])
+		if kind=="crossing" and crossing!="unmarked" and marking!="no" and width>=4.0:
+			var count:=clampi(int(width/0.68),4,30)
+			for i in range(count):
+				var off:=(float(i)+0.5)/float(count)*width-width*0.5
+				stripes.append(Transform3D(basis*Basis.from_scale(Vector3(width/float(count)*0.53,0.009,2.7)),center+lateral*off+Vector3(0,0.042,0)))
+			street_detail_count+=1
+		if kind=="traffic_signals" or crossing=="traffic_signals":
+			for side in [-1.0,1.0]:
+				var at:=center+lateral*float(side)*(width*0.5+0.8)
+				poles.append(Transform3D(Basis.from_scale(Vector3(0.12,3.8,0.12)),at+Vector3(0,1.9,0)))
+				var facing:=Basis(Vector3.UP,atan2(dir.x,dir.y)+(PI if side<0 else 0.0))
+				housings.append(Transform3D(facing*Basis.from_scale(Vector3(0.29,0.88,0.21)),at+Vector3(0,3.6,0)))
+				var forward:=facing*Vector3(0,0,-0.12)
+				red.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.86,0)+forward))
+				amber.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.6,0)+forward))
+				green.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.34,0)+forward))
+			street_detail_count+=1
+	batch(root,crossing_material,stripes,false)
+	batch(root,metal_mesh,poles,true)
+	batch(root,signal_housing,housings,true)
+	batch(root,signal_red,red,false)
+	batch(root,signal_amber,amber,false)
+	batch(root,signal_green,green,false)
