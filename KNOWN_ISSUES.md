@@ -5,3 +5,5 @@
 - Flat ROAD_Y lock cannot support elevated roads, slopes or underpasses.
 - No physical Android testing or measured device FPS.
 - Existing external asset URLs and attribution require audit before release.
+
+- Audio playback resource leakage remains intermittent in scene/smoke after explicit cleanup; investigate under pinned 4.4.1 and default headless audio driver.
