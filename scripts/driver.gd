@@ -148,7 +148,7 @@ func save_progress() -> void:
 func restore() -> void:
 	if not FileAccess.file_exists(save_path):
 		return
-	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
+	var file := FileAccess.open(save_path, FileAccess.READ)
 	if not file:
 		return
 	var data: Variant = JSON.parse_string(file.get_as_text())

@@ -132,6 +132,9 @@ static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
 		return build(parent,paint)
 	if index==9:
 		return motorcycle(parent,paint)
+	if index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
+		var imported:=concept_car(parent,paint)
+		if not imported.is_empty():return imported
 	if index>=10:
 		return sculpted_car(parent,index,paint)
 	var body := mat(paint,0.30,0.35)
@@ -344,4 +347,70 @@ static func sculpted_car(parent: Node3D,index: int,paint: Color) -> Array[Node3D
 	if luxury:
 		box(parent,Vector3(0,belt*0.83,l+0.037),Vector3(w*1.05,0.037,0.04),metal)
 	box(parent,Vector3(0,belt*0.61,l+0.045),Vector3(0.46,0.12,0.035),mat(Color("e9e9dc"),0.6))
+	return wheels
+
+# CarConcept: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0.
+# Adapted scale, orientation and paint; no manufacturer affiliation.
+static func model_bounds(node: Node3D,parent_transform: Transform3D,boxes: Array[AABB]) -> void:
+	var t:=parent_transform*node.transform
+	if node is MeshInstance3D and node.mesh!=null:
+		boxes.append(t*node.mesh.get_aabb())
+	for child in node.get_children():
+		if child is Node3D:model_bounds(child,t,boxes)
+
+static func adapt_meshes(node: Node3D,paint: Color) -> void:
+	if node is MeshInstance3D and node.mesh!=null:
+		for i in range(node.mesh.get_surface_count()):
+			var source:=node.mesh.surface_get_material(i)
+			if source is StandardMaterial3D and source.resource_name.to_lower().contains("paint"):
+				var m:=source.duplicate() as StandardMaterial3D
+				m.albedo_color=paint
+				m.metallic=0.55
+				m.roughness=0.19
+				m.clearcoat_enabled=true
+				m.clearcoat=0.85
+				node.set_surface_override_material(i,m)
+	for child in node.get_children():
+		if child is Node3D:adapt_meshes(child,paint)
+
+static func named_wheels(node: Node3D,out: Array[Node3D]) -> void:
+	var n:=String(node.name).to_lower().replace("_","").replace("-","")
+	if (n.contains("wheel") or n.contains("tire")) and (n.contains("front") or n.contains("rear") or n.ends_with("lf") or n.ends_with("rf") or n.ends_with("lr") or n.ends_with("rr") or n.ends_with("fl") or n.ends_with("fr") or n.ends_with("rl")) and node.get_child_count()>0:
+		out.append(node)
+		return
+	for child in node.get_children():
+		if child is Node3D:named_wheels(child,out)
+
+static func concept_car(parent: Node3D,paint: Color) -> Array[Node3D]:
+	var packed:=load("res://assets/realism/CarConcept.glb") as PackedScene
+	if packed==null:return []
+	var root:=packed.instantiate() as Node3D
+	if root==null:return []
+	var boxes: Array[AABB]=[]
+	model_bounds(root,Transform3D.IDENTITY,boxes)
+	if boxes.is_empty():
+		root.free()
+		return []
+	var bounds:=boxes[0]
+	for b in boxes:bounds=bounds.merge(b)
+	if bounds.size.z<0.1 or bounds.size.y<0.1:
+		root.free()
+		return []
+	var fit:=Catalog.SIZES[19]
+	var scale:=fit.z/bounds.size.z
+	var pivot:=Node3D.new()
+	parent.add_child(pivot)
+	pivot.rotation.y=PI
+	pivot.add_child(root)
+	root.scale=Vector3.ONE*scale
+	root.position=Vector3(-bounds.get_center().x*scale,-bounds.position.y*scale,-bounds.get_center().z*scale)
+	adapt_meshes(root,paint)
+	var wheels: Array[Node3D]=[]
+	named_wheels(root,wheels)
+	# Imported wheel hierarchy can differ. Leave its wheel mesh static rather than rotate the entire body.
+	if wheels.is_empty():
+		var placeholder:=Node3D.new()
+		pivot.add_child(placeholder)
+		wheels.append(placeholder)
+	print("REALISM IMPORTED CONCEPT CAR; wheel pivots ",wheels.size())
 	return wheels
