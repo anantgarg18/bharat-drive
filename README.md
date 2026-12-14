@@ -106,3 +106,6 @@ OSM road surface and sidewalk tags are retained; concrete, unpaved and asphalt m
 
 ## v0.24 handling and performance reliability
 Collision recovery rejects abnormal displacement and nonfinite coordinates; repeated impacts have a short damage cooldown. Tests reverse away after a collision. AI traffic movement is bounded by speed and elapsed time across graph corners, with smoothly blended steering and retained distance across edges. Frame benchmark measures real wall-clock frame intervals instead of capped engine delta; adaptive quality also reduces pedestrian density. Android rear-view mirror refresh is capped at roughly 15 Hz. Previous release remains untouched; physical device verification remains required.
+
+## v0.25 predictive streaming and map optimisation
+Prefetches one cardinal tile strip up to 105 m ahead of travel; no speculative diagonal strip, one chunk per interval, and bounded loaded neighbourhood. Minimap skips stationary redraws; expanded map correctly clips road segments that cross the viewport with both endpoints outside. Frame reports distinguish new stream operations during measurement. Desktop preview uses dummy audio to avoid absent ALSA device warnings. Peak stream time remains lifetime diagnostic; actual Android speed improvement unverified.
