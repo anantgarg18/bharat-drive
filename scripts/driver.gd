@@ -90,6 +90,9 @@ func select_vehicle(index: int, paint: int) -> void:
 	transmission.speed_factor = Catalog.TOPS[model]/300.0
 	speed = 0.0
 	transmission.gear = 1
+	transmission.reverse_selected=false
+	parking_brake=false
+	update_lamps(0.0,false)
 
 func lamp_at(point: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
 	var node:=MeshInstance3D.new()
@@ -127,7 +130,7 @@ func update_lamps(dt: float,brake: bool) -> void:
 	var flash:=signal_phase<0.45
 	for i in range(signal_lamps.size()):
 		var material:=signal_lamps[i].material_override as StandardMaterial3D
-		var on:=flash and (indicator_mode==3 or indicator_mode==1 and i>=2 or indicator_mode==2 and i<2)
+		var on:=flash and (indicator_mode==3 or indicator_mode==1 and i<2 or indicator_mode==2 and i>=2)
 		material.emission_energy_multiplier=2.5 if on else 0.0
 	for lamp in stop_lamps:
 		var material:=lamp.material_override as StandardMaterial3D
@@ -189,6 +192,7 @@ func teleport(point: Vector2,yaw: float) -> void:
 	velocity = Vector3.ZERO
 	speed = 0.0
 	parking_brake=false
+	transmission.reverse_selected=false
 	transmission.gear = 1
 	save_progress()
 
