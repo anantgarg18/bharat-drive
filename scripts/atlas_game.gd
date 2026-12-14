@@ -43,6 +43,9 @@ var frame_stats_elapsed:=0.0
 var last_draw_calls:=0
 var last_triangles:=0
 var benchmark_active:=false
+var benchmark_last_usec:=0
+var pedestrian_budget:=12
+var mirror_elapsed:=0.0
 var benchmark_elapsed:=0.0
 var benchmark_frames:=PackedFloat32Array()
 var benchmark_result: Dictionary={}
@@ -171,15 +174,25 @@ func _ready() -> void:
 func start_benchmark() -> void:
 	benchmark_active=true
 	benchmark_elapsed=0.0
+	benchmark_last_usec=0
 	benchmark_frames.clear()
 	benchmark_peak_draws=0
 	benchmark_peak_primitives=0
 	screen.notice="Performance recording: drive normally for 15 seconds"
 
-func _process(delta: float) -> void:
-	if not benchmark_active or not loaded or not is_instance_valid(screen) or screen.panel_open:return
-	benchmark_elapsed+=delta
-	benchmark_frames.append(delta*1000.0)
+func _process(_delta: float) -> void:
+	if not benchmark_active or not loaded or not is_instance_valid(screen) or screen.panel_open:
+		benchmark_last_usec=0
+		return
+	var now:=Time.get_ticks_usec()
+	if benchmark_last_usec==0:
+		benchmark_last_usec=now
+		return
+	# Wall-clock intervals include stalls which a capped engine delta can hide.
+	var seconds:=float(now-benchmark_last_usec)/1000000.0
+	benchmark_last_usec=now
+	benchmark_elapsed+=seconds
+	benchmark_frames.append(seconds*1000.0)
 	benchmark_peak_draws=maxi(benchmark_peak_draws,last_draw_calls)
 	benchmark_peak_primitives=maxi(benchmark_peak_primitives,last_triangles)
 	if benchmark_elapsed>=15.0:
@@ -221,7 +234,7 @@ func _physics_process(delta: float) -> void:
 		save_profile()
 	world.update_around(car.position)
 	traffic.tick(delta)
-	pedestrians.density=[6,12,22][quality]
+	pedestrians.density=pedestrian_budget
 	pedestrians.tick(delta)
 	update_performance(delta)
 	if cursor<route.size():
@@ -334,8 +347,16 @@ func setup_mirror() -> void:
 func update_mirror() -> void:
 	if not is_instance_valid(mirror):return
 	var on:=mirror_enabled and camera_mode==1 and not photo_mode and (not is_instance_valid(screen) or not screen.panel_open)
-	mirror.render_target_update_mode=SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if not on:
+		mirror.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		mirror_elapsed=1.0
+		return
 	if on:
+		if not OS.has_feature("android"):mirror.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		mirror_elapsed+=get_physics_process_delta_time()
+		if mirror_elapsed>=0.067:
+			mirror_elapsed=0.0
+			if OS.has_feature("android"):mirror.render_target_update_mode=SubViewport.UPDATE_ONCE
 		var dimensions:=Catalog.SIZES[car.model]
 		mirror_camera.global_position=car.global_transform*Vector3(0,dimensions.y+0.18,dimensions.z*0.5+0.3)
 		mirror_camera.look_at(mirror_camera.global_position+car.global_transform.basis.z*25.0,Vector3.UP)
@@ -476,6 +497,7 @@ func apply_quality() -> void:
 	light.directional_shadow_max_distance=[45.0,75.0,125.0][quality]
 	camera.far=[420.0,650.0,900.0][quality]
 	traffic.active_budget=[6,10,20][quality]
+	pedestrian_budget=[6,12,22][quality]
 	traffic.detail_budget=[0,2,4][quality]
 	traffic.detail_distance=[0.0,48.0,72.0][quality]
 	traffic.update_lod()
@@ -505,6 +527,7 @@ func update_performance(dt: float) -> void:
 		get_viewport().scaling_3d_scale=live_scale
 		traffic.active_budget=maxi(4,traffic.active_budget-2)
 		traffic.detail_budget=maxi(0,traffic.detail_budget-1)
+		pedestrian_budget=maxi(2,pedestrian_budget-2)
 		if live_scale<=0.57:
 			light.shadow_enabled=false
 			get_viewport().msaa_3d=Viewport.MSAA_DISABLED
@@ -514,6 +537,7 @@ func update_performance(dt: float) -> void:
 		get_viewport().scaling_3d_scale=live_scale
 		traffic.active_budget=mini([6,10,20][quality],traffic.active_budget+1)
 		traffic.detail_budget=mini([0,2,4][quality],traffic.detail_budget+1)
+		pedestrian_budget=mini([6,12,22][quality],pedestrian_budget+1)
 		if live_scale>=0.68 and quality>0:light.shadow_enabled=true
 
 
