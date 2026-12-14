@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22]
 permissions:
   contents: read
 jobs:
@@ -143,6 +143,7 @@ jobs:
           grep -F "PASS: 24 traffic proxies and near-detail budget" realism-test.log
           grep -F "DAILY MODEL VALIDATION 6/6" realism-test.log
           grep -F "PASS: authored facade assets" realism-test.log
+          grep -F "PASS: source surface tags and frame statistics" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
       - name: Export debug APK
         shell: bash
@@ -156,7 +157,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.21
+          name: BharatDrive-Android-v0.22
           path: build/BharatDrive.apk
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
@@ -190,7 +191,7 @@ jobs:
             sandbox-preview.png
             atlas-*.png
           if-no-files-found: ignore
-      - name: Export experimental Vulkan high-end edition
+      - name: Export experimental Vulkan Mobile edition
         continue-on-error: true
         shell: bash
         run: |
@@ -198,15 +199,15 @@ jobs:
           cp project.godot /tmp/bd-original-project.godot
           cp export_presets.cfg /tmp/bd-original-export.cfg
           trap 'cp /tmp/bd-original-project.godot project.godot; cp /tmp/bd-original-export.cfg export_presets.cfg' EXIT
-          sed -i 's/GL Compatibility/Forward Plus/g; s/="gl_compatibility"/="forward_plus"/g' project.godot
-          sed -i 's/org.bharatdrive.prototype/org.bharatdrive.highend/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive High-End"/g' export_presets.cfg
-          godot --headless --path . --export-debug Android build/BharatDrive-HighEnd.apk 2>&1 | tee highend-export.log
-          test -s build/BharatDrive-HighEnd.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-HighEnd.apk
+          sed -i 's/GL Compatibility/Mobile/g; s/="gl_compatibility"/="mobile"/g' project.godot
+          sed -i 's/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
+          godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
+          test -s build/BharatDrive-Mobile.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-Mobile.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Experimental-Vulkan-v0.21
-          path: build/BharatDrive-HighEnd.apk
+          name: BharatDrive-Mobile-Vulkan-v0.22
+          path: build/BharatDrive-Mobile.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
