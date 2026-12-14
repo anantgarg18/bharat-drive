@@ -231,6 +231,19 @@ func run_test() -> void:
 		quit(1)
 		return
 	collider_body.queue_free()
+	await physics_frame
+	await physics_frame
+	driver.transmission.explicit_direction=true
+	driver.transmission.reverse_selected=true
+	var stopped_z:=driver.position.z
+	for i in range(45):
+		await physics_frame
+		driver.drive(1.0/60.0,true,false,false,false)
+	if driver.position.z<=stopped_z+0.4 or absf(driver.position.y-0.05)>0.001:
+		push_error("Reverse recovery failed after impact")
+		quit(1)
+		return
+	print("PASS: reverse recovery after collision")
 	driver.queue_free()
 	var nav:=preload("res://scripts/atlas_route_map.gd").new()
 	nav.game=game
@@ -312,6 +325,13 @@ func run_test() -> void:
 			quit(1)
 			return
 	print("PASS: 24 traffic proxies and near-detail budget")
+	game.traffic.max_step_metres=0.0
+	for i in range(60):game.traffic.tick(1.0/60.0)
+	if game.traffic.max_step_metres>0.30:
+		push_error("Traffic movement exceeded physical step limit")
+		quit(1)
+		return
+	print("PASS: bounded traffic travel ",game.traffic.max_step_metres," metres")
 	if game.world.balcony_parts.is_empty() or game.world.cage_parts.is_empty() or game.world.service_parts.is_empty():
 		push_error("Authored facade asset unavailable")
 		quit(1)
