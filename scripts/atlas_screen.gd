@@ -34,13 +34,13 @@ func _ready() -> void:
 func layout() -> void:
 	var h := size.y
 	var w := size.x
-	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44),"signalleft":Rect2(26,h-335,48,44),"signalright":Rect2(142,h-335,48,44),"hazard":Rect2(84,h-335,48,44),"parking":Rect2(w-66,h-294,44,42),"handbrake":Rect2(w-120,h-294,44,42)}
+	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44),"signalleft":Rect2(26,h-335,48,44),"signalright":Rect2(142,h-335,48,44),"hazard":Rect2(84,h-335,48,44),"parking":Rect2(w-66,h-294,44,42),"handbrake":Rect2(w-120,h-294,44,42),"direction":Rect2(w-112,h-239,84,46)}
 	if use_wheel:
 		buttons.erase("left")
 		buttons.erase("right")
 	else:buttons.erase("wheel")
 	if right_wheel:
-		for key in ["wheel","left","right","gas","brake","gearup","geardown","horn","lights","signalleft","signalright","hazard","parking","handbrake"]:
+		for key in ["wheel","left","right","gas","brake","gearup","geardown","direction","horn","lights","signalleft","signalright","hazard","parking","handbrake"]:
 			if buttons.has(key):
 				var r: Rect2=buttons[key]
 				r.position.x=w-r.end.x
@@ -60,6 +60,7 @@ func touch(index: int,pos: Vector2) -> void:
 		return
 	for k in buttons:
 		if k in ["gearup","geardown"] and game.car.transmission.automatic:continue
+		if k=="direction" and not game.car.transmission.automatic:continue
 		if not buttons[k].has_point(pos):continue
 		match k:
 			"wheel":
@@ -72,6 +73,8 @@ func touch(index: int,pos: Vector2) -> void:
 			"signalright":game.car.set_indicator(2)
 			"hazard":game.car.set_indicator(3)
 			"parking":game.car.parking_brake=not game.car.parking_brake
+			"direction":
+				if not game.car.transmission.select_direction(game.car.speed):notice="Stop before changing direction"
 			"horn":game.car.honk()
 			"lights":game.car.set_headlights(not game.car.headlight_on)
 			"search":open_search()
@@ -173,10 +176,11 @@ func _draw() -> void:
 	if game.camera_mode==1:draw_cockpit()
 	var bg := Color(0.045,0.055,0.065,0.73)
 	var accent := Color("80d6fa")
-	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"+","geardown":"-","horn":"H","lights":"L","signalleft":"<","signalright":">","hazard":"!","parking":"P","handbrake":"HB"}
+	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"+","geardown":"-","horn":"H","lights":"L","signalleft":"<","signalright":">","hazard":"!","parking":"P","handbrake":"HB","direction":"R" if game.car.transmission.reverse_selected else "D"}
 	for key in buttons:
 		if key=="map":continue
 		if key in ["gearup","geardown"] and game.car.transmission.automatic:continue
+		if key=="direction" and not game.car.transmission.automatic:continue
 		var r: Rect2=buttons[key]
 		if key=="wheel":
 			draw_wheel(r.get_center(),r.size.x*0.46,wheel_angle)
@@ -356,6 +360,7 @@ func begin_panel(title: String) -> void:
 	if game.loaded:
 		game.car.speed=0.0
 		game.car.velocity=Vector3.ZERO
+		game.save_profile()
 	overlay=PanelContainer.new()
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -552,4 +557,4 @@ func open_settings() -> void:
 		game.dest_name=""
 		close_panel())
 	add_button(grid,"Back to pause menu",open_pause)
-	body.add_child(make_label("OpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. No affiliation with GTA or vehicle manufacturers.",14))
+	body.add_child(make_label("Automatic: tap D/R at rest; accelerator drives in selected direction. P holds the parking brake.\nOpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. No affiliation with GTA or vehicle manufacturers.",14))
