@@ -57,6 +57,8 @@ var pending_chunks: Array[String]=[]
 var stream_elapsed:=0.0
 var last_prefetch:=Vector2i(99999,99999)
 var prefetch_count:=0
+var land_batches:=0
+var pitched_roofs:=0
 var facade_count:=0
 var road_join_count:=0
 var railing_mesh: BoxMesh
@@ -276,13 +278,18 @@ func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZE
 	ground.position=Vector3(pos.x,-0.12,pos.z)
 	var tile:=Vector2i(floori(pos.x/400),floori(pos.z/400))
 	var ahead:=tile
+	# Retain a previously prefetched strip when braking or standing still.
+	if not immediate and tile==last_tile and abs(last_prefetch.x-tile.x)+abs(last_prefetch.y-tile.y)<=1:
+		ahead=last_prefetch
 	if not immediate and motion.length()>3.0:
 		var predict:=pos+motion.normalized()*clampf(motion.length()*3.0,40.0,105.0)
 		var future:=Vector2i(floori(predict.x/400),floori(predict.z/400))
 		# Limit speculative work to a single cardinal neighbour.
 		if future.x!=tile.x and (future.y==tile.y or absf(motion.x)>=absf(motion.z)):
+			ahead=tile
 			ahead.x=tile.x+signi(future.x-tile.x)
 		elif future.y!=tile.y:
+			ahead=tile
 			ahead.y=tile.y+signi(future.y-tile.y)
 	if tile!=last_tile or ahead!=last_prefetch or immediate:
 		last_tile=tile
@@ -346,17 +353,21 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,co
 	if Geometry2D.is_polygon_clockwise(ring):ring.reverse()
 	var indices:=Geometry2D.triangulate_polygon(ring)
 	if indices.is_empty():return false
+	var style:=roof_style(b,ring)
+	var eave:=h
+	if style!=0:
+		eave=h-minf(h*0.26,clampf(minf(float(b[2]),float(b[3]))*0.20,0.6,2.2))
 	for i in range(ring.size()):
 		var a:=ring[i]
 		var c:=ring[(i+1)%ring.size()]
 		var normal:=Vector3(c.y-a.y,0,a.x-c.x).normalized()
 		var length:=a.distance_to(c)
 		if length<0.08:continue
-		var floors:=clampi(int(h/3.0),1,12)
+		var floors:=clampi(int(eave/3.0),1,12)
 		var bays:=clampi(int(length/2.75),1,14)
-		var corners: Array[Vector3]=[Vector3(a.x,0,a.y),Vector3(c.x,0,c.y),Vector3(c.x,h,c.y),Vector3(a.x,h,a.y)]
+		var corners: Array[Vector3]=[Vector3(a.x,0,a.y),Vector3(c.x,0,c.y),Vector3(c.x,eave,c.y),Vector3(a.x,eave,a.y)]
 		var uv: Array[Vector2]=[Vector2.ZERO,Vector2(bays,0),Vector2(bays,floors),Vector2(0,floors)]
-		var uv2: Array[Vector2]=[Vector2.ZERO,Vector2(length,0),Vector2(length,h),Vector2(0,h)]
+		var uv2: Array[Vector2]=[Vector2.ZERO,Vector2(length,0),Vector2(length,eave),Vector2(0,eave)]
 		for n in [0,1,2,0,2,3]:
 			st.set_normal(normal)
 			st.set_color(building_tint(b,p))
@@ -364,10 +375,14 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,co
 			st.set_uv2(uv2[n])
 			st.add_vertex(corners[n])
 			collision.append(corners[n])
-	for i in range(0,indices.size(),3):
-		for n in [indices[i],indices[i+1],indices[i+2]]:
-			roof.set_normal(Vector3.UP)
-			roof.add_vertex(Vector3(ring[n].x,h,ring[n].y))
+	if style!=0:
+		build_tagged_roof(roof,ring,eave,h,style)
+		pitched_roofs+=1
+	else:
+		for i in range(0,indices.size(),3):
+			for n in [indices[i],indices[i+1],indices[i+2]]:
+				roof.set_normal(Vector3.UP)
+				roof.add_vertex(Vector3(ring[n].x,h,ring[n].y))
 	return true
 
 func instance_parts(root: Node3D,parts: Array,transforms: Array[Transform3D]) -> void:
@@ -565,7 +580,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
 		if valid_footprint:
-			if p.distance_to(origin)<340.0 and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
+			if not has_pitched_roof(b,p) and p.distance_to(origin)<[120.0,240.0,340.0][quality_level] and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
 				roof_details(b,p,size,tanks,tank_lids,roof_units)
 			has_geometry=true
 			wall_counts[group]+=1
@@ -574,10 +589,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
 		var added_modules:=0
-		if quality_level>0 and valid_footprint and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
+		if quality_level>0 and valid_footprint and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
 			added_modules=attach_facade_modules(b,p,size,data["r"],balcony_modules,cage_modules,service_modules)
 			module_count+=added_modules
-		if group<4 and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
+		if group<4 and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0):
 			var frontage:=streetfront_transform(b,p,data["r"])
@@ -681,6 +696,13 @@ func commit_surface(root: Node3D,st: SurfaceTool,material: Material) -> void:
 	root.add_child(node)
 
 func land_surfaces(root: Node3D,data: Dictionary) -> void:
+	# At most three terrain draw groups per tile, instead of a mesh for each park.
+	var groups: Array[SurfaceTool]=[]
+	var counts: Array[int]=[0,0,0]
+	for i in range(3):
+		var st:=SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		groups.append(st)
 	for area in data.get("land",[]):
 		var ring:=PackedVector2Array()
 		for p in area[1]:ring.append(Vector2(float(p[0]),float(p[1])))
@@ -688,14 +710,17 @@ func land_surfaces(root: Node3D,data: Dictionary) -> void:
 		if Geometry2D.is_polygon_clockwise(ring):ring.reverse()
 		var idx:=Geometry2D.triangulate_polygon(ring)
 		if idx.is_empty():continue
-		var st:=SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var kind:=clampi(int(area[0]),0,2)
 		for i in idx:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(ring[i].x,-0.035,ring[i].y))
-		var mat: Material=grass_mesh.material if int(area[0])==0 else (road_mesh.material if int(area[0])==1 else water_mesh.material)
-		commit_surface(root,st,mat)
+			groups[kind].set_normal(Vector3.UP)
+			groups[kind].add_vertex(Vector3(ring[i].x,-0.035,ring[i].y))
+		counts[kind]+=1
 		rendered_land+=1
+	var materials: Array[Material]=[grass_mesh.material,road_mesh.material,water_mesh.material]
+	for i in range(3):
+		if counts[i]==0:continue
+		commit_surface(root,groups[i],materials[i])
+		land_batches+=1
 
 func make_road_sign(root: Node3D,name: String,point: Vector3,yaw: float) -> void:
 	var pole:=MeshInstance3D.new()
@@ -1210,3 +1235,56 @@ func refresh_tree_lod(pos: Vector3) -> void:
 		if not is_instance_valid(cell) or cell.is_queued_for_deletion():
 			tree_lod_groups.remove_at(i)
 		else:set_tree_lod(cell,pos)
+
+# Source-tagged roof shape only; roof heights are estimated inside total height.
+# Limit sloping geometry to near-rectangular footprints to avoid overshooting walls.
+func roof_style(b: Array,ring: PackedVector2Array) -> int:
+	if b.size()<=11 or ring.size()!=4:return 0
+	var tag:=String(b[11])
+	if tag not in ["gabled","hipped","pyramidal"]:return 0
+	for i in range(4):
+		var a:=(ring[(i+1)%4]-ring[i]).normalized()
+		var c:=(ring[(i+3)%4]-ring[i]).normalized()
+		if absf(a.dot(c))>0.16:return 0
+	return 1 if tag=="gabled" else (2 if tag=="hipped" else 3)
+
+func has_pitched_roof(b: Array,p: Vector3) -> bool:
+	if b.size()<=11 or String(b[11]) not in ["gabled","hipped","pyramidal"]:return false
+	var ring:=PackedVector2Array()
+	for raw in b[6]:
+		var v:=Vector2(float(raw[0])+p.x,float(raw[1])+p.z)
+		if ring.is_empty() or v.distance_to(ring[-1])>0.08:ring.append(v)
+	if ring.size()>2 and ring[0].distance_to(ring[-1])<0.08:ring.remove_at(ring.size()-1)
+	return roof_style(b,ring)!=0
+
+func roof_triangle(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3) -> void:
+	var normal:=(c-a).cross(b-a).normalized()
+	if normal.y<0.0:normal=-normal
+	for v in [a,b,c]:
+		st.set_normal(normal)
+		st.add_vertex(v)
+
+func build_tagged_roof(st: SurfaceTool,ring: PackedVector2Array,eave: float,peak: float,style: int) -> void:
+	var q: Array[Vector3]=[]
+	var first:=0 if ring[0].distance_to(ring[1])>=ring[1].distance_to(ring[2]) else 1
+	for i in range(4):
+		var p:=ring[(i+first)%4]
+		q.append(Vector3(p.x,eave,p.y))
+	var ridge_a:=(q[0]+q[3])*0.5
+	var ridge_b:=(q[1]+q[2])*0.5
+	if style==2:
+		var inset:=minf(0.47,q[0].distance_to(q[3])*0.5/maxf(0.1,ridge_a.distance_to(ridge_b)))
+		var old_a:=ridge_a
+		ridge_a=old_a.lerp(ridge_b,inset)
+		ridge_b=ridge_b.lerp(old_a,inset)
+	elif style==3:
+		ridge_a=(ridge_a+ridge_b)*0.5
+		ridge_b=ridge_a
+	ridge_a.y=peak
+	ridge_b.y=peak
+	roof_triangle(st,q[0],q[1],ridge_b)
+	if ridge_a.distance_to(ridge_b)>0.01:roof_triangle(st,q[0],ridge_b,ridge_a)
+	roof_triangle(st,q[2],q[3],ridge_a)
+	if ridge_a.distance_to(ridge_b)>0.01:roof_triangle(st,q[2],ridge_a,ridge_b)
+	roof_triangle(st,q[3],q[0],ridge_a)
+	roof_triangle(st,q[1],q[2],ridge_b)
