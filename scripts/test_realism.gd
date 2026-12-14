@@ -204,8 +204,8 @@ func run_test() -> void:
 	# Isolated physical collision, without moving the saved player or world stream.
 	var driver:=preload("res://scripts/driver.gd").new()
 	root.add_child(driver)
-	driver.position=Vector3(100000.0,0.05,100000.0)
-	driver.world_limit=200000.0
+	driver.position=Vector3(1200.0,0.05,1200.0)
+	driver.world_limit=30000.0
 	driver.rotation.y=0.0
 	var collider_body:=StaticBody3D.new()
 	collider_body.collision_layer=4
@@ -215,13 +215,18 @@ func run_test() -> void:
 	collision_node.shape=collision_box
 	collider_body.add_child(collision_node)
 	root.add_child(collider_body)
-	collider_body.position=Vector3(100000.0,0.8,99996.0)
+	collider_body.position=Vector3(1200.0,0.8,1196.0)
+	driver.force_update_transform()
+	collider_body.force_update_transform()
 	await physics_frame
 	await physics_frame
 	driver.speed=15.0
 	var before_events: int=driver.collision_events
-	for i in range(20):driver.drive(0.016,true,false,false,false)
-	if absf(driver.position.y-0.05)>0.001 or driver.collision_events<=before_events:
+	for i in range(30):
+		await physics_frame
+		driver.drive(1.0/60.0,true,false,false,false)
+	print("COLLISION TEST final=",driver.position," hits=",driver.collision_events-before_events," speed=",driver.speed)
+	if absf(driver.position.y-0.05)>0.001 or driver.collision_events<=before_events or driver.position.z<1196.6:
 		push_error("Planar collision regression")
 		quit(1)
 		return
