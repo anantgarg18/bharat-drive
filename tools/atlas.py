@@ -135,7 +135,12 @@ def main():
         x=u*ca-v*sa;z=u*sa+v*ca;t=way.get('tags',{})
         try:h=float(t.get('height',float(t.get('building:levels',3))*3.1))
         except (ValueError,TypeError):h=9.3
-        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2),round(-angle,5)])
+        # Preserve actual mapped outline in local metre coordinates; retain old mass fallback.
+        ring=p[:-1] if p[0]==p[-1] else p
+        if len(ring)>96:
+            ring=ring[::math.ceil(len(ring)/96)]
+        outline=[[round(a-x,2),round(b-z,2)] for a,b in ring]
+        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2),round(-angle,5),outline])
     if len(edges)<1000:raise ValueError('Insufficient real road data')
     # Keep largest undirected component for reliable navigation snaps, while retaining one-way edges.
     parent=list(range(len(nodes)))

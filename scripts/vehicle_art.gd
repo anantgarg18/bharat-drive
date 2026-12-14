@@ -6,6 +6,10 @@ static func mat(color: Color, roughness: float, metal: float = 0.0, glow: float 
 	m.albedo_color = color
 	m.roughness = roughness
 	m.metallic = metal
+	if metal>0.28 and roughness<0.40:
+		m.clearcoat_enabled=true
+		m.clearcoat=0.75
+		m.clearcoat_roughness=0.12
 	if glow > 0.0:
 		m.emission_enabled = true
 		m.emission = color
@@ -27,13 +31,14 @@ static func box(parent: Node3D, pos: Vector3, size: Vector3, material: Material)
 static func loft(parent: Node3D, sections: Array, material: Material) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
 	var rings: Array = []
 	for row in sections:
 		var z := float(row[0])
 		var w := float(row[1])
 		var lo := float(row[2])
 		var hi := float(row[3])
-		var bevel := minf(0.12, (hi-lo)*0.32)
+		var bevel := minf(0.19, (hi-lo)*0.38)
 		rings.append(PackedVector3Array([
 			Vector3(-w+bevel,lo,z),Vector3(-w,lo+bevel,z),
 			Vector3(-w,hi-bevel,z),Vector3(-w+bevel,hi,z),
@@ -51,6 +56,7 @@ static func loft(parent: Node3D, sections: Array, material: Material) -> MeshIns
 	for j in range(1,7):
 		for v in [front[0],front[j+1],front[j],rear[0],rear[j],rear[j+1]]:
 			st.add_vertex(v)
+	st.index()
 	st.generate_normals()
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
@@ -63,7 +69,7 @@ static func disk(parent: Node3D, r: float, width: float, material: Material, x: 
 	mesh.top_radius = r
 	mesh.bottom_radius = r
 	mesh.height = width
-	mesh.radial_segments = 32
+	mesh.radial_segments = 48
 	mesh.rings = 2
 	var node := MeshInstance3D.new()
 	node.mesh = mesh

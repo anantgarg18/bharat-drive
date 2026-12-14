@@ -28,23 +28,36 @@ func _ready() -> void:
 		e.background_mode = Environment.BG_SKY
 		var sky := Sky.new()
 		var material := ProceduralSkyMaterial.new()
-		material.sky_top_color = Color("719cbf")
-		material.sky_horizon_color = Color("dbe1d8")
+		material.sky_top_color = Color("426eab")
+		material.sky_horizon_color = Color("d9d5bf")
+		material.sky_curve=0.14
 		sky.sky_material = material
+		if ResourceLoader.exists("res://assets/realism/sky.hdr"):
+			var panorama:=PanoramaSkyMaterial.new()
+			panorama.panorama=load("res://assets/realism/sky.hdr") as Texture2D
+			sky.sky_material=panorama
 		e.sky = sky
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_energy = 0.40
-		e.ambient_light_color = Color("d9e6ef")
+		e.ambient_light_energy = 0.58
+		e.ambient_light_color = Color("c4d4ed")
+		e.reflected_light_source=Environment.REFLECTED_SOURCE_SKY
+		e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+		e.adjustment_enabled=true
+		e.adjustment_saturation=0.88
+		e.adjustment_contrast=1.08
 		e.fog_enabled = true
-		e.fog_light_color = Color("c3cfd0")
-		e.fog_density = 0.0015
+		e.fog_light_color = Color("c4ced3")
+		e.fog_density = 0.00048
 		env.environment = e
 		add_child(env)
 		light = DirectionalLight3D.new()
-		light.rotation_degrees = Vector3(-48,-35,0)
-		light.light_energy = 0.95
+		light.rotation_degrees = Vector3(-32,-55,0)
+		light.light_color=Color("fff0d4")
+		light.light_energy = 1.20
 		light.shadow_enabled = true
-		light.directional_shadow_max_distance = 110.0
+		light.directional_shadow_max_distance = 145.0
+		light.shadow_bias=0.035
+		light.shadow_normal_bias=0.65
 		add_child(light)
 		world = World.new()
 		world.atlas = atlas
@@ -66,7 +79,9 @@ func _ready() -> void:
 		camera = Camera3D.new()
 		camera.current = true
 		camera.far = 900.0
-		camera.fov = 68.0
+		camera.fov = 62.0
+		get_viewport().scaling_3d_scale=1.0
+		get_viewport().msaa_3d=Viewport.MSAA_4X
 		add_child(camera)
 		world.update_around(car.position)
 		update_camera(1.0)
@@ -110,9 +125,9 @@ func remaining() -> float:
 
 func update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[car.model]
-	var offset := Vector3(0,dimensions.y+1.6,dimensions.z+3.0) if camera_mode==0 else Vector3(0.28,dimensions.y*0.95,-dimensions.z*0.2)
+	var offset := Vector3(0,dimensions.y+1.35,dimensions.z+1.8) if camera_mode==0 else Vector3(0.28,dimensions.y*0.95,-dimensions.z*0.2)
 	camera.global_position = camera.global_position.lerp(car.global_transform*offset,minf(delta*8.0,1.0))
-	camera.look_at(car.global_transform*Vector3(0,dimensions.y*0.6,-15),Vector3.UP)
+	camera.look_at(car.global_transform*Vector3(0,dimensions.y*0.55,-9),Vector3.UP)
 
 func toggle_camera() -> void:
 	camera_mode = 1-camera_mode
@@ -155,7 +170,11 @@ func capture() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-route.png")
 		screen.close_panel()
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(1.0).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-driving.png")
+		choose_vehicle(19,3)
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-supercar.png")
 	get_tree().quit()

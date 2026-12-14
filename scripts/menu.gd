@@ -237,15 +237,15 @@ func refresh_status() -> void:
 
 func garage_preview(parent: Control) -> void:
 	var container := SubViewportContainer.new()
-	container.custom_minimum_size = Vector2(0,230)
+	container.custom_minimum_size = Vector2(0,300)
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.stretch = true
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(container)
 	var vp := SubViewport.new()
-	vp.size = Vector2i(900,230)
+	vp.size = Vector2i(960,300)
 	vp.own_world_3d = true
-	vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.msaa_3d = Viewport.MSAA_2X
 	container.add_child(vp)
 	var root := Node3D.new()
@@ -280,5 +280,5 @@ func garage_preview(parent: Control) -> void:
 	root.add_child(cam)
 	cam.position = Vector3(dimensions.z*1.12,dimensions.y+dimensions.z*0.26,dimensions.z*1.27)
 	cam.look_at(Vector3(0,dimensions.y*0.44,0),Vector3.UP)
-	cam.fov = 37.0
-	cam.current = true
+	cam.fov = 42.0
+	cam.make_current()

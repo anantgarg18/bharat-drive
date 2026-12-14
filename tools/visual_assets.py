@@ -1,0 +1,79 @@
+"""CC0 Poly Haven sources. Fail soft, record actual acquisitions, never label fallback assets as scans."""
+import json,urllib.request,urllib.parse,os
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+root=Path("assets/realism");root.mkdir(exist_ok=True)
+def read(url,limit=40_000_000):
+    req=urllib.request.Request(url,headers={"User-Agent":"BharatDrive educational simulator"})
+    with urllib.request.urlopen(req,timeout=30) as r:
+        b=r.read(limit+1)
+        if len(b)>limit:raise ValueError("asset exceeds mobile budget")
+        return b
+def api(slug):return json.loads(read("https://api.polyhaven.com/files/"+slug))
+def material(slug,name,channels):
+    result=[]
+    try:m=api(slug)
+    except Exception as e:print(slug,e);m={}
+    for channel,keys in channels:
+        urls=[]
+        for k in keys:
+            for res in ["2k","1k"]:
+                for ext in ["jpg","png"]:
+                    item=m.get(k,{}).get(res,{}).get(ext,{})
+                    if isinstance(item,dict) and item.get("url"):urls.append(item["url"])
+        for k in keys:
+            urls.append(f"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/{slug}/{slug}_{k}_2k.jpg")
+        for url in dict.fromkeys(urls):
+            try:
+                b=read(url,18_000_000)
+                if b[:2]!=b"\xff\xd8":continue
+                path=root/f"{name}_{channel}.jpg";path.write_bytes(b)
+                result.append(str(path));print("VISUAL ASSET",slug,channel,len(b));break
+            except Exception:pass
+    return result
+def sky():
+    slug="kloofendal_43d_clear_puresky"
+    urls=[]
+    try:
+        m=api(slug)
+        for k in ["hdr","exr"]:
+            item=m.get("2k",{}).get(k,{})
+            if item.get("url"):urls.append(item["url"])
+    except Exception:pass
+    urls += [f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/{slug}_2k.hdr"]
+    for url in urls:
+        try:
+            b=read(url,25_000_000)
+            if not (b.startswith(b"#?RADIANCE") or b.startswith(b"#?RGBE")):continue
+            p=root/"sky.hdr";p.write_bytes(b);print("VISUAL ASSET photographic HDR sky",len(b));return [str(p)]
+        except Exception:pass
+    return []
+def model(slug):
+    folder=root/slug;folder.mkdir(exist_ok=True)
+    try:
+        m=api(slug);entry=m["gltf"]["1k"]["gltf"];url=entry["url"]
+        b=read(url,8_000_000);obj=json.loads(b)
+        # Reject unbounded photogrammetry geometry on Android.
+        tris=sum(obj["accessors"][p["indices"]]["count"]//3 if "indices" in p else obj["accessors"][p["attributes"]["POSITION"]]["count"]//3 for mesh in obj["meshes"] for p in mesh["primitives"])
+        if tris>180000:raise ValueError(f"{tris} triangles exceeds mobile cap")
+        (folder/(slug+".gltf")).write_bytes(b)
+        deps=[]
+        for item in obj.get("buffers",[])+obj.get("images",[]):
+            uri=item.get("uri","")
+            if not uri or uri.startswith("data:"):continue
+            target=(folder/urllib.parse.unquote(uri)).resolve()
+            if not target.is_relative_to(folder.resolve()):raise ValueError("unsafe path")
+            target.parent.mkdir(parents=True,exist_ok=True)
+            target.write_bytes(read(urllib.parse.urljoin(url,uri),30_000_000));deps.append(str(target))
+        print("VISUAL ASSET model",slug,tris,"triangles")
+        return [str(folder/(slug+".gltf"))]+deps
+    except Exception as e:
+        import shutil
+        shutil.rmtree(folder,ignore_errors=True)
+        print("OPTIONAL MODEL UNAVAILABLE",slug,e);return []
+channels=[("color",["diff","diffuse"]),("normal",["nor_gl","normal_gl"]),("rough",["rough","roughness"])]
+tasks=[lambda:material("asphalt_02","road",channels[1:]),lambda:material("concrete_wall_001","concrete",channels[1:]),lambda:material("concrete_pavement_02","paving",channels),lambda:material("brown_mud_02","ground",channels[:1]),sky,lambda:model("tree_small_02"),lambda:model("street_lamp_01")]
+with ThreadPoolExecutor(max_workers=6) as pool:
+    files=[p for group in pool.map(lambda f:f(),tasks) for p in group]
+(root/"manifest.json").write_text(json.dumps({"license":"CC0; https://polyhaven.com/license","files":files},indent=2))
+print("VISUAL ASSETS VERIFIED",len(files))

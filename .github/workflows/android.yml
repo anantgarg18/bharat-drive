@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06]
 permissions:
   contents: read
 jobs:
@@ -35,6 +35,7 @@ jobs:
             python3 tools/atlas.py
           fi
           python3 tools/atlas_materials.py
+          python3 tools/visual_assets.py
       - uses: actions/upload-artifact@v4
         with:
           name: Real-NCR-open-data-ODbL
@@ -130,7 +131,7 @@ jobs:
         shell: bash
         run: |
           export LIBGL_ALWAYS_SOFTWARE=1
-          timeout 100s xvfb-run -a godot --path . --resolution 1280x720 res://atlas.tscn -- --atlas-preview 2>&1 | tee atlas-preview.log
+          timeout 180s xvfb-run -a godot --path . --resolution 1280x720 res://atlas.tscn -- --atlas-preview 2>&1 | tee atlas-preview.log
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -153,7 +154,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.5
+          name: BharatDrive-Android-v0.6
           path: build/BharatDrive.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
