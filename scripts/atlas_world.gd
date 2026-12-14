@@ -432,7 +432,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
 				var kerb:=p-side_dir*sign_side*0.74+Vector3(0,0.065,0)
 				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,walk_length)),kerb))
-				if length>8.0 and center.distance_to(origin)<350.0:
+				if length>8.0 and center.distance_to(origin)<(180.0 if quality_level==0 else 350.0) and (quality_level>0 or posmod(int(center.x+center.z),4)==0):
 					var tree_pos:=center+side_dir*sign_side*(width*0.5+2.7)
 					var point:=Vector2(tree_pos.x,tree_pos.z)
 					var bin:=Vector2i(floori(point.x/11.0),floori(point.y/11.0))
@@ -440,39 +440,39 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 					if clear:
 						vegetation_bins[bin]=true
 						verges.append(Transform3D(basis*Basis.from_scale(Vector3(1.2,0.08,3.0)),tree_pos+Vector3(0,0.01,0)))
-						for n in range(3):
+						for n in range(0 if quality_level==0 else 3):
 							var shrub:=tree_pos+direction*(float(n)-1.0)*0.9+Vector3(0,0.36,0)
 							if atlas.clear_street_point(Vector2(shrub.x,shrub.z),0.45):
 								shrubs.append(Transform3D(Basis.from_scale(Vector3(0.9,0.72,0.9)),shrub))
 						vegetation_count+=1
-						if tree_pos.distance_to(origin)<180.0:
+						if quality_level>0 and tree_pos.distance_to(origin)<180.0:
 							for blade in range(9):
 								var off:=Vector3(sin(float(blade)*2.4)*0.55,0,cos(float(blade)*2.4)*1.3)
 								var q:=tree_pos+off
 								var factor:=0.65+float(posmod(int(q.x+q.z)+blade,6))*0.09
 								tufts.append(Transform3D(Basis(Vector3.UP,float(blade)*1.7)*Basis.from_scale(Vector3.ONE*factor),q+Vector3(0,0.06,0)))
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if clear and not tree_parts.is_empty() and scanned_trees.size()<[8,28,90][quality_level] and tree_pos.distance_to(origin)<350.0:
+					if clear and not tree_parts.is_empty() and scanned_trees.size()<[0,28,90][quality_level] and tree_pos.distance_to(origin)<350.0:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
-					elif clear and tree_parts.is_empty():
+					elif clear and (quality_level==0 or tree_parts.is_empty()):
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
-						for j in range(7):
+						for j in range(3 if quality_level==0 else 7):
 							var angle:=TAU*float(j)/7.0
 							var off:=Vector3(cos(angle)*1.15,2.9+float(j%3)*0.36,sin(angle)*1.15)*s
 							trees.append(Transform3D(Basis.from_scale(Vector3(2.4,2.1,2.4)*s),tree_pos+off))
-				if length>16.0 and center.distance_to(origin)<170.0 and posmod(int(center.x*3+center.z),19)==0:
+				if quality_level>0 and length>16.0 and center.distance_to(origin)<170.0 and posmod(int(center.x*3+center.z),19)==0:
 					var fp:=center+side_dir*sign_side*(width*0.5+2.2)
 					if atlas.clear_street_point(Vector2(fp.x,fp.z),0.7):
 						utility_boxes.append(Transform3D(basis*Basis.from_scale(Vector3(0.75,1.10,0.46)),fp+Vector3(0,0.55,0)))
 						furniture.append(Transform3D(basis*Basis.from_scale(Vector3(0.95,0.12,0.66)),fp+Vector3(0,0.06,0)))
 						street_furniture_count+=1
-				if length>18.0 and width>=8.0 and center.distance_to(origin)<140.0 and carts.size()<4 and posmod(int(center.x+center.z),23)==0:
+				if quality_level>0 and length>18.0 and width>=8.0 and center.distance_to(origin)<140.0 and carts.size()<4 and posmod(int(center.x+center.z),23)==0:
 					var cp:=center+side_dir*sign_side*(width*0.5+2.1)
 					if atlas.clear_street_point(Vector2(cp.x,cp.z),0.75):carts.append(Transform3D(Basis(Vector3.UP,yaw),cp))
 				if width>=8.0 and length>18.0 and posmod(int(center.x+center.z),11)==0:
 					var lp:=center+side_dir*sign_side*(width*0.5+1.35)
 					streetlight_positions.append(lp+Vector3(0,5.8,0))
-					if not lamp_parts.is_empty() and lamps.size()<10 and lp.distance_to(origin)<200.0:
+					if quality_level>0 and not lamp_parts.is_empty() and lamps.size()<10 and lp.distance_to(origin)<200.0:
 						lamps.append(Transform3D(Basis(Vector3.UP,yaw),lp))
 					else:
 						frames.append(Transform3D(Basis.from_scale(Vector3(0.12,6.2,0.12)),lp+Vector3(0,3.1,0)))
@@ -508,7 +508,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
 		if valid_footprint:
-			if p.distance_to(origin)<340.0 and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
+			if quality_level>0 and p.distance_to(origin)<340.0 and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
 				roof_details(b,p,size,tanks,tank_lids,roof_units)
 			has_geometry=true
 			wall_counts[group]+=1
@@ -563,9 +563,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,metal_mesh,frames,true)
 	for t in data.get("trees",[]):
 		var tp:=Vector3(float(t[0]),0,float(t[1]))
-		if not tree_parts.is_empty() and scanned_trees.size()<[12,36,100][quality_level]:
+		if not tree_parts.is_empty() and scanned_trees.size()<[0,36,100][quality_level]:
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
-	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
+	if quality_level>0:plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_parts(root,tree_parts,scanned_trees)
 	camera_vegetation(root,scanned_trees)
 	batch(root,foliage_mesh,trees,false)
