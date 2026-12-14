@@ -1,6 +1,7 @@
 extends Control
 const Catalog = preload("res://scripts/catalog.gd")
 const RouteMap = preload("res://scripts/atlas_route_map.gd")
+const GarageView = preload("res://scripts/menu.gd")
 var game: Node3D
 var panel_open := false
 var fingers: Dictionary = {}
@@ -360,21 +361,45 @@ func open_route_map() -> void:
 	body.add_child(make_label("Blue line follows connected mapped roads. Offline game navigation, not live road guidance.",15))
 
 func open_garage() -> void:
-	begin_panel("Garage / All vehicles free")
-	var scroll:=ScrollContainer.new()
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	body.add_child(scroll)
-	var grid:=GridContainer.new()
-	grid.columns=2
-	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	scroll.add_child(grid)
-	for i in range(Catalog.NAMES.size()):
-		add_button(grid,Catalog.NAMES[i]+"  /  %d km/h"%int(Catalog.TOPS[i]),func():
-			game.choose_vehicle(i,paint)
-			close_panel())
-	add_button(body,"Cycle paint colour",func():
-		paint=(paint+1)%Catalog.PAINTS.size()
-		game.choose_vehicle(game.car.model,paint))
+	selected=game.car.model
+	paint=game.car.paint_index
+	show_garage()
+
+func show_garage() -> void:
+	begin_panel("Garage")
+	var row:=HBoxContainer.new()
+	body.add_child(row)
+	add_button(row,"<",func():
+		selected=posmod(selected-1,Catalog.NAMES.size())
+		show_garage()).size_flags_horizontal=Control.SIZE_SHRINK_END
+	var title:=make_label("%s     %02d / %02d"%[Catalog.NAMES[selected],selected+1,Catalog.NAMES.size()],27)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(title)
+	add_button(row,">",func():
+		selected=posmod(selected+1,Catalog.NAMES.size())
+		show_garage()).size_flags_horizontal=Control.SIZE_SHRINK_END
+	var preview:=GarageView.new()
+	preview.selected=selected
+	preview.paint=paint
+	preview.garage_preview(body)
+	preview.free()
+	var colors:=HBoxContainer.new()
+	body.add_child(colors)
+	for i in range(Catalog.PAINTS.size()):
+		var btn:=add_button(colors,"",func():
+			paint=i
+			show_garage())
+		var swatch:=StyleBoxFlat.new()
+		swatch.bg_color=Catalog.PAINTS[i]
+		swatch.set_corner_radius_all(4)
+		swatch.set_border_width_all(3 if paint==i else 1)
+		swatch.border_color=Color.WHITE
+		btn.add_theme_stylebox_override("normal",swatch)
+	body.add_child(make_label("Top speed   %d km/h   •   No purchase required"%int(Catalog.TOPS[selected]),20))
+	add_button(body,"DRIVE >",func():
+		game.choose_vehicle(selected,paint)
+		close_panel())
 
 func open_settings() -> void:
 	begin_panel("Real NCR / Settings")
