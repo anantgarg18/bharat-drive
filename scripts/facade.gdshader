@@ -10,12 +10,13 @@ float hash2(vec2 v) {
 	return fract(sin(dot(v, vec2(127.1,311.7))) * 43758.5453);
 }
 varying vec3 world_pos;
-void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+varying vec4 source_tint;
+void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;source_tint=COLOR;}
 void fragment() {
 	vec2 bay = fract(UV);
 	vec2 cell = floor(UV);
 	float random = hash2(cell + floor(world_pos.xz/7.0));
-	vec3 base = texture(surface_tex,UV2 / 3.2).rgb * wall_tint.rgb;
+	vec3 base = texture(surface_tex,UV2 / 3.2).rgb * wall_tint.rgb * source_tint.rgb;
 	base *= 0.86 + 0.14 * sin(world_pos.x * 0.09 + world_pos.z * 0.13);
 	float variation=hash2(floor(world_pos.xz/14.0));
 	base=mix(base,base*vec3(1.17,0.92,0.76),smoothstep(0.65,0.98,variation)*0.36);
