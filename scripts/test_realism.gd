@@ -150,6 +150,11 @@ func run_test() -> void:
 		imported_count+=1
 		model_root.queue_free()
 	print("PASS: three imported Collect Cars ",imported_count)
+	if not game.environment.sky.sky_material is ShaderMaterial or int(game.atlas.data.get("stats",{}).get("street_nodes",0))<1:
+		push_error("Sky shader or mapped street data missing")
+		quit(1)
+		return
+	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
 	game.queue_free()
 	await process_frame
 	quit(0)
