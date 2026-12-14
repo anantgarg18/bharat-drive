@@ -54,12 +54,12 @@ func _ready() -> void:
 		material.ground_horizon_color=Color("bbc8cc")
 		e.sky = sky
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_energy = 0.48
+		e.ambient_light_energy = 0.41
 		e.ambient_light_color = Color("c4d4ed")
 		e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		e.adjustment_enabled=true
-		e.adjustment_saturation=0.88
-		e.adjustment_contrast=1.08
+		e.adjustment_saturation=0.96
+		e.adjustment_contrast=1.12
 		e.fog_enabled = true
 		e.fog_light_color = Color("c4ced3")
 		e.fog_density = 0.00085
@@ -70,9 +70,9 @@ func _ready() -> void:
 		light.light_color=Color("fff0d4")
 		light.light_energy = 1.05
 		light.shadow_enabled = true
-		light.directional_shadow_max_distance = 145.0
+		light.directional_shadow_max_distance = 115.0
 		light.shadow_bias=0.035
-		light.shadow_normal_bias=0.65
+		light.shadow_normal_bias=0.45
 		add_child(light)
 		world = World.new()
 		world.atlas = atlas
@@ -113,7 +113,7 @@ func _ready() -> void:
 		camera.current = true
 		camera.far = 900.0
 		camera.fov = 62.0
-		get_viewport().scaling_3d_scale=1.0
+		get_viewport().scaling_3d_scale=0.85
 		get_viewport().msaa_3d=Viewport.MSAA_2X
 		add_child(camera)
 		setup_mirror()
@@ -138,6 +138,7 @@ func _ready() -> void:
 	layer.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	profile_ready=loaded
+	if loaded:apply_renderer_features()
 	if "--atlas-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture")
 
@@ -212,7 +213,7 @@ func update_mirror() -> void:
 
 func update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[car.model]
-	var offset := Vector3(0,dimensions.y+1.15,dimensions.z+1.45)
+	var offset := Vector3(0,dimensions.y+1.65,dimensions.z+2.15)
 	if camera_mode==1:offset=Vector3(-0.27,dimensions.y*0.81,dimensions.z*0.04)
 	elif camera_mode==2:offset=Vector3(0,dimensions.y*0.70,-dimensions.z*0.48)
 	elif camera_mode==3:offset=Vector3(dimensions.z*1.1,dimensions.y+1.8,dimensions.z*0.7)
@@ -298,8 +299,26 @@ func choose_vehicle(index: int,paint: int) -> void:
 func toggle_quality() -> void:
 	quality = (quality+1)%3
 	get_viewport().scaling_3d_scale = [0.65,0.85,1.0][quality]
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if quality==0 else Viewport.MSAA_2X
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if quality==0 else (Viewport.MSAA_4X if quality==2 else Viewport.MSAA_2X)
 	light.shadow_enabled = quality!=0
+	light.directional_shadow_max_distance=[70.0,115.0,180.0][quality]
+	world.set_quality(quality,car.position)
+	apply_renderer_features()
+
+func apply_renderer_features() -> void:
+	var renderer:=RenderingServer.get_current_rendering_method()
+	# Forward+ effects are only activated on the separate experimental high-end build.
+	if renderer=="forward_plus":
+		environment.ssao_enabled=quality>=1
+		environment.ssil_enabled=quality==2
+		environment.ssr_enabled=quality==2
+		environment.glow_enabled=quality>=1
+		environment.glow_intensity=0.35
+		environment.ssao_radius=1.2
+	elif renderer=="mobile":
+		environment.glow_enabled=quality==2
+		environment.glow_intensity=0.30
+	print("RENDER PROFILE ",renderer," quality=",quality)
 
 func save_profile() -> void:
 	if not profile_ready or not loaded:return
