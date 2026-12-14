@@ -43,6 +43,12 @@ var railing_mesh: BoxMesh
 var door_mesh: BoxMesh
 var ledge_mesh: BoxMesh
 var night_lights: Array[OmniLight3D]=[]
+var facade_shaders: Array[ShaderMaterial]=[]
+var collision_face_count:=0
+var rail_segment_count:=0
+var rail_mesh: BoxMesh
+var rail_pillar_mesh: BoxMesh
+var entrance_mesh: BoxMesh
 
 func _ready() -> void:
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",4.0)
@@ -78,7 +84,19 @@ func _ready() -> void:
 	(water_mesh.material as StandardMaterial3D).roughness=0.28
 	brick_mesh=make_mesh(Color("a99783"),"res://assets/realism/brick_color.jpg","brick",3.0)
 	plaster_mesh=make_mesh(Color("b7ad9b"),"res://assets/realism/plaster_color.jpg","plaster",3.0)
-	for m in [wall_mesh.material,alt_wall_mesh.material,brick_mesh.material,plaster_mesh.material]:facade_colors.append(m)
+	for m in [wall_mesh.material,alt_wall_mesh.material,brick_mesh.material,plaster_mesh.material]:
+		var source:=m as StandardMaterial3D
+		var facade:=ShaderMaterial.new()
+		facade.shader=preload("res://scripts/facade.gdshader")
+		facade.set_shader_parameter("wall_tint",source.albedo_color)
+		var tex:=source.albedo_texture
+		if tex==null:tex=load("res://assets/facade.png") as Texture2D
+		facade.set_shader_parameter("surface_tex",tex)
+		facade_colors.append(facade)
+		facade_shaders.append(facade)
+	rail_mesh=make_mesh(Color("aaa9a0"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
+	rail_pillar_mesh=make_mesh(Color("96958c"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
+	entrance_mesh=make_mesh(Color("34626a"),"","",1)
 	foliage_mesh = SphereMesh.new()
 	foliage_mesh.radial_segments=20
 	foliage_mesh.rings=10
@@ -180,7 +198,7 @@ func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal
 		st.set_normal(normal)
 		st.add_vertex(p)
 
-func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float) -> bool:
+func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,collision: PackedVector3Array) -> bool:
 	if b.size()<7 or b[6].size()<3:return false
 	var ring:=PackedVector2Array()
 	for a in b[6]:
@@ -195,7 +213,19 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float) -
 		var a:=ring[i]
 		var c:=ring[(i+1)%ring.size()]
 		var normal:=Vector3(c.y-a.y,0,a.x-c.x).normalized()
-		add_quad(st,Vector3(a.x,0,a.y),Vector3(c.x,0,c.y),Vector3(c.x,h,c.y),Vector3(a.x,h,a.y),normal)
+		var length:=a.distance_to(c)
+		if length<0.08:continue
+		var floors:=clampi(int(h/3.0),1,12)
+		var bays:=clampi(int(length/2.75),1,14)
+		var corners: Array[Vector3]=[Vector3(a.x,0,a.y),Vector3(c.x,0,c.y),Vector3(c.x,h,c.y),Vector3(a.x,h,a.y)]
+		var uv: Array[Vector2]=[Vector2.ZERO,Vector2(bays,0),Vector2(bays,floors),Vector2(0,floors)]
+		var uv2: Array[Vector2]=[Vector2.ZERO,Vector2(length,0),Vector2(length,h),Vector2(0,h)]
+		for n in [0,1,2,0,2,3]:
+			st.set_normal(normal)
+			st.set_uv(uv[n])
+			st.set_uv2(uv2[n])
+			st.add_vertex(corners[n])
+			collision.append(corners[n])
 	for i in range(0,indices.size(),3):
 		for n in [indices[i],indices[i+1],indices[i+2]]:
 			roof.set_normal(Vector3.UP)
@@ -244,6 +274,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		wall_groups.append(surface)
 	var roofs:=SurfaceTool.new()
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var collision:=PackedVector3Array()
 	land_surfaces(root,data)
 	for r in data["r"]:
 		for p in [Vector2(float(r[0]),float(r[1])),Vector2(float(r[2]),float(r[3]))]:
@@ -330,16 +361,17 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var basis:=Basis(Vector3.UP,angle)
 		var group:=posmod(int(p.x+p.z),4)
 		if b.size()>8 and String(b[8]).contains("brick"):group=2
-		if footprint(wall_groups[group],roofs,b,p,size.y):
+		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
+		if valid_footprint:
 			has_geometry=true
 			wall_counts[group]+=1
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
-		if p.distance_to(origin)<(330.0 if quality_level==2 else 210.0) and facade_count<50000:
+		if p.distance_to(origin)<(165.0 if quality_level==2 else 105.0) and facade_count<18000:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		# Preserve collision for nearby structures; oriented bounding boxes approximate irregular footprints.
-		if p.distance_to(origin)<570.0:
+		if not valid_footprint:
 			var shape:=BoxShape3D.new()
 			shape.size=size
 			var collider:=CollisionShape3D.new()
@@ -347,6 +379,14 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			collider.position=p
 			collider.rotation.y=angle
 			obstacles.add_child(collider)
+	if collision.size()>=3:
+		var shape:=ConcavePolygonShape3D.new()
+		shape.backface_collision=true
+		shape.set_faces(collision)
+		var collider:=CollisionShape3D.new()
+		collider.shape=shape
+		obstacles.add_child(collider)
+		collision_face_count+=int(collision.size()/3.0)
 	root.set_meta("facades",windows.size()+warm_windows.size())
 	if has_geometry:
 		for i in range(4):
@@ -378,6 +418,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
 	instance_parts(root,cart_parts,carts)
+	build_transit(root,data,origin)
 	root.set_meta("streetlights",streetlight_positions)
 	return root
 
@@ -447,6 +488,7 @@ func make_road_sign(root: Node3D,name: String,point: Vector3,yaw: float) -> void
 
 func apply_weather(index: int) -> void:
 	active_weather=index
+	for facade in facade_shaders:facade.set_shader_parameter("night_amount",1.0 if index==2 else (0.12 if index==1 else 0.0))
 	if is_instance_valid(ground):refresh_night_lights(ground.position)
 	for mat in night_materials:mat.emission_energy_multiplier=1.25 if index==2 else (0.15 if index==1 else 0.0)
 
@@ -541,3 +583,61 @@ func refresh_night_lights(pos: Vector3) -> void:
 		lamp.shadow_enabled=false
 		add_child(lamp)
 		night_lights.append(lamp)
+
+func build_transit(root: Node3D,data: Dictionary,origin: Vector3) -> void:
+	var decks: Array[Transform3D]=[]
+	var pillars: Array[Transform3D]=[]
+	var rails: Array[Transform3D]=[]
+	var support_keys: Dictionary={}
+	for r in data.get("rail",[]):
+		var a:=Vector3(float(r[0]),0,float(r[1]))
+		var b:=Vector3(float(r[2]),0,float(r[3]))
+		var length:=a.distance_to(b)
+		if length<0.3:continue
+		var direction:=(b-a).normalized()
+		var basis:=Basis(Vector3.UP,atan2(direction.x,direction.z))
+		var mid:=(a+b)*0.5
+		decks.append(Transform3D(basis*Basis.from_scale(Vector3(4.6,1.0,length+0.25)),mid+Vector3(0,8.0,0)))
+		for side in [-1.0,1.0]:
+			var lateral:=basis*Vector3(float(side)*0.75,0,0)
+			rails.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.15,length+0.05)),mid+lateral+Vector3(0,8.59,0)))
+			decks.append(Transform3D(basis*Basis.from_scale(Vector3(0.18,0.85,length+0.15)),mid+basis*Vector3(float(side)*2.15,8.85,0)))
+		if length>=12.0:
+			var key:=Vector2i(roundi(mid.x/22.0),roundi(mid.z/22.0))
+			if not support_keys.has(key):
+				support_keys[key]=true
+				pillars.append(Transform3D(Basis.from_scale(Vector3(1.45,7.6,1.45)),mid+Vector3(0,3.8,0)))
+				pillars.append(Transform3D(basis*Basis.from_scale(Vector3(3.9,0.55,1.4)),mid+Vector3(0,7.48,0)))
+		rail_segment_count+=1
+	batch(root,rail_mesh,decks,true)
+	batch(root,rail_pillar_mesh,pillars,true)
+	batch(root,metal_mesh,rails,false)
+	# Generic above-ground entrance markers at mapped subway entrance points only.
+	for poi in data.get("pois",[]):
+		if String(poi[3])!="subway_entrance":continue
+		var pos:=Vector3(float(poi[1]),0,float(poi[2]))
+		if pos.distance_to(origin)>300.0:continue
+		var box:=MeshInstance3D.new()
+		var mesh:=BoxMesh.new()
+		mesh.size=Vector3(3.2,0.23,2.4)
+		box.mesh=mesh
+		box.material_override=entrance_mesh.material
+		box.position=pos+Vector3(0,2.65,0)
+		root.add_child(box)
+		for x in [-1.4,1.4]:
+			for z in [-1.0,1.0]:
+				var leg:=MeshInstance3D.new()
+				var m:=BoxMesh.new()
+				m.size=Vector3(0.13,2.65,0.13)
+				leg.mesh=m
+				leg.material_override=metal_mesh.material
+				leg.position=pos+Vector3(float(x),1.325,float(z))
+				root.add_child(leg)
+		var label:=Label3D.new()
+		label.text=String(poi[0]).left(48)
+		label.font_size=44
+		label.pixel_size=0.0045
+		label.modulate=Color("f4efe5")
+		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		label.position=pos+Vector3(0,3.05,0)
+		root.add_child(label)
