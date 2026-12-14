@@ -538,7 +538,7 @@ func open_settings() -> void:
 		steering_response=(steering_response+1)%3
 		save_controls()
 		open_settings())
-	add_button(grid,"Graphics / "+["LOW","BALANCED","HIGH"][game.quality],func():
+	add_button(grid,"Graphics / "+["LOW","BALANCED","ULTRA"][game.quality],func():
 		game.toggle_quality()
 		open_settings())
 	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
