@@ -37,6 +37,8 @@ var warm_window_mesh: BoxMesh
 var night_materials: Array[StandardMaterial3D]=[]
 var active_weather:=0
 var quality_level:=1
+var pending_chunks: Array[String]=[]
+var stream_elapsed:=0.0
 var facade_count:=0
 var road_join_count:=0
 var railing_mesh: BoxMesh
@@ -239,25 +241,45 @@ func load_parts(path: String,height: float) -> Array:
 	print("REALISM IMPORTED MODEL ",path," mesh parts ",out.size())
 	return out
 
-func update_around(pos: Vector3) -> void:
+func update_around(pos: Vector3,immediate: bool=false) -> void:
 	ground.position=Vector3(pos.x,-0.12,pos.z)
 	var tile:=Vector2i(floori(pos.x/400),floori(pos.z/400))
-	if tile==last_tile:return
-	last_tile=tile
-	var needed: Dictionary={}
-	var radius:=2 if quality_level==2 else 1
-	for x in range(tile.x-radius,tile.x+radius+1):
-		for z in range(tile.y-radius,tile.y+radius+1):
-			var key:="%d,%d"%[x,z]
-			if not atlas.tiles.has(key):continue
-			needed[key]=true
-			if not chunks.has(key):chunks[key]=create_chunk(atlas.tiles[key],pos)
-	for key in chunks.keys():
-		if not needed.has(key):
-			facade_count=maxi(0,facade_count-int(chunks[key].get_meta("facades",0)))
-			chunks[key].queue_free()
-			chunks.erase(key)
-	refresh_night_lights(pos)
+	if tile!=last_tile or immediate:
+		last_tile=tile
+		pending_chunks.clear()
+		var needed: Dictionary={}
+		var radius:=2 if quality_level==2 else 1
+		for x in range(tile.x-radius,tile.x+radius+1):
+			for z in range(tile.y-radius,tile.y+radius+1):
+				var key:="%d,%d"%[x,z]
+				if not atlas.tiles.has(key):continue
+				needed[key]=true
+				if not chunks.has(key):pending_chunks.append(key)
+		for key in chunks.keys():
+			if not needed.has(key):
+				facade_count=maxi(0,facade_count-int(chunks[key].get_meta("facades",0)))
+				chunks[key].queue_free()
+				chunks.erase(key)
+		pending_chunks.sort_custom(func(a: String,b: String):return tile_distance(a,pos)<tile_distance(b,pos))
+		if immediate:
+			while not pending_chunks.is_empty():load_next_chunk(pos)
+			refresh_night_lights(pos)
+			return
+	if not pending_chunks.is_empty():
+		stream_elapsed+=get_physics_process_delta_time()
+		if stream_elapsed>=0.12:
+			stream_elapsed=0.0
+			load_next_chunk(pos)
+			if pending_chunks.is_empty():refresh_night_lights(pos)
+
+func tile_distance(key: String,pos: Vector3) -> float:
+	var values:=key.split(",")
+	return Vector2(float(values[0])*400.0+200.0,float(values[1])*400.0+200.0).distance_squared_to(Vector2(pos.x,pos.z))
+
+func load_next_chunk(pos: Vector3) -> void:
+	var key: String=pending_chunks.pop_front()
+	if atlas.tiles.has(key) and not chunks.has(key):
+		chunks[key]=create_chunk(atlas.tiles[key],pos)
 
 func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal: Vector3) -> void:
 	for p in [a,b,c,a,c,d]:
@@ -302,7 +324,7 @@ func instance_parts(root: Node3D,parts: Array,transforms: Array[Transform3D]) ->
 	for part in parts:
 		var combined: Array[Transform3D]=[]
 		for t in transforms:combined.append(t*part[1])
-		batch(root,part[0],combined,true,part[2])
+		batch(root,part[0],combined,quality_level>0,part[2])
 
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
@@ -412,7 +434,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 								var factor:=0.65+float(posmod(int(q.x+q.z)+blade,6))*0.09
 								tufts.append(Transform3D(Basis(Vector3.UP,float(blade)*1.7)*Basis.from_scale(Vector3.ONE*factor),q+Vector3(0,0.06,0)))
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if clear and not tree_parts.is_empty() and scanned_trees.size()<90 and tree_pos.distance_to(origin)<350.0:
+					if clear and not tree_parts.is_empty() and scanned_trees.size()<[18,42,90][quality_level] and tree_pos.distance_to(origin)<[100.0,190.0,350.0][quality_level]:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
 					elif clear and tree_parts.is_empty():
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
@@ -476,7 +498,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
-		if group<4 and p.distance_to(origin)<(165.0 if quality_level==2 else 105.0) and facade_count<18000:
+		if group<4 and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level]:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0):
 			var frontage:=streetfront_transform(b,p,data["r"])
@@ -523,7 +545,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,metal_mesh,frames,true)
 	for t in data.get("trees",[]):
 		var tp:=Vector3(float(t[0]),0,float(t[1]))
-		if not tree_parts.is_empty() and scanned_trees.size()<100:
+		if not tree_parts.is_empty() and scanned_trees.size()<[22,48,100][quality_level]:
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
 	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_parts(root,tree_parts,scanned_trees)
@@ -556,7 +578,7 @@ func batch(root: Node3D,mesh: Mesh,transforms: Array[Transform3D],shadow: bool,m
 	var node:=MultiMeshInstance3D.new()
 	node.multimesh=m
 	if material!=null:node.material_override=material
-	if not shadow:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not shadow or quality_level==0:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(node)
 
 func commit_surface(root: Node3D,st: SurfaceTool,material: Material) -> void:
@@ -623,7 +645,7 @@ func set_quality(level: int,pos: Vector3) -> void:
 	chunks.clear()
 	facade_count=0
 	last_tile=Vector2i(99999,99999)
-	update_around(pos)
+	update_around(pos,true)
 
 func facade_detail(b: Array,p: Vector3,size: Vector3,windows: Array[Transform3D],warm: Array[Transform3D],frames: Array[Transform3D],doors: Array[Transform3D],rails: Array[Transform3D],parapets: Array[Transform3D],trims: Array[Transform3D],ac: Array[Transform3D],awnings: Array[Transform3D]) -> int:
 	if b.size()<7 or b[6].size()<3:return 0
@@ -791,7 +813,7 @@ func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transfor
 				if not Geometry2D.is_point_in_polygon(q,ring) or not atlas.clear_street_point(q,0.7):continue
 				var p:=Vector3(q.x,0,q.y)
 				var scale:=0.72+float(posmod(int(q.x+q.y),5))*0.10
-				if not tree_parts.is_empty() and scanned.size()<90 and p.distance_to(origin)<350.0:
+				if not tree_parts.is_empty() and scanned.size()<[18,42,90][quality_level] and p.distance_to(origin)<[100.0,190.0,350.0][quality_level]:
 					scanned.append(Transform3D(Basis(Vector3.UP,float(posmod(int(q.x),17)))*Basis.from_scale(Vector3.ONE*scale),p))
 				elif tree_parts.is_empty():
 					trunks.append(Transform3D(Basis.from_scale(Vector3(0.25,2.9,0.25)*scale),p+Vector3(0,1.45*scale,0)))
