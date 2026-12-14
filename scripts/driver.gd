@@ -18,6 +18,8 @@ var horn_audio: AudioStreamPlayer3D
 var speed := 0.0
 const ROAD_Y:=0.05
 var collision_events:=0
+var last_valid_position:=Vector3(0,ROAD_Y,0)
+var impact_cooldown:=0.0
 var steer_smoothed := 0.0
 var engine_audio: AudioStreamPlayer3D
 var shell: Node3D
@@ -160,6 +162,13 @@ func honk() -> void:
 
 func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog: float = 0.0, handbrake: bool = false) -> void:
 	last_impact = 0.0
+	impact_cooldown=maxf(0.0,impact_cooldown-delta)
+	if not position.is_finite():
+		position=last_valid_position
+		speed=0.0
+		velocity=Vector3.ZERO
+	if not is_finite(speed):speed=0.0
+	if not is_finite(rotation.y):rotation.y=0.0
 	var previous_speed := absf(speed)
 	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake)
 	if parking_brake:
@@ -171,6 +180,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		speed = move_toward(speed,0.0,24.0*delta)
 	steer_smoothed = move_toward(steer_smoothed,steer,delta*4.5)
 	var steering_angle := steer_smoothed * lerpf(0.52,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
+	var prior_yaw:=rotation.y
 	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip * steering_gain
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*(0.30 if model==9 else 0.075),minf(delta*5.0,1.0))
 	shell.rotation.z = body_lean
@@ -189,9 +199,12 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	var collision:=move_and_collide(velocity*delta,false,0.002,true)
 	if collision!=null:
 		collision_events+=1
-		last_impact=maxf(0.0,previous_speed-2.0)*0.45
-		if absf(position.y-ROAD_Y)>0.025:
+		if impact_cooldown<=0.0 and previous_speed>2.0:
+			last_impact=maxf(0.0,previous_speed-2.0)*0.45
+			impact_cooldown=0.30
+		if not position.is_finite() or absf(position.y-ROAD_Y)>0.025 or position.distance_to(before)>velocity.length()*delta+0.25:
 			position=before
+			rotation.y=prior_yaw
 		speed=0.0
 		velocity=Vector3.ZERO
 	position.y=ROAD_Y
@@ -202,6 +215,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		position.x = flat.x
 		position.z = flat.y
 		speed = 0.0
+	last_valid_position=position
 	for wheel in wheels:
 		Art.animate_wheel(wheel,speed,delta,steering_angle)
 
@@ -213,6 +227,8 @@ func reset_car() -> void:
 
 func teleport(point: Vector2,yaw: float) -> void:
 	position = Vector3(point.x,ROAD_Y,point.y)
+	last_valid_position=position
+	impact_cooldown=0.0
 	rotation = Vector3(0,yaw,0)
 	velocity = Vector3.ZERO
 	speed = 0.0
@@ -242,6 +258,7 @@ func restore() -> void:
 	transmission.automatic = bool(data.get("automatic",true))
 	if point.is_finite() and point.length() <= world_limit:
 		position = Vector3(point.x, ROAD_Y, point.y)
+		last_valid_position=position
 		var yaw := float(data.get("yaw", 0))
 		if is_finite(yaw):
 			rotation.y = yaw
