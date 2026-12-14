@@ -9,6 +9,9 @@ var rng:=RandomNumberGenerator.new()
 var timer:=0.0
 var density:=22
 var spawned:=0
+var walk_tick:=0.0
+var candidate_tile:=Vector2i(99999,99999)
+var road_candidates: Array=[]
 var head_mesh:=SphereMesh.new()
 var body_mesh:=CapsuleMesh.new()
 var limb_mesh:=CapsuleMesh.new()
@@ -91,23 +94,27 @@ func _ready() -> void:
 func reset_nearby() -> void:
 	for p in people:p.visible=false
 	timer=0.6
+	candidate_tile=Vector2i(99999,99999)
 
 func spawn(i: int) -> bool:
 	var position:=Vector2(player.position.x,player.position.z)
 	var tile:=Vector2i(floori(position.x/400.0),floori(position.y/400.0))
-	var candidates: Array=[]
-	for x in range(tile.x-1,tile.x+2):
-		for z in range(tile.y-1,tile.y+2):
-			var key:="%d,%d"%[x,z]
-			if not atlas.tiles.has(key):continue
-			for r in atlas.tiles[key]["r"]:
-				var a:=Vector2(float(r[0]),float(r[1]))
-				var b:=Vector2(float(r[2]),float(r[3]))
-				if (a+b).distance_to(position*2.0)>400.0:continue
-				if float(r[4])<5.0 or a.distance_to(b)<12.0:continue
-				var kind:=String(r[6]) if r.size()>6 else ""
-				if kind.contains("motorway") or kind.contains("trunk") or kind.contains("link"):continue
-				candidates.append(r)
+	if candidate_tile!=tile:
+		candidate_tile=tile
+		road_candidates.clear()
+		for x in range(tile.x-1,tile.x+2):
+			for z in range(tile.y-1,tile.y+2):
+				var key:="%d,%d"%[x,z]
+				if not atlas.tiles.has(key):continue
+				for r in atlas.tiles[key]["r"]:
+					var a:=Vector2(float(r[0]),float(r[1]))
+					var b:=Vector2(float(r[2]),float(r[3]))
+					if (a+b).distance_to(position*2.0)>400.0:continue
+					if float(r[4])<5.0 or a.distance_to(b)<12.0:continue
+					var kind:=String(r[6]) if r.size()>6 else ""
+					if kind.contains("motorway") or kind.contains("trunk") or kind.contains("link"):continue
+					road_candidates.append(r)
+	var candidates:=road_candidates
 	if candidates.is_empty():return false
 	for attempt in range(26):
 		var r: Array=candidates[rng.randi_range(0,candidates.size()-1)]
@@ -161,6 +168,10 @@ func place(i: int) -> void:
 func tick(dt: float) -> void:
 	if not is_instance_valid(player):return
 	timer+=dt
+	walk_tick+=dt
+	if walk_tick<0.05:return
+	dt=walk_tick
+	walk_tick=0.0
 	var p:=Vector2(player.position.x,player.position.z)
 	var attempts:=0
 	for i in range(people.size()):
