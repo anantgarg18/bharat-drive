@@ -75,3 +75,5 @@ Three detailed original concept models replace Apex GT, Trail 4x4 and Aero Coupe
 
 ## v0.13 Streetscape experiment
 Weather-specific procedural sky shader (clouds, haze and sun), plus tagged OpenStreetMap street crossings and traffic signal nodes. Rendered poles and markings are approximate and are not a recreation of specific hardware; signals currently decorative and not connected to AI. No photorealistic claim. Preserves v0.12 branch and v0.11 stable release.
+
+Verified source GLB metadata identifies individual FL/FR/RL/RR tyre and wheel-part transforms. v0.13 adds four axle-centered wheel groups for each of the three Collect Cars models, preserving original mesh transforms, retaining brake parts on the steering carrier, rotating wheels by model radius and applying front-wheel steering. CI asserts four actual wheel pivots and rotation/steering response on every imported vehicle. The Khronos concept-car animation is unchanged.
