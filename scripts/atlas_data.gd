@@ -1,0 +1,59 @@
+extends RefCounted
+var data: Dictionary = {}
+var graph := AStar2D.new()
+var points: Array = []
+var places: Array = []
+var tiles: Dictionary = {}
+var ready := false
+
+func load_map() -> bool:
+	var f := FileAccess.open("res://assets/atlas.json",FileAccess.READ)
+	if f==null: return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if not parsed is Dictionary or not parsed.has("nodes"): return false
+	data = parsed
+	points = data["nodes"]
+	places = data["places"]
+	tiles = data["tiles"]
+	graph.reserve_space(points.size())
+	for i in range(points.size()):
+		var p: Array = points[i]
+		graph.add_point(i,Vector2(float(p[0]),float(p[1])))
+	for e in data["edges"]:
+		var a := int(e[0])
+		var b := int(e[1])
+		var direction := int(e[2])
+		if direction==-1:
+			graph.connect_points(b,a,false)
+		else:
+			graph.connect_points(a,b,direction==0)
+	ready = graph.get_point_count()>1000
+	return ready
+
+func search(query: String) -> Array:
+	var result: Array = []
+	var q := query.to_lower().strip_edges().replace("gurgaon","gurugram")
+	if q.is_empty(): return result
+	var tokens := q.replace(","," ").split(" ",false)
+	var ranked: Array = []
+	for p in places:
+		var name := str(p[0]).to_lower().replace("gurgaon","gurugram")
+		var hits := 0
+		for token in tokens:
+			if name.contains(token): hits+=1
+		if hits==tokens.size():
+			ranked.append([p,0 if name==q else (1 if name.begins_with(q) else 2)])
+	ranked.sort_custom(func(a,b):return int(a[1])<int(b[1]))
+	for i in range(mini(20,ranked.size())):result.append(ranked[i][0])
+	return result
+
+func route(from: Vector2,to: Vector2) -> PackedVector2Array:
+	if not ready:return PackedVector2Array()
+	var a := graph.get_closest_point(from)
+	var b := graph.get_closest_point(to)
+	if a<0 or b<0:return PackedVector2Array()
+	return graph.get_point_path(a,b)
+
+func nearest(point: Vector2) -> Vector2:
+	var id := graph.get_closest_point(point)
+	return graph.get_point_position(id) if id>=0 else Vector2.ZERO

@@ -17,3 +17,6 @@ Added a procedural motorcycle with simplified arcade lean, a pickup and a passen
 New city additions: driving academy with parking/slalom markings, bus shelters, cycling traffic signals and mixed scripted traffic (up to 36 vehicles, with following and central-junction stops), orbit photo view and live 3D garage preview. No realistic pedestrian system or full traffic routing.
 
 Free Mode also supports custom map destinations snapped to roads, an optional repeating day/sunset/night cycle, a seventh starting point at the driving academy, and a separate saved destination. Expanded CI exercises the sandbox garage, photo view and map destination and produces four desktop preview PNGs.
+
+## Real NCR (0.5 development)
+OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright . Derived atlas.json is supplied in the Real-NCR-open-data CI artifact. Road graph covers major roads in a bounded South Delhi–Gurugram corridor, local roads and approximate building masses near Malviya Nagar and New Colony. No Google imagery. Not 95% validated, not exact elevations or facades. Optional asphalt_02 CC0 texture by Rob Tuytel / Poly Haven. Real-map mode is separate from saved sandbox/career. If data fetch fails, the app explicitly reports unavailable rather than fabricating a map.

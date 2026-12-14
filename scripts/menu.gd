@@ -3,6 +3,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Career = preload("res://scripts/career.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
 signal resume_requested
+signal atlas_requested
 signal vehicle_requested(index: int,paint: int)
 signal mission_requested(index: int)
 signal cancel_requested
@@ -124,6 +125,7 @@ func rebuild() -> void:
 	if tab==0:
 		content.add_child(make_label("Your city. Your route.",38))
 		content.add_child(make_label("Explore the open world, choose a vehicle or run a delivery job.",20,Color("b8cbdc")))
+		button(content,"REAL NCR  /  Map search and driving",func():atlas_requested.emit(),true)
 		button(content,"FREE MODE  /  Unlimited sandbox",func():
 			play_mode_requested.emit(true)
 			open_page(4),true)

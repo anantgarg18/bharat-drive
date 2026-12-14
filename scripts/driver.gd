@@ -23,6 +23,7 @@ var wheels: Array[Node3D] = []
 const SAVE_FILE := "user://drive_v1.json"
 var save_path := SAVE_FILE
 var speed_cap := 300.0
+var world_limit := 995.0
 var steering_gain := 1.0
 var sound_gain := 1.0
 
@@ -117,8 +118,8 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		last_impact = maxf(0.0,previous_speed-2.0)*0.45
 		speed *= 0.35
 	var flat := Vector2(position.x, position.z)
-	if flat.length() > 995.0:
-		flat = flat.normalized() * 995.0
+	if flat.length() > world_limit:
+		flat = flat.normalized() * world_limit
 		position.x = flat.x
 		position.z = flat.y
 		speed = 0.0
@@ -155,7 +156,7 @@ func restore() -> void:
 		return
 	var point := Vector2(float(data.get("x", -5)), float(data.get("z", 830)))
 	transmission.automatic = bool(data.get("automatic",true))
-	if point.is_finite() and point.length() <= 995.0:
+	if point.is_finite() and point.length() <= world_limit:
 		position = Vector3(point.x, 0.05, point.y)
 		var yaw := float(data.get("yaw", 0))
 		if is_finite(yaw):

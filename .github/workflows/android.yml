@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05]
 permissions:
   contents: read
 jobs:
@@ -27,6 +27,14 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Generate seven original 1K textures and engine audio
         run: python3 tools/textures.py
+      - name: Fetch real NCR roads and open materials
+        run: |
+          python3 tools/atlas.py
+          python3 tools/atlas_materials.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Real-NCR-open-data-ODbL
+          path: assets/atlas.json
       - name: Download Godot and Android templates
         shell: bash
         run: |
@@ -128,7 +136,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.4
+          name: BharatDrive-Android-v0.5
           path: build/BharatDrive.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

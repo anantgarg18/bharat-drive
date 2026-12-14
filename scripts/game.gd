@@ -107,6 +107,7 @@ func _ready() -> void:
 	menu.paint = career.paint
 	layer.add_child(menu)
 	menu.resume_requested.connect(_resume)
+	menu.atlas_requested.connect(_open_atlas)
 	menu.vehicle_requested.connect(_select_vehicle)
 	menu.mission_requested.connect(_start_mission)
 	menu.cancel_requested.connect(_cancel_mission)
@@ -270,6 +271,11 @@ func _switch_quality() -> void:
 	career.quality = quality
 	apply_quality()
 	career.save()
+
+func _open_atlas() -> void:
+	career.save()
+	car.save_progress()
+	get_tree().change_scene_to_file("res://atlas.tscn")
 
 func _open_menu() -> void:
 	if not is_instance_valid(menu): return

@@ -1,0 +1,101 @@
+"""Build the offline NCR map from OSM vector data. No Google tiles or fabricated geography."""
+import json, math, urllib.request, urllib.parse, time
+from pathlib import Path
+P=Path('assets');P.mkdir(exist_ok=True)
+ORIGIN=(28.49,77.115)
+BBOX="28.435,77.005,28.55,77.23"
+LOCAL=["28.517,77.19,28.541,77.222","28.446,77.009,28.476,77.045"]
+def xy(lat,lon):
+    return [round((lon-ORIGIN[1])*111320*math.cos(math.radians(ORIGIN[0])),2),round((ORIGIN[0]-lat)*111320,2)]
+def fetch(query):
+    err=None
+    for base in ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']:
+        try:
+            req=urllib.request.Request(base,data=urllib.parse.urlencode({'data':query}).encode(),headers={'User-Agent':'BharatDrive/0.5 public educational driving simulator (github.com/anantgarg18/bharat-drive)'})
+            with urllib.request.urlopen(req,timeout=100) as res:
+                obj=json.load(res)
+            if obj.get('remark') or not obj.get('elements'):raise ValueError(str(obj.get('remark','empty OSM query')))
+            return obj
+        except Exception as ex:
+            err=ex;print('OSM endpoint:',str(ex))
+    raise RuntimeError(str(err))
+def main():
+    major='motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link'
+    local=major+'|residential|unclassified|living_street|service'
+    q='[out:json][timeout:80];(way["highway"~"^('+major+')$"]('+BBOX+');'
+    for box in LOCAL:q+='way["highway"~"^('+local+')$"]('+box+');'
+    q+=');out geom;'
+    roads=fetch(q)
+    q='[out:json][timeout:80];('
+    for box in LOCAL:q+='way["building"]('+box+');'
+    q+='nwr["name"]["railway"~"station|halt|subway_entrance"]('+BBOX+');node["name"]["place"~"suburb|neighbourhood|quarter|locality"]('+BBOX+');node["name"]["amenity"~"hospital|school|college|university|fuel|marketplace"]('+BBOX+'););out center;'
+    # Separate building outlines so their extents can be derived from real footprints.
+    # Reuse road graph if optional POI/building requests fail.
+    places_raw={'elements':[]};buildings_raw={'elements':[]}
+    try: places_raw=fetch(q)
+    except Exception as ex: print('Optional POI query failed:',ex)
+    try: buildings_raw=fetch('[out:json][timeout:80];(' + ''.join('way["building"]('+b+');' for b in LOCAL)+');out geom;')
+    except Exception as ex: print('Optional footprint query failed:',ex)
+    nodes=[];ids={};edges=[];segments=[];places=[];tiles={};names=set()
+    def tile(x,z):
+        key=f'{math.floor(x/400)},{math.floor(z/400)}'
+        return tiles.setdefault(key,{'r':[],'b':[]})
+    def add_place(name,p,kind):
+        key=(name.casefold(),round(p[0]/100),round(p[1]/100))
+        if key not in names:
+            names.add(key);places.append([name,*p,kind])
+    for way in roads['elements']:
+        t=way.get('tags',{});geom=way.get('geometry',[]);nid=way.get('nodes',[])
+        if t.get('access') in ('no','private') or t.get('motor_vehicle') in ('no','private') or len(geom)!=len(nid):continue
+        if t.get('highway')=='service' and t.get('service') in ('driveway','parking_aisle'):continue
+        if t.get('highway') not in local.split('|'):continue
+        ids2=[]
+        for n,p in zip(nid,geom):
+            if n not in ids:
+                ids[n]=len(nodes);nodes.append(xy(p['lat'],p['lon']))
+            ids2.append(ids[n])
+        typ=t.get('highway','residential')
+        width=12 if typ in ('motorway','trunk','primary') else (8 if typ in ('secondary','tertiary') else 5.5)
+        try:width=max(3,min(24,float(t.get('width',width))))
+        except (ValueError,TypeError):pass
+        direction=-1 if t.get('oneway')=='-1' else (1 if t.get('oneway') in ('yes','1','true') or t.get('junction')=='roundabout' or typ=='motorway' else 0)
+        for a,b in zip(ids2,ids2[1:]):
+            if a==b:continue
+            edges.append([a,b,direction])
+            x,z=nodes[a];u,v=nodes[b]
+            length=math.hypot(u-x,v-z)
+            if length<.2:continue
+            # Split long segments for spatial streaming; graph still uses true OSM node IDs.
+            count=max(1,math.ceil(length/60))
+            for k in range(count):
+                f=k/count;h=(k+1)/count
+                p=[x+(u-x)*f,z+(v-z)*f,x+(u-x)*h,z+(v-z)*h,width]
+                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p])
+        if t.get('name') and ids2:add_place(t['name'],nodes[ids2[len(ids2)//2]],'Road')
+    for obj in places_raw['elements']:
+        t=obj.get('tags',{});p=obj.get('center',obj)
+        if t.get('name') and 'lat' in p and 'lon' in p and not t.get('building'):
+            add_place(t['name'],xy(p['lat'],p['lon']),t.get('railway',t.get('place',t.get('amenity','Place'))))
+    # Verified example destinations (approximate entrances/neighbourhood centroids, not invented road geometry).
+    add_place('Malviya Nagar Metro Station, Delhi',xy(28.5287,77.2033),'Metro')
+    add_place('New Colony, Gurugram',xy(28.455332,77.020601),'Neighbourhood')
+    for way in buildings_raw['elements']:
+        p=[xy(g['lat'],g['lon']) for g in way.get('geometry',[])]
+        if len(p)<4:continue
+        xs=[a[0] for a in p];zs=[a[1] for a in p]
+        w=max(xs)-min(xs);d=max(zs)-min(zs)
+        if min(w,d)<2 or max(w,d)>250:continue
+        x=(min(xs)+max(xs))/2;z=(min(zs)+max(zs))/2;t=way.get('tags',{})
+        try:h=float(t.get('height',float(t.get('building:levels',3))*3.1))
+        except (ValueError,TypeError):h=9.3
+        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2)])
+    if len(edges)<1000:raise ValueError('Insufficient real road data')
+    # Publish derived database in unencrypted form alongside APK.
+    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values())}}
+    (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
+    print('ATLAS VERIFIED SOURCE',out['stats'])
+if __name__=='__main__':
+    try:main()
+    except Exception as ex:
+        print('ATLAS UNAVAILABLE:',ex)
+        (P/'atlas.json').write_text(json.dumps({'error':'Real map data unavailable in this build. No synthetic replacement.'}))
