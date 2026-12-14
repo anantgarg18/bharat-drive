@@ -138,6 +138,7 @@ jobs:
           grep -F "PASS: mapped crossings and sky shader" realism-test.log
           grep -F "PASS: animated sidewalk pedestrians" realism-test.log
           grep -F "PASS: camera-only vegetation mask and surface materials" realism-test.log
+          grep -F "PASS: planar collisions, accurate heading, map zoom and large pedals" realism-test.log
           grep -F "DAILY MODEL VALIDATION 3/3" realism-test.log
           grep -F "PASS: populated detailed traffic" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
