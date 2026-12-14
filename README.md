@@ -54,3 +54,5 @@ Street detail pass: source road names displayed on generated signboards, lane co
 
 ## v0.8 driving-game interface
 Original UI inspired by the control simplicity of Dr. Driving (SUD Inc.), not copied artwork or branding. Real NCR has a touch-rotation wheel, separate textured pedals, circular speedometer, compact map, small action controls, and optional arrow steering. Home presents the 3D vehicle with play/free/career/garage actions; garage uses previous/next selection and colour swatches. Existing modes remain. Legacy fictional-city HUD receives matching wheel and pedal styling. Android touch and visuals require device validation.
+
+Interface polish: original vector action icons, distinct pause screen, persistent Real NCR control preferences (steering wheel/arrows, mirrored pedal and steering layout, three steering sensitivities), two-column settings and automated mirrored-input/pause checks. No real device test yet.
