@@ -24,7 +24,21 @@ func _ready() -> void:
 	ground.material_override = material(Color.WHITE,"res://assets/ground.png",Vector3(160,160,1))
 	add_child(ground)
 	register_box("road",material(Color.WHITE,"res://assets/asphalt.png",Vector3(12,12,1)))
-	register_box("line",material(Color("e1ded0")))
+	register_box("line",material(Color("e9e7d9")))
+	register_box("yellow",material(Color("dfb84b")))
+	register_box("walk",material(Color.WHITE,"res://assets/paving.png",Vector3(8,8,1)))
+	register_box("dark",material(Color("40494d")))
+	register_box("glass",material(Color("9bb9c8"),"res://assets/glass.png",Vector3(2,4,1)))
+	register_box("sandstone",material(Color.WHITE,"res://assets/stone.png",Vector3(3,3,1)))
+	register_box("shop",material(Color.WHITE,"res://assets/shop.png",Vector3(1,1,1)))
+	register_box("white",material(Color("e9e1cb")))
+	register_box("red",material(Color("9c4e39")))
+	register_box("rooflight",material(Color("c7c5b8")))
+	register_box("lamp",material(Color("a0b1b9")))
+	register_box("sign",material(Color("214f61")))
+	register_box("grass",material(Color("708e52")))
+	register_box("signalred",material(Color("f83b3e")))
+	register_box("signalgreen",material(Color("48c272")))
 	register_box("kerb",material(Color("aaa89a")))
 	register_box("building0",material(Color.WHITE,"res://assets/facade.png",Vector3(3,3,1)))
 	register_box("building1",material(Color("c6b195"),"res://assets/facade.png",Vector3(3,3,1)))
@@ -32,8 +46,8 @@ func _ready() -> void:
 	register_box("roof",material(Color("777a73")))
 	register_box("trunk",material(Color("63513d")))
 	var tree := SphereMesh.new()
-	tree.radial_segments = 8
-	tree.rings = 4
+	tree.radial_segments = 12
+	tree.rings = 6
 	tree.material = material(Color("536e42"))
 	meshes["foliage"] = tree
 	batches["foliage"] = []
@@ -47,22 +61,27 @@ func _ready() -> void:
 			for dx in [30,80,130,170]:
 				for dz in [30,80,130,170]:
 					var p := Vector2(x*BLOCK+dx,z*BLOCK+dz)
-					if p.length()>955.0:
+					if p.length()>955.0 or (absf(p.x)<75.0 and p.y< -470.0 and p.y> -720.0):
 						continue
-					if rng.randf()<0.30:
+					if rng.randf()<0.20 or (p.y< -300.0 and absf(p.x)<350.0 and rng.randf()<0.55):
 						plant(p)
 					else:
 						building(p)
+	district_details()
 	for key in batches:
 		flush(key)
-	sign_at(Vector3(-13,2.8,12),"BHARAT DRIVE | CENTRAL DELHI",0.0)
-	sign_at(Vector3(13,2.8,-175),"NCR EXPRESSWAY",PI)
-	sign_at(Vector3(-188,2.8,8),"MARKET DISTRICT",PI/2)
+	sign_at(Vector3(-19,4.0,780),"CAPITAL EXPRESSWAY  |  NCR",0.0)
+	sign_at(Vector3(18,3.8,-175),"CAPITAL BOULEVARD",PI)
+	sign_at(Vector3(-188,3.8,13),"OLD CITY MARKET",PI/2)
+	sign_at(Vector3(400,3.8,15),"CYBER DISTRICT",0.0)
+	sign_at(Vector3(-54,3.5,-590),"HERITAGE PARK",0.0)
+	sign_at(Vector3(52,3.2,720),"FUEL  |  SERVICE AREA",0.0)
 
 func material(tint: Color,path := "",uv_scale := Vector3.ONE) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
-	mat.roughness = 0.94
+	mat.roughness = 0.83
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if path != "":
 		mat.albedo_texture = load(path) as Texture2D
 		mat.uv1_scale = uv_scale
@@ -90,40 +109,120 @@ func flush(key: String) -> void:
 		mm.set_instance_transform(i,transforms[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
-	if key in ["road","line","kerb"]:
+	if key in ["road","line","kerb","yellow","walk","grass"]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
 func road(axis: float,span: float,horizontal: bool) -> void:
-	item("road",Vector3(0,-0.035,axis) if horizontal else Vector3(axis,-0.045,0),Vector3(span*2,0.05,ROAD_WIDTH) if horizontal else Vector3(ROAD_WIDTH,0.05,span*2))
+	var wide := absf(axis)<0.1 and not horizontal
+	var width := 30.0 if wide else ROAD_WIDTH
+	var half := width/2.0
+	item("road",Vector3(0,-0.035,axis) if horizontal else Vector3(axis,-0.045,0),Vector3(span*2,0.05,width) if horizontal else Vector3(width,0.05,span*2))
 	for n in range(-int(span),int(span),12):
 		var v := float(n)
-		if absf(v-roundf(v/BLOCK)*BLOCK)<15.0:
+		if absf(v-roundf(v/BLOCK)*BLOCK)<20.0:
 			continue
-		item("line",Vector3(v,0.005,axis) if horizontal else Vector3(axis,0.005,v),Vector3(5,0.014,0.16) if horizontal else Vector3(0.16,0.014,5))
-	for n in range(-int(span)+10,int(span)-10,20):
+		item("yellow",Vector3(v,0.006,axis) if horizontal else Vector3(axis,0.006,v),Vector3(7,0.012,0.17) if horizontal else Vector3(0.17,0.012,7))
+		for lane in ([-10.0,-5.0,5.0,10.0] if wide else [-4.5,4.5]):
+			var edge: float = axis+float(lane)
+			item("line",Vector3(v,0.006,edge) if horizontal else Vector3(edge,0.006,v),Vector3(6,0.014,0.13) if horizontal else Vector3(0.13,0.014,6))
+	for n in range(-int(span)+12,int(span)-12,20):
 		var v := float(n)
-		if absf(v-roundf(v/BLOCK)*BLOCK)<22.0:
+		if absf(v-roundf(v/BLOCK)*BLOCK)<28.0:
 			continue
-		for side in [-1,1]:
-			var edge: float = axis+side*9.4
-			item("kerb",Vector3(v,0.02,edge) if horizontal else Vector3(edge,0.02,v),Vector3(18,0.08,0.35) if horizontal else Vector3(0.35,0.08,18))
+		for side in [-1.0,1.0]:
+			var edge := axis+side*(half+1.8)
+			item("walk",Vector3(v,0.00,edge) if horizontal else Vector3(edge,0.00,v),Vector3(20,0.12,3.4) if horizontal else Vector3(3.4,0.12,20))
+			var kerb := axis+side*(half+0.25)
+			item("kerb",Vector3(v,0.075,kerb) if horizontal else Vector3(kerb,0.075,v),Vector3(19.9,0.15,0.28) if horizontal else Vector3(0.28,0.15,19.9))
+			if n%40<20 and n%40>=0:
+				item("white",Vector3(v,0.15,kerb) if horizontal else Vector3(kerb,0.15,v),Vector3(9,0.025,0.29) if horizontal else Vector3(0.29,0.025,9))
+			if int(v+1000)%80<20:
+				lamp_at(Vector3(v,0,edge) if horizontal else Vector3(edge,0,v),horizontal)
+	for cross in range(-4,5):
+		var at := float(cross*BLOCK)
+		if absf(at)>span-25.0:
+			continue
+		for side in [-1.0,1.0]:
+			for i in range(-4,5):
+				var stripe := float(i)*1.7
+				var v := at+side*20.0
+				item("line",Vector3(v,0.014,axis+stripe) if horizontal else Vector3(axis+stripe,0.014,v),Vector3(3.3,0.016,0.75) if horizontal else Vector3(0.75,0.016,3.3))
+
+func lamp_at(p: Vector3,horizontal: bool) -> void:
+	item("dark",p+Vector3(0,3.8,0),Vector3(0.18,7.6,0.18))
+	item("lamp",p+Vector3(0,7.5,0),Vector3(1.6,0.20,0.23) if horizontal else Vector3(0.23,0.20,1.6))
 
 func building(p: Vector2) -> void:
-	var w := rng.randf_range(14,24)
-	var d := rng.randf_range(14,24)
-	var h := rng.randf_range(7,23)
-	if p.x>300 and rng.randf()<0.23:
-		h = rng.randf_range(24,50)
+	var w := rng.randf_range(18,32)
+	var d := rng.randf_range(16,28)
+	var h := rng.randf_range(9,22)
+	var kind := "building"+str(rng.randi_range(0,2))
+	if p.x>200.0 and rng.randf()<0.72:
+		h = rng.randf_range(25,65)
+		kind = "glass"
+	elif p.x< -200.0:
+		h = rng.randf_range(6,13)
+		kind = "sandstone" if rng.randf()<0.48 else "building1"
 	var s := Vector3(w,h,d)
 	var center := Vector3(p.x,h/2.0,p.y)
-	item("building"+str(rng.randi_range(0,2)),center,s)
-	item("roof",Vector3(p.x,h+0.16,p.y),Vector3(w+0.4,0.32,d+0.4))
-	collider(center,s)
+	item(kind,center,s)
+	item("roof",Vector3(p.x,h+0.18,p.y),Vector3(w+0.6,0.38,d+0.6))
+	item("rooflight",Vector3(p.x+0.5,h+1.0,p.y),Vector3(w*0.25,1.6,d*0.26))
+	if kind == "glass":
+		for level in range(1,int(h/6.0)):
+			item("dark",Vector3(p.x,level*6.0,p.y),Vector3(w+0.15,0.22,d+0.15))
+		item("glass",Vector3(p.x,h*0.44,p.y-d*0.43),Vector3(w*0.36,h*0.88,d*0.24))
+	else:
+		for floor in range(1,int(h/3.4)):
+			item("white",Vector3(p.x,float(floor)*3.4,p.y),Vector3(w+0.3,0.22,d+0.3))
+		if p.x< -100.0:
+			for side in [-1.0,1.0]:
+				item("shop",Vector3(p.x,1.75,p.y+side*(d*0.5+0.06)),Vector3(w*0.94,3.1,0.13))
+				item("red",Vector3(p.x,3.3,p.y+side*(d*0.5+0.50)),Vector3(w*0.94,0.19,1.7))
+			item("red",Vector3(p.x,h+0.62,p.y),Vector3(w+0.3,0.45,d+0.3))
+	collider(center,s+Vector3(0.3,0.0,0.3))
+
+func district_details() -> void:
+	# A fictional sandstone monument and a landscaped park west of the boulevard.
+	var p := Vector3(-51,0,-600)
+	item("walk",p+Vector3(0,0.04,0),Vector3(40,0.18,38))
+	for side in [-1.0,1.0]:
+		var pier := p+Vector3(side*7.0,7.0,0)
+		item("sandstone",pier,Vector3(6.0,14.0,7.0))
+		collider(pier,Vector3(6.0,14.0,7.0))
+		item("red",pier+Vector3(0,6.5,0),Vector3(6.6,0.5,7.6))
+	item("sandstone",p+Vector3(0,15.0,0),Vector3(20.0,3.0,7.5))
+	item("sandstone",p+Vector3(0,18.0,0),Vector3(13.0,3.0,6.0))
+	item("red",p+Vector3(0,19.6,0),Vector3(14.0,0.55,7.0))
+	item("walk",Vector3(-49,0.04,-665),Vector3(46,0.15,42))
+	item("grass",Vector3(-49,0.15,-665),Vector3(35,0.15,32))
+	for i in range(6):
+		plant(Vector2(-67.0+float(i)*6.8,-681.0))
+	# Fuel forecourt, accessible from the southbound boulevard.
+	var f := Vector3(48,0,720)
+	item("walk",f,Vector3(38,0.13,38))
+	for x in [-10.0,10.0]:
+		for z in [-8.0,8.0]:
+			item("white",f+Vector3(x,2.6,z),Vector3(0.48,5.2,0.48))
+			item("red",f+Vector3(x,0.65,z+3),Vector3(0.9,1.3,0.7))
+	item("red",f+Vector3(0,5.2,0),Vector3(27,0.36,23))
+	item("white",f+Vector3(0,5.5,0),Vector3(25,0.20,21))
+	# Signal heads and median-side direction signs at main junctions.
+	for junction in range(-4,5):
+		var z := float(junction*BLOCK)
+		for side in [-1.0,1.0]:
+			var q := Vector3(side*17.5,0,z+side*16.0)
+			item("dark",q+Vector3(0,2.7,0),Vector3(0.18,5.4,0.18))
+			item("dark",q+Vector3(0,5.0,0),Vector3(0.46,1.1,0.32))
+			item("signalred",q+Vector3(0,5.3,0.18),Vector3(0.20,0.20,0.06))
+			item("signalgreen",q+Vector3(0,4.7,0.18),Vector3(0.20,0.20,0.06))
 
 func plant(p: Vector2) -> void:
 	item("trunk",Vector3(p.x,1.7,p.y),Vector3(0.50,3.4,0.50))
-	item("foliage",Vector3(p.x,4.3,p.y),Vector3(5.6,5.5,5.6))
+	item("foliage",Vector3(p.x,4.3,p.y),Vector3(5.4,5.0,5.4))
+	item("foliage",Vector3(p.x-1.2,5.0,p.y+0.8),Vector3(3.6,3.5,3.7))
+	item("foliage",Vector3(p.x+1.1,4.7,p.y-0.9),Vector3(3.9,3.6,3.8))
 	collider(Vector3(p.x,1.7,p.y),Vector3(0.6,3.4,0.6))
 
 func collider(center: Vector3,size: Vector3) -> void:

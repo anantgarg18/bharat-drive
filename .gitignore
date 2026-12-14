@@ -4,3 +4,4 @@ build/
 *.keystore
 *.log
 assets/*.png
+assets/engine.wav

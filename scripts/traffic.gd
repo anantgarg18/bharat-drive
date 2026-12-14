@@ -1,11 +1,13 @@
 extends Node3D
 var cars: Array[AnimatableBody3D] = []
 var offsets: Array[float] = []
+var routes: Array[float] = []
+var velocities: Array[float] = []
 const SIDE := 400.0
 const LOOP := SIDE*4.0
 
 func _ready() -> void:
-	for i in range(8):
+	for i in range(24):
 		var car := AnimatableBody3D.new()
 		car.collision_layer = 4
 		car.collision_mask = 0
@@ -21,26 +23,33 @@ func _ready() -> void:
 		box(car,Vector3(1.7,0.65,3.8),Vector3(0,0.6,0),tint)
 		box(car,Vector3(1.50,0.55,1.9),Vector3(0,1.12,0.12),Color("34434c"))
 		box(car,Vector3(1.51,0.08,1.9),Vector3(0,1.43,0.12),tint)
+		for x in [-0.6,0.6]:
+			box(car,Vector3(0.38,0.10,0.08),Vector3(x,0.78,1.92),Color("bd2433"))
+			box(car,Vector3(0.38,0.10,0.08),Vector3(x,0.78,-1.92),Color("e9eee1"))
 		for x in [-0.83,0.83]:
 			for z in [-1.2,1.2]:
 				box(car,Vector3(0.22,0.62,0.62),Vector3(x,0.32,z),Color("222426"))
 		cars.append(car)
-		offsets.append(float(i)*LOOP/8.0+42.0)
-		place(car,offsets[i])
+		var side: float = [200.0,400.0,600.0][i%3]
+		routes.append(side)
+		velocities.append(8.0+float(i%4)*2.0)
+		offsets.append(float(i/3)*side*8.0/8.0+30.0)
+		place(car,offsets[i],side)
 
 func _physics_process(delta: float) -> void:
 	for i in range(cars.size()):
-		offsets[i] = fposmod(offsets[i]+delta*9.0,LOOP)
-		place(cars[i],offsets[i])
+		offsets[i] = fposmod(offsets[i]+delta*velocities[i],routes[i]*8.0)
+		place(cars[i],offsets[i],routes[i])
 
-func place(car: AnimatableBody3D,distance: float) -> void:
-	var leg := int(distance/SIDE)
-	var d := fposmod(distance,SIDE)
-	var points := [Vector3(-200,0,-204),Vector3(204,0,-200),Vector3(200,0,204),Vector3(-204,0,200)]
+func place(car: AnimatableBody3D,distance: float,side: float) -> void:
+	var leg_length := side*2.0
+	var leg := int(distance/leg_length)%4
+	var d := fposmod(distance,leg_length)
+	var points := [Vector3(-side-4,0,-side-4),Vector3(side+4,0,-side-4),Vector3(side+4,0,side+4),Vector3(-side-4,0,side+4)]
 	var next_point: Vector3 = points[(leg+1)%4]
 	var origin: Vector3 = points[leg]
 	var direction := (next_point-origin).normalized()
-	car.position = origin.lerp(next_point,d/SIDE)
+	car.position = origin.lerp(next_point,d/leg_length)
 	car.rotation.y = atan2(-direction.x,-direction.z)
 
 func box(parent: Node3D,size: Vector3,pos: Vector3,tint: Color) -> void:

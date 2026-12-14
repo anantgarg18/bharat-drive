@@ -69,6 +69,12 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' import.log; then exit 1; fi
           godot --headless --path . --quit-after 120 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
+      - name: Verify manual and automatic drivetrain
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://scripts/test_transmission.gd 2>&1 | tee drivetrain.log
+          grep -F "PASS: automatic 300 km/h" drivetrain.log
       - name: Export debug APK
         shell: bash
         run: |
@@ -81,7 +87,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android
+          name: BharatDrive-Android-v0.2
           path: build/BharatDrive.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -91,4 +97,5 @@ jobs:
           path: |
             import.log
             smoke.log
+            drivetrain.log
           if-no-files-found: ignore
