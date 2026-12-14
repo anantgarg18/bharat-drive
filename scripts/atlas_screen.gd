@@ -560,4 +560,4 @@ func open_settings() -> void:
 		game.dest_name=""
 		close_panel())
 	add_button(grid,"Back to pause menu",open_pause)
-	body.add_child(make_label("Automatic: tap D/R at rest; accelerator drives in selected direction. P holds the parking brake.\nOpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. No affiliation with GTA or vehicle manufacturers.",14))
+	body.add_child(make_label("Automatic: tap D/R at rest; accelerator drives in selected direction. P holds the parking brake.\nOpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. Collect Cars by drcollect, CC BY 4.0 (adapted), github.com/drcollect/collect-cars. No affiliation with GTA or vehicle manufacturers.",14))
