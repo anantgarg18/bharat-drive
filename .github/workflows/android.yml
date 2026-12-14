@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21]
 permissions:
   contents: read
 jobs:
@@ -42,7 +42,7 @@ jobs:
             node /tmp/atlas-decode/decode_assets.mjs
           else
             echo "Geometry decoder unavailable; removing incompatible optional compressed props"
-            rm -f assets/realism/{tree,lamp,shopfront,foodcart}.glb
+            rm -f assets/realism/{tree,lamp,shopfront,foodcart,facade_balcony,facade_cage,facade_services}.glb
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -141,6 +141,9 @@ jobs:
           grep -F "PASS: planar collisions, accurate heading, map zoom and large pedals" realism-test.log
           grep -F "DAILY MODEL VALIDATION 3/3" realism-test.log
           grep -F "PASS: populated detailed traffic" realism-test.log
+          grep -F "PASS: 24 traffic proxies and near-detail budget" realism-test.log
+          grep -F "DAILY MODEL VALIDATION 6/6" realism-test.log
+          grep -F "PASS: authored facade assets" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
       - name: Export debug APK
         shell: bash
@@ -154,7 +157,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.20
+          name: BharatDrive-Android-v0.21
           path: build/BharatDrive.apk
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
@@ -174,7 +177,8 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           export XDG_DATA_HOME="$RUNNER_TEMP/atlas-preview-data"
           set -euo pipefail
-          timeout 150s xvfb-run -a godot --path . --resolution 1280x720 res://atlas.tscn -- --graphics-preview 2>&1 | tee atlas-preview.log
+          timeout 240s xvfb-run -a godot --path . --resolution 1280x720 res://atlas.tscn -- --graphics-preview 2>&1 | tee atlas-preview.log
+          test -s atlas-map-local.png && test -s atlas-map-full.png
           test -s atlas-graphics-day.png && test -s atlas-graphics-car.png && test -s atlas-graphics-offroad.png && test -s atlas-graphics-wedge.png && test -s atlas-graphics-sunset.png
           if grep -E "SHADER ERROR|Shader compilation failed|SCRIPT ERROR" atlas-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
@@ -202,7 +206,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-HighEnd.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Experimental-Vulkan-v0.20
+          name: BharatDrive-Experimental-Vulkan-v0.21
           path: build/BharatDrive-HighEnd.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
