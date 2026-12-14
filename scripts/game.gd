@@ -32,6 +32,7 @@ var marker: Node3D
 var lights_on := false
 var save_ready := false
 var photo_yaw := 0.0
+var cycle_elapsed := 0.0
 
 func _ready() -> void:
 	Engine.max_fps = 30
@@ -99,6 +100,7 @@ func _ready() -> void:
 	hud.map_requested.connect(_toggle_map)
 	hud.photo_requested.connect(_photo_mode)
 	hud.orbit_requested.connect(_orbit_photo)
+	hud.destination_requested.connect(_set_destination)
 	menu = Menu.new()
 	menu.career = career
 	menu.selected = career.vehicle
@@ -149,6 +151,15 @@ func _physics_process(delta: float) -> void:
 		if car.last_impact>2.0 and (not career.sandbox or career.damage_sim):
 			announce("Collision! Condition %d%%"%int(career.health))
 	var position_2d := Vector2(car.position.x,car.position.z)
+	if career.sandbox and career.auto_cycle:
+		cycle_elapsed += delta
+		if cycle_elapsed>=120.0:
+			cycle_elapsed = 0.0
+			weather = 4 if weather not in [0,1,2] else (weather if weather!=2 else 4)
+			_cycle_weather()
+	if career.sandbox and career.has_destination and position_2d.distance_to(career.free_destination)<22.0:
+		career.has_destination = false
+		announce("Destination reached")
 	var msg := career.advance(position_2d,car.speed,delta)
 	if msg != "":
 		announce(msg)
@@ -162,11 +173,11 @@ func _physics_process(delta: float) -> void:
 	hud.health = career.health
 	hud.vehicle_name = Catalog.name_for(career.vehicle)
 	hud.max_speed = Catalog.TOPS[career.vehicle]
-	hud.has_target = career.mission>=0
-	hud.target = career.target()
-	hud.job_title = "" if career.mission<0 else Career.TITLES[career.mission]
+	hud.has_target = career.has_destination if career.sandbox else career.mission>=0
+	hud.target = career.free_destination if career.sandbox else career.target()
+	hud.job_title = ("CUSTOM DESTINATION" if career.has_destination else "") if career.sandbox else ("" if career.mission<0 else Career.TITLES[career.mission])
 	hud.job_progress = "" if career.mission<0 else "%d/%d"%[career.stage+1,career.route(career.mission).size()]
-	hud.job_detail = ""
+	hud.job_detail = "Free navigation - no timer" if career.sandbox and career.has_destination else ""
 	if career.mission>=0 and not career.sandbox:
 		hud.job_detail = career.job_type(career.mission)
 		if career.mission%3==2:
@@ -337,7 +348,12 @@ func _sandbox_option(key: String) -> void:
 		"cap": career.cruise_limit = (career.cruise_limit+1)%4
 		"handling": career.handling = (career.handling+1)%3
 		"sound": career.engine_volume = (career.engine_volume+1)%4
+		"cycle":
+			career.auto_cycle = not career.auto_cycle
+			cycle_elapsed = 0.0
+		"destination": career.has_destination = false
 	apply_sandbox()
+	update_marker()
 	career.save()
 
 func _spawn_at(index: int) -> void:
@@ -359,6 +375,22 @@ func _photo_mode() -> void:
 	hud.analog_steer = 0.0
 	hud.wheel_finger = -100
 	hud.queue_redraw()
+
+func _set_destination(point: Vector2) -> void:
+	if not career.sandbox or not point.is_finite(): return
+	# Snap the pin to the nearest grid road, or the outer ring near its edge.
+	if point.length()>810.0:
+		point = point.normalized()*840.0
+	elif absf(point.x-roundf(point.x/200.0)*200.0)<absf(point.y-roundf(point.y/200.0)*200.0):
+		point.x = roundf(point.x/200.0)*200.0
+	else:
+		point.y = roundf(point.y/200.0)*200.0
+	career.free_destination = point
+	career.has_destination = true
+	career.save()
+	update_marker()
+	if hud.expanded_map: _toggle_map()
+	announce("Custom destination set")
 
 func _orbit_photo(amount: float) -> void:
 	if not hud.photo_mode: return
@@ -478,9 +510,9 @@ func make_marker() -> Node3D:
 
 func update_marker() -> void:
 	if not is_instance_valid(marker): return
-	marker.visible = not career.sandbox and career.mission>=0
+	marker.visible = career.has_destination if career.sandbox else career.mission>=0
 	if marker.visible:
-		var point := career.target()
+		var point := career.free_destination if career.sandbox else career.target()
 		marker.position = Vector3(point.x,0.1,point.y)
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -509,6 +541,16 @@ func capture_preview() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("menu-preview.png")
+	_set_play_mode(true)
+	menu.open_page(4)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("sandbox-preview.png")
+	menu.open_page(1)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("garage-preview.png")
+	_spawn_at(6)
 	_resume()
 	await get_tree().create_timer(1.2).timeout
 	await RenderingServer.frame_post_draw

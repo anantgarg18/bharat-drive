@@ -10,6 +10,9 @@ var damage_sim := false
 var traffic_density := 2
 var ghost := false
 var spawn_index := 0
+var free_destination := Vector2.ZERO
+var has_destination := false
+var auto_cycle := false
 var cruise_limit := 0
 var handling := 1
 var engine_volume := 2
@@ -112,7 +115,7 @@ func save_path() -> String:
 func save() -> void:
 	var file := FileAccess.open(save_path(),FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed,"mission":mission,"stage":stage,"elapsed":elapsed,"wheel_control":wheel_control,"weather":weather,"quality":quality,"fps_cap":fps_cap,"fuel_sim":fuel_sim,"damage_sim":damage_sim,"traffic_density":traffic_density,"ghost":ghost,"spawn_index":spawn_index,"cruise_limit":cruise_limit,"handling":handling,"engine_volume":engine_volume}))
+		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed,"mission":mission,"stage":stage,"elapsed":elapsed,"wheel_control":wheel_control,"weather":weather,"quality":quality,"fps_cap":fps_cap,"fuel_sim":fuel_sim,"damage_sim":damage_sim,"traffic_density":traffic_density,"ghost":ghost,"spawn_index":spawn_index,"cruise_limit":cruise_limit,"handling":handling,"engine_volume":engine_volume,"has_destination":has_destination,"dest_x":free_destination.x,"dest_y":free_destination.y,"auto_cycle":auto_cycle}))
 
 func restore() -> void:
 	if not FileAccess.file_exists(save_path()):
@@ -141,7 +144,11 @@ func restore() -> void:
 	damage_sim = bool(data.get("damage_sim",false))
 	traffic_density = clampi(int(data.get("traffic_density",2)),0,3)
 	ghost = bool(data.get("ghost",false))
-	spawn_index = clampi(int(data.get("spawn_index",0)),0,5)
+	spawn_index = clampi(int(data.get("spawn_index",0)),0,6)
+	has_destination = bool(data.get("has_destination",false))
+	free_destination = Vector2(float(data.get("dest_x",0.0)),float(data.get("dest_y",0.0)))
+	if not free_destination.is_finite() or free_destination.length()>995.0: has_destination = false
+	auto_cycle = bool(data.get("auto_cycle",false))
 	cruise_limit = clampi(int(data.get("cruise_limit",0)),0,3)
 	handling = clampi(int(data.get("handling",1)),0,2)
 	engine_volume = clampi(int(data.get("engine_volume",2)),0,3)

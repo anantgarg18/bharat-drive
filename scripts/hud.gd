@@ -11,6 +11,7 @@ signal light_requested
 signal map_requested
 signal photo_requested
 signal orbit_requested(amount: float)
+signal destination_requested(point: Vector2)
 var free_mode := false
 var photo_mode := false
 var camera_name := "CHASE"
@@ -89,6 +90,12 @@ func start_touch(index: int, point: Vector2) -> void:
 		else: photo_requested.emit()
 		return
 	if expanded_map:
+		if free_mode:
+			var center := size*0.5
+			var radius := minf(size.y*0.40,size.x*0.35)
+			if point.distance_to(center)<=radius:
+				destination_requested.emit((point-center)/radius*1000.0)
+				return
 		map_requested.emit()
 		return
 	if Rect2(24,22,210,188).has_point(point):
@@ -198,7 +205,7 @@ func _draw() -> void:
 			draw_line(player,dest,accent,2.0,true)
 			draw_circle(dest,9.0,accent)
 		text_at(Vector2(35,48),"NCR  /  WORLD MAP",26,accent)
-		text_at(Vector2(35,80),"Tap anywhere to return",18,light)
+		text_at(Vector2(35,80),("Tap a road to set destination; outside map to return" if free_mode else "Tap anywhere to return"),18,light)
 		return
 	if cockpit:
 		var dash_y := size.y*0.79

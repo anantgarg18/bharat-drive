@@ -106,13 +106,15 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           command -v xvfb-run
           timeout 60s xvfb-run -a godot --path . --resolution 1280x720 -- --preview-shot 2>&1 | tee preview.log
-          test -s menu-preview.png && test -s drive-preview.png
+          test -s menu-preview.png && test -s drive-preview.png && test -s garage-preview.png && test -s sandbox-preview.png
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
           path: |
             menu-preview.png
             drive-preview.png
+            garage-preview.png
+            sandbox-preview.png
           if-no-files-found: ignore
       - name: Export debug APK
         shell: bash

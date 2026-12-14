@@ -15,3 +15,5 @@ Separate sandbox profile and vehicle position, no currency restrictions, no care
 Added a procedural motorcycle with simplified arcade lean, a pickup and a passenger van; all retain model-specific speed limits up to 300 km/h. Career now has 50 jobs; original 20 routes are retained for existing saves.
 
 New city additions: driving academy with parking/slalom markings, bus shelters, cycling traffic signals and mixed scripted traffic (up to 36 vehicles, with following and central-junction stops), orbit photo view and live 3D garage preview. No realistic pedestrian system or full traffic routing.
+
+Free Mode also supports custom map destinations snapped to roads, an optional repeating day/sunset/night cycle, a seventh starting point at the driving academy, and a separate saved destination. Expanded CI exercises the sandbox garage, photo view and map destination and produces four desktop preview PNGs.

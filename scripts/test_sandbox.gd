@@ -37,6 +37,26 @@ func run_test() -> void:
 	if absf(game.car.position.z+570.0)>0.1:
 		quit(1)
 		return
+	game._spawn_at(6)
+	if absf(game.car.position.z-500.0)>0.1:
+		quit(1)
+		return
+	game.menu.open_page(1)
+	game.menu.choose(9)
+	game.menu.choose_paint(11)
+	await process_frame
+	game._set_destination(Vector2(125,406))
+	if not game.career.has_destination or not game.marker.visible or game.career.free_destination.y!=400.0:
+		quit(1)
+		return
+	game._resume()
+	game._photo_mode()
+	game._orbit_photo(0.3)
+	if not game.hud.photo_mode:
+		quit(1)
+		return
+	game._photo_mode()
+	game._open_menu()
 	game._set_play_mode(false)
 	if game.career.cash!=777 or game.career.mission!=4 or game.career.stage!=1 or game.career.health!=33.0:
 		push_error("Career profile was modified by sandbox")

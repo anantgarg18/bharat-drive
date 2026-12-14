@@ -186,6 +186,8 @@ func rebuild() -> void:
 		button(grid,"WEATHER  /  "+weather_label,func():
 			weather_requested.emit()
 			rebuild())
+		button(grid,"AUTO DAY CYCLE  /  "+("ON" if career.auto_cycle else "OFF"),func():option("cycle"))
+		button(grid,"CLEAR CUSTOM DESTINATION",func():option("destination"))
 		button(content,"FREE REPAIR & REFUEL",func():
 			service_requested.emit()
 			refresh_status())
