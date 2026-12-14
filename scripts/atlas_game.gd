@@ -33,16 +33,16 @@ func _ready() -> void:
 		sky.sky_material = material
 		e.sky = sky
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_energy = 0.55
+		e.ambient_light_energy = 0.40
 		e.ambient_light_color = Color("d9e6ef")
 		e.fog_enabled = true
 		e.fog_light_color = Color("c3cfd0")
-		e.fog_density = 0.001
+		e.fog_density = 0.0015
 		env.environment = e
 		add_child(env)
 		light = DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-48,-35,0)
-		light.light_energy = 1.25
+		light.light_energy = 0.95
 		light.shadow_enabled = true
 		light.directional_shadow_max_distance = 110.0
 		add_child(light)
@@ -99,7 +99,8 @@ func set_destination(p: Array) -> void:
 	cursor = 0
 	dest_name = str(p[0])
 	screen.notice = "No connected road route in this extract" if route.is_empty() else "Route set: "+dest_name
-	screen.close_panel()
+	if route.is_empty():screen.close_panel()
+	else:screen.open_route_map()
 
 func remaining() -> float:
 	if route.is_empty() or cursor>=route.size():return 0.0
@@ -150,6 +151,10 @@ func capture() -> void:
 		get_viewport().get_texture().get_image().save_png("atlas-search.png")
 		var hits := atlas.search("New Colony Gurugram")
 		if not hits.is_empty():set_destination(hits[0])
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-route.png")
+		screen.close_panel()
 		await get_tree().create_timer(0.5).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-driving.png")

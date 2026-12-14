@@ -1,5 +1,6 @@
 extends Control
 const Catalog = preload("res://scripts/catalog.gd")
+const RouteMap = preload("res://scripts/atlas_route_map.gd")
 var game: Node3D
 var panel_open := false
 var fingers: Dictionary = {}
@@ -22,7 +23,7 @@ func _ready() -> void:
 func layout() -> void:
 	var h := size.y
 	var w := size.x
-	buttons = {"left":Rect2(24,h-138,108,110),"right":Rect2(144,h-138,108,110),"gas":Rect2(w-141,h-165,112,137),"brake":Rect2(w-264,h-138,110,110),"search":Rect2(24,22,260,54),"garage":Rect2(w-300,22,130,54),"menu":Rect2(w-157,22,130,54),"camera":Rect2(w-157,88,130,46),"reset":Rect2(w-157,146,130,46),"gearup":Rect2(w-141,h-224,112,46),"geardown":Rect2(w-264,h-224,110,46)}
+	buttons = {"left":Rect2(24,h-138,108,110),"right":Rect2(144,h-138,108,110),"gas":Rect2(w-141,h-165,112,137),"brake":Rect2(w-264,h-138,110,110),"search":Rect2(24,22,260,54),"garage":Rect2(w-300,22,130,54),"menu":Rect2(w-157,22,130,54),"camera":Rect2(w-157,88,130,46),"reset":Rect2(w-157,146,130,46),"map":Rect2(24,284,180,43),"gearup":Rect2(w-141,h-224,112,46),"geardown":Rect2(w-264,h-224,110,46)}
 	queue_redraw()
 
 func held(key: String) -> bool:return key in fingers.values()
@@ -36,6 +37,9 @@ func touch(index: int,pos: Vector2) -> void:
 			"menu":open_settings()
 			"camera":game.toggle_camera()
 			"reset":game.reset_to_road()
+			"map":
+				if game.route.is_empty():open_search()
+				else:open_route_map()
 			"gearup":game.car.transmission.shift(1,game.car.speed)
 			"geardown":game.car.transmission.shift(-1,game.car.speed)
 			_:fingers[index]=k
@@ -71,7 +75,7 @@ func _draw() -> void:
 	if not game.loaded or panel_open:return
 	var bg := Color(0.035,0.065,0.09,0.90)
 	var accent := Color("8ed7ff")
-	var text := {"left":"<","right":">","gas":"ACCEL","brake":"BRAKE","search":"Search real places","garage":"GARAGE","menu":"MENU","camera":"CAMERA","reset":"RECOVER","gearup":"G+","geardown":"G-"}
+	var text := {"left":"<","right":">","gas":"ACCEL","brake":"BRAKE","search":"Search real places","garage":"GARAGE","menu":"MENU","camera":"CAMERA","reset":"RECOVER","map":"ROUTE MAP","gearup":"G+","geardown":"G-"}
 	for key in buttons:
 		if key in ["gearup","geardown"] and game.car.transmission.automatic:continue
 		var r: Rect2=buttons[key]
@@ -106,12 +110,15 @@ func _draw() -> void:
 		var dir: Vector2=(game.route[next_index]-pos).normalized()
 		draw_line(center,center+dir*58,accent,3,true)
 	draw_circle(center,5,Color("ffe19c"))
-	label_at(Vector2(24,279),"© OpenStreetMap contributors",11,accent)
+	card(Rect2(24,255,200,25),bg)
+	label_at(Vector2(30,272),"© OpenStreetMap contributors",11,accent)
 	if game.dest_name!="":
 		card(Rect2(size.x/2-200,22,400,64),bg)
 		label_at(Vector2(size.x/2-184,46),game.dest_name.left(36),17,accent)
 		label_at(Vector2(size.x/2-184,70),"%.1f km remaining  |  Follow blue route"% (game.remaining()/1000.0),15)
-	if notice!="":label_at(Vector2(24,310),notice.left(64),14,accent)
+	if notice!="":
+		card(Rect2(24,335,330,31),bg)
+		label_at(Vector2(32,355),notice.left(46),14,accent)
 
 func make_label(t: String,px: int) -> Label:
 	var l := Label.new()
@@ -214,6 +221,17 @@ func refresh_search(value: String) -> void:
 		results.add_child(make_label("Search a mapped place. Unmapped destinations are not available.",18))
 	for p in hits:
 		add_button(results,str(p[0])+"  /  "+str(p[3]),func():game.set_destination(p))
+
+func open_route_map() -> void:
+	begin_panel("Your route")
+	body.add_child(make_label(game.dest_name+"  /  %.1f km"% (game.remaining()/1000.0),24))
+	var map_view := RouteMap.new()
+	map_view.game=game
+	map_view.custom_minimum_size=Vector2(0,340)
+	map_view.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(map_view)
+	add_button(body,"START DRIVING",close_panel)
+	body.add_child(make_label("Blue line follows connected mapped roads. Offline game navigation, not live road guidance.",15))
 
 func open_garage() -> void:
 	begin_panel("Garage / All vehicles free")

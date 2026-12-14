@@ -44,7 +44,7 @@ def from_pbf(path):
             lat=sum(p["lat"] for p in pts)/len(pts);lon=sum(p["lon"] for p in pts)/len(pts)
             if not any(inside(p["lat"],p["lon"],(south,west,north,east)) for p in pts):return
             if isroad:roads.append({"tags":t,"geometry":pts,"nodes":nid})
-            if isbld and any(inside(lat,lon,b) for b in local_boxes):buildings.append({"tags":t,"geometry":pts})
+            if isbld and inside(lat,lon,(south,west,north,east)):buildings.append({"tags":t,"geometry":pts})
             if ispo:places.append({"tags":t,"center":{"lat":lat,"lon":lon}})
     Handler().apply_file(path,locations=True,idx="flex_mem")
     print("PBF source records",len(roads),len(buildings),len(places))
@@ -114,18 +114,28 @@ def main():
         if t.get('name') and 'lat' in p and 'lon' in p:
             add_place(t['name'],xy(p['lat'],p['lon']),t.get('railway',t.get('place',t.get('amenity','Place'))))
     # Verified example destinations (approximate entrances/neighbourhood centroids, not invented road geometry).
-    add_place('Malviya Nagar Metro Station, Delhi',xy(28.5287,77.2033),'Metro')
-    add_place('New Colony, Gurugram',xy(28.455332,77.020601),'Neighbourhood')
+    # Prefer named source features over approximate coordinate aliases.
+    metro=[p for p in places if 'malviya nagar metro station gate' in p[0].casefold()]
+    colony=[p for p in places if p[0].casefold()=='new colony' and p[3] in ('suburb','neighbourhood','quarter','locality')]
+    mp=metro[0][1:3] if metro else xy(28.5287,77.2033)
+    cp=colony[0][1:3] if colony else xy(28.455332,77.020601)
+    add_place('Malviya Nagar Metro Station, Delhi',mp,'Metro')
+    add_place('New Colony, Gurugram',cp,'Neighbourhood')
     for way in buildings_raw['elements']:
         p=[xy(g['lat'],g['lon']) for g in way.get('geometry',[])]
         if len(p)<4:continue
-        xs=[a[0] for a in p];zs=[a[1] for a in p]
-        w=max(xs)-min(xs);d=max(zs)-min(zs)
+        # Use the longest actual footprint edge to orient the building mass.
+        pairs=list(zip(p,p[1:]))
+        a,b=max(pairs,key=lambda ab:math.hypot(ab[1][0]-ab[0][0],ab[1][1]-ab[0][1]))
+        angle=math.atan2(b[1]-a[1],b[0]-a[0]);ca=math.cos(angle);sa=math.sin(angle)
+        ux=[a[0]*ca+a[1]*sa for a in p];uz=[-a[0]*sa+a[1]*ca for a in p]
+        w=max(ux)-min(ux);d=max(uz)-min(uz)
         if min(w,d)<2 or max(w,d)>250:continue
-        x=(min(xs)+max(xs))/2;z=(min(zs)+max(zs))/2;t=way.get('tags',{})
+        u=(min(ux)+max(ux))/2;v=(min(uz)+max(uz))/2
+        x=u*ca-v*sa;z=u*sa+v*ca;t=way.get('tags',{})
         try:h=float(t.get('height',float(t.get('building:levels',3))*3.1))
         except (ValueError,TypeError):h=9.3
-        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2)])
+        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2),round(-angle,5)])
     if len(edges)<1000:raise ValueError('Insufficient real road data')
     # Keep largest undirected component for reliable navigation snaps, while retaining one-way edges.
     parent=list(range(len(nodes)))
