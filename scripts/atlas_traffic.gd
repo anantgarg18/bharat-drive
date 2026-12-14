@@ -21,6 +21,7 @@ func _ready() -> void:
 		var color: Color=[Color("c8c9c9"),Color("354456"),Color("9a3732"),Color("837b70"),Color("d3d9d5")][i%5]
 		var model: int=[1,2,3,6,8,10,11,12][i%8]
 		var wheel_nodes:=Art.fleet(body,model,color,false)
+		preload("res://scripts/contact_shadow.gd").make(body,Catalog.SIZES[model])
 		var shape:=BoxShape3D.new()
 		shape.size=Catalog.SIZES[model]
 		var col:=CollisionShape3D.new()
