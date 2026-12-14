@@ -4,6 +4,7 @@ const Career = preload("res://scripts/career.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
 signal resume_requested
 signal atlas_requested
+signal atlas_vehicle_requested(index: int,paint: int)
 signal vehicle_requested(index: int,paint: int)
 signal mission_requested(index: int)
 signal cancel_requested
@@ -139,14 +140,14 @@ func rebuild() -> void:
 		actions.add_theme_constant_override("separation",12)
 		layout_row.add_child(actions)
 		button(actions,"PLAY  >  REAL NCR",func():atlas_requested.emit(),true)
-		button(actions,"FREE DRIVE",func():
-			play_mode_requested.emit(true)
-			open_page(4))
-		button(actions,"CAREER",func():
+		button(actions,"FREE DRIVE  /  NCR",func():atlas_requested.emit())
+		button(actions,"CAREER  /  PRACTICE CITY",func():
 			play_mode_requested.emit(false)
 			open_page(2))
 		button(actions,"GARAGE",func():open_page(1))
-		button(actions,"CONTINUE",func():resume_requested.emit())
+		button(actions,"PRACTICE SANDBOX",func():
+			play_mode_requested.emit(true)
+			open_page(4))
 		button(actions,"SETTINGS",func():open_page(3))
 		button(actions,"RECOVER VEHICLE",func():
 			reset_requested.emit()
@@ -175,9 +176,10 @@ func rebuild() -> void:
 			swatch.set_border_width_all(3 if paint==i else 1)
 			swatch.border_color=Color.WHITE if paint==i else Color("727b7d")
 			b.add_theme_stylebox_override("normal",swatch)
-		button(content,"DRIVE  >",func():
+		button(content,"DRIVE REAL NCR  >",func():atlas_vehicle_requested.emit(selected,paint),true)
+		button(content,"SELECT FOR PRACTICE",func():
 			vehicle_requested.emit(selected,paint)
-			resume_requested.emit(),true)
+			resume_requested.emit())
 	elif tab==2:
 		content.add_child(make_label("Route jobs  /  %d of %d completed"%[career.completed.size(),Career.TITLES.size()],27))
 		if career.mission>=0:
