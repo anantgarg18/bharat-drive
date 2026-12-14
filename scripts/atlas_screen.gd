@@ -17,6 +17,8 @@ var selected := 0
 var paint := 0
 var wheel_finger := -100
 var wheel_last := 0.0
+var wheel_center_grab:=false
+var wheel_start_x:=0.0
 var analog_steer := 0.0
 var wheel_angle := 0.0
 var use_wheel := true
@@ -35,6 +37,7 @@ func _ready() -> void:
 	if not game.loaded:open_unavailable()
 
 func layout() -> void:
+	clear_controls()
 	var h:=size.y
 	var w:=size.x
 	var factor: float=[0.82,1.0,1.14][control_size]
@@ -72,6 +75,10 @@ func layout() -> void:
 		var left_rect: Rect2=buttons["signalleft"]
 		buttons["signalleft"]=buttons["signalright"]
 		buttons["signalright"]=left_rect
+		if not use_wheel:
+			var left_arrow: Rect2=buttons["left"]
+			buttons["left"]=buttons["right"]
+			buttons["right"]=left_arrow
 	queue_redraw()
 
 func held(key: String) -> bool:return key in fingers.values()
@@ -85,12 +92,17 @@ func touch(index: int,pos: Vector2) -> void:
 	for k in buttons:
 		if k in ["gearup","geardown"] and game.car.transmission.automatic:continue
 		if k=="direction" and not game.car.transmission.automatic:continue
-		if not buttons[k].has_point(pos):continue
+		var hit_rect: Rect2=buttons[k]
+		if k in ["gas","brake"]:hit_rect=hit_rect.grow(8.0)
+		if not hit_rect.has_point(pos):continue
 		match k:
 			"wheel":
 				if wheel_finger==-100:
 					wheel_finger=index
-					wheel_last=(pos-buttons["wheel"].get_center()).angle()
+					var offset: Vector2=pos-buttons["wheel"].get_center()
+					wheel_last=offset.angle()
+					wheel_center_grab=offset.length()<30.0
+					wheel_start_x=pos.x
 					wheel_angle=0.0
 					analog_steer=0.0
 			"signalleft":game.car.set_indicator(1)
@@ -142,7 +154,10 @@ func release(index: int) -> void:
 func drag(index: int,pos: Vector2) -> void:
 	if index==wheel_finger and buttons.has("wheel"):
 		var v: Vector2=pos-buttons["wheel"].get_center()
-		if v.length()>15.0:
+		if wheel_center_grab:
+			analog_steer=clampf((wheel_start_x-pos.x)/85.0*[0.75,1.0,1.3][steering_response],-1.0,1.0)
+			wheel_angle=-analog_steer*1.9
+		elif v.length()>15.0:
 			var a:=v.angle()
 			wheel_angle=clampf(wheel_angle+wrapf(a-wheel_last,-PI,PI),-1.9,1.9)
 			wheel_last=a
