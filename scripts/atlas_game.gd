@@ -40,7 +40,6 @@ func _ready() -> void:
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_energy = 0.58
 		e.ambient_light_color = Color("c4d4ed")
-		e.reflected_light_source=Environment.REFLECTED_SOURCE_SKY
 		e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		e.adjustment_enabled=true
 		e.adjustment_saturation=0.88

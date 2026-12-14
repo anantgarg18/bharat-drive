@@ -19,6 +19,8 @@ var tree_scene: PackedScene
 var lamp_scene: PackedScene
 var tree_parts: Array = []
 var lamp_parts: Array = []
+var shop_parts: Array = []
+var cart_parts: Array = []
 var details := true
 var rendered_buildings := 0
 
@@ -44,8 +46,10 @@ func _ready() -> void:
 	foliage_mat.albedo_color=Color("486b34")
 	foliage_mat.roughness=0.98
 	foliage_mesh.material=foliage_mat
-	tree_parts=load_parts("res://assets/realism/tree_small_02/tree_small_02.gltf",4.5)
-	lamp_parts=load_parts("res://assets/realism/street_lamp_01/street_lamp_01.gltf",5.8)
+	tree_parts=load_parts("res://assets/realism/tree.glb",5.5)
+	lamp_parts=load_parts("res://assets/realism/lamp.glb",6.8)
+	shop_parts=load_parts("res://assets/realism/shopfront.glb",3.0)
+	cart_parts=load_parts("res://assets/realism/foodcart.glb",2.35)
 	ground=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2(2600,2600)
@@ -170,6 +174,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var trunks: Array[Transform3D]=[]
 	var scanned_trees: Array[Transform3D]=[]
 	var lamps: Array[Transform3D]=[]
+	var shops: Array[Transform3D]=[]
+	var carts: Array[Transform3D]=[]
 	var windows: Array[Transform3D]=[]
 	var frames: Array[Transform3D]=[]
 	var trims: Array[Transform3D]=[]
@@ -201,7 +207,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				if length>14.0 and posmod(int(center.x+center.z),7)==0:
 					var tree_pos:=center+side_dir*sign_side*(width*0.5+2.3)
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if not tree_parts.is_empty() and scanned_trees.size()<12 and tree_pos.distance_to(origin)<220.0:
+					if not tree_parts.is_empty() and scanned_trees.size()<18 and tree_pos.distance_to(origin)<220.0:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
 					else:
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
@@ -209,6 +215,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 							var angle:=TAU*float(j)/7.0
 							var off:=Vector3(cos(angle)*1.15,2.9+float(j%3)*0.36,sin(angle)*1.15)*s
 							trees.append(Transform3D(Basis.from_scale(Vector3(2.4,2.1,2.4)*s),tree_pos+off))
+				if length>18.0 and width>=8.0 and center.distance_to(origin)<140.0 and carts.size()<4 and posmod(int(center.x+center.z),23)==0:
+					var cp:=center+side_dir*sign_side*(width*0.5+2.1)
+					carts.append(Transform3D(Basis(Vector3.UP,yaw),cp))
 				if width>=8.0 and length>18.0 and posmod(int(center.x+center.z),11)==0:
 					var lp:=center+side_dir*sign_side*(width*0.5+1.35)
 					if not lamp_parts.is_empty() and lamps.size()<10 and lp.distance_to(origin)<200.0:
@@ -238,6 +247,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Approximate windows and balconies only on near geometry, not surveyed facade details.
 		if p.distance_to(origin)<180.0 and size.x>4.5 and size.z>4.5:
+			if size.x>6.0 and size.y>6.0 and shops.size()<12 and posmod(int(p.x+p.z),7)==0:
+				var base:=Vector3(p.x,0,p.z)+basis*Vector3(0,0,size.z*0.5+0.6)
+				shops.append(Transform3D(basis,base))
 			var columns:=clampi(int(size.x/3.0),1,12)
 			var floors:=clampi(int(size.y/3.0),1,10)
 			for floor in range(floors):
@@ -281,6 +293,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,metal_mesh,frames,true)
 	instance_parts(root,tree_parts,scanned_trees)
 	instance_parts(root,lamp_parts,lamps)
+	instance_parts(root,shop_parts,shops)
+	instance_parts(root,cart_parts,carts)
 	return root
 
 func batch(root: Node3D,mesh: Mesh,transforms: Array[Transform3D],shadow: bool,material: Material=null) -> void:

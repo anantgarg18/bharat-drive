@@ -71,6 +71,21 @@ def model(slug):
         import shutil
         shutil.rmtree(folder,ignore_errors=True)
         print("OPTIONAL MODEL UNAVAILABLE",slug,e);return []
+def tevy(slug,name,level):
+    try:
+        url=f"https://tevy.dev/models/{slug}/v1/lod{level}.glb"
+        b=read(url,15_000_000)
+        if b[:4]!=b"glTF":raise ValueError("not GLB")
+        import struct
+        n,kind=struct.unpack_from("<II",b,12)
+        obj=json.loads(b[20:20+n])
+        if any(x in obj.get("extensionsRequired",[]) for x in ["KHR_draco_mesh_compression","EXT_meshopt_compression"]):
+            # Keep compressed GLB available for conversion at CI import step.
+            print("TEVY compressed mesh",slug,obj.get("extensionsRequired"))
+        path=root/(name+".glb");path.write_bytes(b)
+        print("VISUAL ASSET CC0 tevy",slug,len(b))
+        return [str(path)]
+    except Exception as e:print("OPTIONAL TEVY MODEL UNAVAILABLE",slug,e);return []
 def car_model():
     try:
         url="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb"
@@ -87,8 +102,8 @@ def car_model():
         return [str(target)]
     except Exception as e:print("OPTIONAL CAR UNAVAILABLE",e);return []
 channels=[("color",["diff","diffuse"]),("normal",["nor_gl","normal_gl"]),("rough",["rough","roughness"])]
-tasks=[lambda:material("asphalt_02","road",channels[1:]),lambda:material("concrete_wall_001","concrete",channels[1:]),lambda:material("concrete_pavement_02","paving",channels),lambda:material("brown_mud_02","ground",channels[:1]),sky,lambda:model("tree_small_02"),lambda:model("street_lamp_01"),car_model]
+tasks=[lambda:material("asphalt_02","road",channels[1:]),lambda:material("concrete_wall_001","concrete",channels[1:]),lambda:material("concrete_pavement_02","paving",channels),lambda:material("brown_mud_02","ground",channels[:1]),sky,lambda:tevy("strangler-fig","tree",1),lambda:tevy("street-lamp","lamp",0),lambda:tevy("housing-facade-shop","shopfront",0),lambda:tevy("hot-dog-cart","foodcart",1),car_model]
 with ThreadPoolExecutor(max_workers=6) as pool:
     files=[p for group in pool.map(lambda f:f(),tasks) for p in group]
-(root/"manifest.json").write_text(json.dumps({"license":"Poly Haven assets CC0; CarConcept CC BY 4.0, Eric Chadwick / Darmstadt Graphics Group GmbH; source https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept; Khronos marks subject to separate trademark policy","files":files},indent=2))
+(root/"manifest.json").write_text(json.dumps({"license":"Poly Haven and tevy assets CC0; CarConcept CC BY 4.0, Eric Chadwick / Darmstadt Graphics Group GmbH; source https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept; Khronos marks subject to separate trademark policy","files":files},indent=2))
 print("VISUAL ASSETS VERIFIED",len(files))

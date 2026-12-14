@@ -265,4 +265,4 @@ func open_settings() -> void:
 		game.dest_name=""
 		close_panel())
 	add_button(body,"Return to Career / Sandbox",game.leave)
-	body.add_child(make_label("OpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven CC0 assets. No affiliation with GTA or vehicle manufacturers.",14))
+	body.add_child(make_label("OpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. No affiliation with GTA or vehicle manufacturers.",14))
