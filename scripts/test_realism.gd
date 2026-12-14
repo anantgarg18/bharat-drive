@@ -266,6 +266,16 @@ func run_test() -> void:
 	if nav.follow:
 		quit(1)
 		return
+	var crossing: PackedVector2Array=nav.clip_rect(Vector2(-900,0),Vector2(900,0),Vector2(400,200))
+	if crossing.size()!=2 or crossing[0].distance_to(Vector2(-400,0))>0.01 or crossing[1].distance_to(Vector2(400,0))>0.01:
+		push_error("Map crossing segment clipped incorrectly")
+		quit(1)
+		return
+	if not nav.clip_rect(Vector2(-900,250),Vector2(900,250),Vector2(400,200)).is_empty():
+		push_error("Offscreen road retained")
+		quit(1)
+		return
+	print("PASS: map viewport segment clipping")
 	nav.queue_free()
 	game.screen.large_controls=true
 	game.screen.layout()
