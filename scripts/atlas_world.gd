@@ -36,18 +36,29 @@ var sign_mesh: BoxMesh
 var warm_window_mesh: BoxMesh
 var night_materials: Array[StandardMaterial3D]=[]
 var active_weather:=0
+var quality_level:=1
+var facade_count:=0
+var road_join_count:=0
+var railing_mesh: BoxMesh
+var door_mesh: BoxMesh
+var ledge_mesh: BoxMesh
+var night_lights: Array[OmniLight3D]=[]
 
 func _ready() -> void:
-	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg","road",4.0)
+	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",4.0)
 	wall_mesh = make_mesh(Color("ada79b"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
 	alt_wall_mesh = make_mesh(Color("a99c87"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
 	roof_mesh = make_mesh(Color("82786e"),"res://assets/stone.png","",5.0)
+	(roof_mesh.material as StandardMaterial3D).cull_mode=BaseMaterial3D.CULL_DISABLED
 	sidewalk_mesh = make_mesh(Color("b5afa5"),"res://assets/realism/paving_color.jpg" if ResourceLoader.exists("res://assets/realism/paving_color.jpg") else "res://assets/paving.png","paving",2.0)
 	bark_mesh = make_mesh(Color("675341"),"","",1)
 	glass_mesh = make_mesh(Color("394c55"),"","",1)
 	awning_mesh=make_mesh(Color("824d37"),"","",1)
 	ac_mesh=make_mesh(Color("858986"),"","",1)
 	sign_mesh=make_mesh(Color("284d55"),"","",1)
+	railing_mesh=make_mesh(Color("444b4d"),"","",1)
+	door_mesh=make_mesh(Color("4a4942"),"","",1)
+	ledge_mesh=make_mesh(Color("c4baa8"),"","",1)
 	warm_window_mesh=make_mesh(Color("574f41"),"","",1)
 	var wm:=warm_window_mesh.material as StandardMaterial3D
 	wm.emission_enabled=true
@@ -56,7 +67,8 @@ func _ready() -> void:
 	night_materials.append(wm)
 	var gm := glass_mesh.material as StandardMaterial3D
 	gm.roughness=0.18
-	gm.metallic=0.45
+	gm.metallic=0.16
+	gm.roughness=0.32
 	trim_mesh=make_mesh(Color("d4c7b5"),"","",1)
 	metal_mesh=make_mesh(Color("676967"),"","",1)
 	(metal_mesh.material as StandardMaterial3D).metallic=0.35
@@ -149,16 +161,19 @@ func update_around(pos: Vector3) -> void:
 	if tile==last_tile:return
 	last_tile=tile
 	var needed: Dictionary={}
-	for x in range(tile.x-1,tile.x+2):
-		for z in range(tile.y-1,tile.y+2):
+	var radius:=2 if quality_level==2 else 1
+	for x in range(tile.x-radius,tile.x+radius+1):
+		for z in range(tile.y-radius,tile.y+radius+1):
 			var key:="%d,%d"%[x,z]
 			if not atlas.tiles.has(key):continue
 			needed[key]=true
 			if not chunks.has(key):chunks[key]=create_chunk(atlas.tiles[key],pos)
 	for key in chunks.keys():
 		if not needed.has(key):
+			facade_count=maxi(0,facade_count-int(chunks[key].get_meta("facades",0)))
 			chunks[key].queue_free()
 			chunks.erase(key)
+	refresh_night_lights(pos)
 
 func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal: Vector3) -> void:
 	for p in [a,b,c,a,c,d]:
@@ -206,6 +221,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var shops: Array[Transform3D]=[]
 	var carts: Array[Transform3D]=[]
 	var windows: Array[Transform3D]=[]
+	var window_frames: Array[Transform3D]=[]
+	var doors: Array[Transform3D]=[]
+	var balcony_rails: Array[Transform3D]=[]
+	var parapets: Array[Transform3D]=[]
+	var joins: Array[Transform3D]=[]
+	var road_endpoints: Dictionary={}
+	var streetlight_positions: Array[Vector3]=[]
 	var warm_windows: Array[Transform3D]=[]
 	var awnings: Array[Transform3D]=[]
 	var conditioners: Array[Transform3D]=[]
@@ -223,6 +245,19 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var roofs:=SurfaceTool.new()
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	land_surfaces(root,data)
+	for r in data["r"]:
+		for p in [Vector2(float(r[0]),float(r[1])),Vector2(float(r[2]),float(r[3]))]:
+			var key:=Vector2i(roundi(p.x*2.0),roundi(p.y*2.0))
+			var e: Array=road_endpoints.get(key,[0,0.0,p])
+			e[0]=int(e[0])+1
+			e[1]=maxf(float(e[1]),float(r[4]))
+			road_endpoints[key]=e
+	for e in road_endpoints.values():
+		if int(e[0])<2:continue
+		var p: Vector2=e[2]
+		var width:=float(e[1])
+		joins.append(Transform3D(Basis.from_scale(Vector3(width,0.056,width)),Vector3(p.x,-0.002,p.y)))
+	road_join_count+=joins.size()
 	var has_geometry:=false
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
@@ -242,10 +277,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		if width>=5.0 and not road_type.contains("motorway") and not road_type.contains("link"):
 			for side in [-1.0,1.0]:
 				var sign_side:=float(side)
-				var p:=center+side_dir*sign_side*(width*0.5+0.8)+Vector3(0,0.07,0)
-				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,length+0.2)),p))
+				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(a.x*2.0),roundi(a.z*2.0))][0])>=3 else 0.0
+				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(b.x*2.0),roundi(b.z*2.0))][0])>=3 else 0.0
+				var walk_length:=maxf(0.2,length-cut_a-cut_b)
+				var p:=center+direction*(cut_a-cut_b)*0.5+side_dir*sign_side*(width*0.5+0.8)+Vector3(0,0.07,0)
+				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
 				var kerb:=p-side_dir*sign_side*0.74+Vector3(0,0.065,0)
-				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,length+0.2)),kerb))
+				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,walk_length)),kerb))
 				if length>10.0 and posmod(int(center.x+center.z),4)==0:
 					var tree_pos:=center+side_dir*sign_side*(width*0.5+2.3)
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
@@ -262,6 +300,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 					carts.append(Transform3D(Basis(Vector3.UP,yaw),cp))
 				if width>=8.0 and length>18.0 and posmod(int(center.x+center.z),11)==0:
 					var lp:=center+side_dir*sign_side*(width*0.5+1.35)
+					streetlight_positions.append(lp+Vector3(0,5.8,0))
 					if not lamp_parts.is_empty() and lamps.size()<10 and lp.distance_to(origin)<200.0:
 						lamps.append(Transform3D(Basis(Vector3.UP,yaw),lp))
 					else:
@@ -296,33 +335,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			wall_counts[group]+=1
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
-		# Approximate windows and balconies only on near geometry, not surveyed facade details.
-		if p.distance_to(origin)<230.0 and size.x>4.5 and size.z>4.5:
-			if size.x>6.0 and size.y>6.0 and shops.size()<12 and posmod(int(p.x+p.z),7)==0:
-				var base:=Vector3(p.x,0,p.z)+basis*Vector3(0,0,size.z*0.5+0.6)
-				shops.append(Transform3D(basis,base))
-			var columns:=clampi(int(size.x/2.6),1,12)
-			var floors:=clampi(int(size.y/3.0),1,10)
-			for floor in range(floors):
-				var y:=1.65+float(floor)*3.0
-				if y+0.7>size.y:continue
-				for side in [-1.0,1.0]:
-					for col in range(columns):
-						var x:=(float(col)+0.5)*size.x/float(columns)-size.x*0.5
-						var local:=Vector3(x,0,float(side)*(size.z*0.5+0.035))
-						var base:=Vector3(p.x,y,p.z)+basis*local
-						var wt:=Transform3D(basis*Basis.from_scale(Vector3(minf(1.45,size.x/float(columns)*0.65),1.25,0.055)),base)
-						if posmod(int(base.x+base.z)+floor+col,5)==0:warm_windows.append(wt)
-						else:windows.append(wt)
-						if floor>0 and posmod(int(base.x+base.z)+col,4)==0:
-							conditioners.append(Transform3D(basis*Basis.from_scale(Vector3(0.72,0.46,0.32)),base+basis*Vector3(0,-0.42,float(side)*0.25)))
-						trims.append(Transform3D(basis*Basis.from_scale(Vector3(1.65,0.12,0.25)),base+Vector3(0,-0.73,0)))
-				if floor==0 and size.x>5.0 and posmod(int(p.x+p.z),3)==0:
-					var front:=basis*Vector3(0,0,size.z*0.5+0.62)
-					awnings.append(Transform3D(basis*Basis.from_scale(Vector3(size.x*0.75,0.16,1.25)),Vector3(p.x,2.65,p.z)+front))
-				if floor>0 and posmod(int(p.x),3)==0:
-					var offset:=basis*Vector3(0,0,size.z*0.5+0.55)
-					trims.append(Transform3D(basis*Basis.from_scale(Vector3(size.x*0.82,0.18,1.15)),Vector3(p.x,y-0.85,p.z)+offset))
+		# Detail follows the actual footprint edges, not its bounding box.
+		if p.distance_to(origin)<(330.0 if quality_level==2 else 210.0) and facade_count<50000:
+			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		# Preserve collision for nearby structures; oriented bounding boxes approximate irregular footprints.
 		if p.distance_to(origin)<570.0:
 			var shape:=BoxShape3D.new()
@@ -332,18 +347,24 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			collider.position=p
 			collider.rotation.y=angle
 			obstacles.add_child(collider)
+	root.set_meta("facades",windows.size()+warm_windows.size())
 	if has_geometry:
 		for i in range(4):
 			if wall_counts[i]>0:commit_surface(root,wall_groups[i],facade_colors[i])
 		commit_surface(root,roofs,roof_mesh.material)
 		rendered_buildings+=data["b"].size()
 	batch(root,road_mesh,roads,false)
+	batch(root,road_mesh,joins,false)
 	batch(root,line_mesh,lines,false)
 	batch(root,wall_mesh,masses,true)
 	batch(root,sidewalk_mesh,walks,false)
 	batch(root,bark_mesh,trunks,false)
 	batch(root,foliage_mesh,trees,true)
 	batch(root,glass_mesh,windows,false)
+	batch(root,ledge_mesh,window_frames,true)
+	batch(root,door_mesh,doors,false)
+	batch(root,railing_mesh,balcony_rails,true)
+	batch(root,ledge_mesh,parapets,true)
 	batch(root,warm_window_mesh,warm_windows,false)
 	batch(root,awning_mesh,awnings,true)
 	batch(root,ac_mesh,conditioners,true)
@@ -357,6 +378,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
 	instance_parts(root,cart_parts,carts)
+	root.set_meta("streetlights",streetlight_positions)
 	return root
 
 func batch(root: Node3D,mesh: Mesh,transforms: Array[Transform3D],shadow: bool,material: Material=null) -> void:
@@ -425,4 +447,97 @@ func make_road_sign(root: Node3D,name: String,point: Vector3,yaw: float) -> void
 
 func apply_weather(index: int) -> void:
 	active_weather=index
+	if is_instance_valid(ground):refresh_night_lights(ground.position)
 	for mat in night_materials:mat.emission_energy_multiplier=1.25 if index==2 else (0.15 if index==1 else 0.0)
+
+func set_quality(level: int,pos: Vector3) -> void:
+	if quality_level==level:return
+	quality_level=level
+	for chunk in chunks.values():chunk.queue_free()
+	chunks.clear()
+	facade_count=0
+	last_tile=Vector2i(99999,99999)
+	update_around(pos)
+
+func facade_detail(b: Array,p: Vector3,size: Vector3,windows: Array[Transform3D],warm: Array[Transform3D],frames: Array[Transform3D],doors: Array[Transform3D],rails: Array[Transform3D],parapets: Array[Transform3D],trims: Array[Transform3D],ac: Array[Transform3D],awnings: Array[Transform3D]) -> int:
+	if b.size()<7 or b[6].size()<3:return 0
+	var ring:=PackedVector2Array()
+	for raw in b[6]:
+		var v:=Vector2(float(raw[0])+p.x,float(raw[1])+p.z)
+		if ring.is_empty() or v.distance_to(ring[ring.size()-1])>0.10:ring.append(v)
+	if ring.size()>2 and ring[0].distance_to(ring[ring.size()-1])<0.1:ring.remove_at(ring.size()-1)
+	if ring.size()<3:return 0
+	if Geometry2D.is_polygon_clockwise(ring):ring.reverse()
+	var count:=0
+	var floors:=clampi(int(size.y/3.0),1,12)
+	var storey:=size.y/float(floors)
+	var variant:=posmod(int(p.x*3+p.z),6)
+	for i in range(ring.size()):
+		var a:=ring[i]
+		var c:=ring[(i+1)%ring.size()]
+		var length:=a.distance_to(c)
+		if length<2.4:continue
+		var tangent:=(c-a).normalized()
+		var normal:=Vector3(tangent.y,0,-tangent.x)
+		var axis:=Vector3(tangent.x,0,tangent.y)
+		var basis:=Basis(axis,Vector3.UP,-normal)
+		# A real-edge roof parapet and horizontal cornice.
+		var mid:=(a+c)*0.5
+		parapets.append(Transform3D(basis*Basis.from_scale(Vector3(length,0.42,0.20)),Vector3(mid.x,size.y+0.21,mid.y)))
+		var cols:=clampi(int(length/2.75),1,14)
+		var bay:=length/float(cols)
+		for floor in range(floors):
+			var y:=float(floor)*storey
+			if floor>0:
+				trims.append(Transform3D(basis*Basis.from_scale(Vector3(length,0.13,0.16)),Vector3(mid.x,y+0.07,mid.y)+normal*0.07))
+			for col in range(cols):
+				if count>=150:return count
+				var point:=a+tangent*(float(col)+0.5)*bay
+				var ww:=clampf(bay*0.56,0.75,1.8)
+				var hh:=minf(1.48,storey*0.48)
+				var is_door:=floor==0 and variant%2==0 and col==0 and i==0
+				if is_door:
+					var h:=minf(2.35,storey*0.86)
+					doors.append(Transform3D(basis*Basis.from_scale(Vector3(minf(bay*0.73,1.65),h,0.10)),Vector3(point.x,h*0.5,point.y)+normal*0.065))
+					awnings.append(Transform3D(basis*Basis.from_scale(Vector3(minf(bay,2.1),0.16,1.0)),Vector3(point.x,h+0.17,point.y)+normal*0.45))
+					continue
+				var center:=Vector3(point.x,y+storey*0.57,point.y)+normal*0.055
+				var transform:=Transform3D(basis*Basis.from_scale(Vector3(ww,hh,0.055)),center)
+				if posmod(col+floor+variant+i,5)==0:warm.append(transform)
+				else:windows.append(transform)
+				count+=1
+				# Recess illusion: dark glass, separate sill, lintel, jambs and mullion.
+				for side in [-1.0,1.0]:
+					frames.append(Transform3D(basis*Basis.from_scale(Vector3(0.09,hh+0.18,0.11)),center+axis*float(side)*(ww*0.5+0.045)+normal*0.035))
+					frames.append(Transform3D(basis*Basis.from_scale(Vector3(ww+0.17,0.095,0.12)),center+Vector3.UP*float(side)*(hh*0.5+0.045)+normal*0.035))
+				frames.append(Transform3D(basis*Basis.from_scale(Vector3(0.055,hh,0.07)),center+normal*0.04))
+				trims.append(Transform3D(basis*Basis.from_scale(Vector3(ww+0.22,0.11,0.30)),center-Vector3.UP*(hh*0.5+0.1)+normal*0.12))
+				if floor>0 and variant in [1,4] and col%2==0:
+					var balcony:=Vector3(point.x,y+0.11,point.y)+normal*0.53
+					trims.append(Transform3D(basis*Basis.from_scale(Vector3(ww+0.6,0.18,1.05)),balcony))
+					rails.append(Transform3D(basis*Basis.from_scale(Vector3(ww+0.6,0.075,0.065)),balcony+normal*0.49+Vector3.UP*0.93))
+					for bar in range(6):
+						rails.append(Transform3D(basis*Basis.from_scale(Vector3(0.045,0.85,0.045)),balcony+normal*0.49+Vector3.UP*0.48+axis*((float(bar)/5.0-0.5)*(ww+0.55))))
+				elif floor>0 and posmod(col+floor+variant,5)==0:
+					ac.append(Transform3D(basis*Basis.from_scale(Vector3(0.62,0.39,0.34)),center-Vector3.UP*(hh*0.6)+axis*(ww*0.40)+normal*0.20))
+	return count
+
+func refresh_night_lights(pos: Vector3) -> void:
+	for lamp in night_lights:
+		if is_instance_valid(lamp):lamp.queue_free()
+	night_lights.clear()
+	if active_weather!=2:return
+	var candidates: Array[Vector3]=[]
+	for chunk in chunks.values():
+		for p in chunk.get_meta("streetlights",[]):
+			if pos.distance_to(p)<90.0:candidates.append(p)
+	candidates.sort_custom(func(a: Vector3,b: Vector3):return a.distance_squared_to(pos)<b.distance_squared_to(pos))
+	for i in range(mini(candidates.size(),8 if quality_level==2 else 4)):
+		var lamp:=OmniLight3D.new()
+		lamp.position=candidates[i]
+		lamp.light_color=Color("ffd5a1")
+		lamp.light_energy=1.8
+		lamp.omni_range=16.0
+		lamp.shadow_enabled=false
+		add_child(lamp)
+		night_lights.append(lamp)
