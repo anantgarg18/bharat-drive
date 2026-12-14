@@ -36,9 +36,8 @@ func _process(dt: float) -> void:
 		refresh_elapsed=0.0
 		if automatic_zoom:
 			var target:=clampf(115.0+absf(float(game.car.speed))*6.0,115.0,420.0)
-			if game.cursor<game.route.size()-1:
-				var p: Vector2=game.route[game.cursor]
-				if vehicle_position().distance_to(p)<65.0:target=minf(target,145.0)
+			if game.cursor<game.route.size()-1 and game.maneuver_distance<95.0:
+				target=minf(target,145.0)
 			span=lerpf(span,target,0.45)
 		queue_redraw()
 
