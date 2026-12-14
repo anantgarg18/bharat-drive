@@ -53,19 +53,19 @@ func _ready() -> void:
 		e.sky = sky
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_energy = 0.41
-		e.ambient_light_color = Color("c4d4ed")
+		e.ambient_light_color = Color("dde0db")
 		e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		e.adjustment_enabled=true
 		e.adjustment_saturation=0.96
-		e.adjustment_contrast=1.12
+		e.adjustment_contrast=1.06
 		e.fog_enabled = true
 		e.fog_light_color = Color("c4ced3")
-		e.fog_density = 0.00085
+		e.fog_density = 0.00052
 		env.environment = e
 		add_child(env)
 		light = DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-32,-55,0)
-		light.light_color=Color("fff0d4")
+		light.light_color=Color("fff2dc")
 		light.light_energy = 1.05
 		light.shadow_enabled = true
 		light.directional_shadow_max_distance = 115.0
@@ -79,7 +79,7 @@ func _ready() -> void:
 		car.world_limit = 20000.0
 		car.save_path = "user://atlas_drive_v5.json"
 		add_child(car)
-		car.select_vehicle(19,2)
+		car.select_vehicle(2,0)
 		car.transmission.explicit_direction=true
 		var hits := atlas.search("Malviya Nagar Metro Station")
 		var start := Vector2(8600,-4200)
@@ -474,7 +474,7 @@ func capture_graphics() -> void:
 	for index in [2,11,22]:
 		var source:=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
 		if not ResourceLoader.exists(source):continue
-		choose_vehicle(index,1)
+		choose_vehicle(index,[0,5,2][[2,11,22].find(index)])
 		camera_mode=3
 		update_camera(1.0)
 		await get_tree().process_frame
