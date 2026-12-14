@@ -265,6 +265,8 @@ func _draw() -> void:
 			card(Rect2(size.x*0.5-160,76,320,34),bg)
 			center_text(Vector2(size.x*0.5,93),game.maneuver_text,19,Color.WHITE)
 	# Small feedback line, not a full dashboard.
+	if game.benchmark_active:
+		center_text(Vector2(size.x*0.5,124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,15.0-game.benchmark_elapsed),16,Color("ffe294"))
 	if notice!="" and game.dest_name=="":
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
 
@@ -552,11 +554,15 @@ func open_pause() -> void:
 
 func open_settings() -> void:
 	begin_panel("Driving settings")
+	var scroll:=ScrollContainer.new()
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
 	var grid:=GridContainer.new()
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	grid.columns=2
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",9)
-	body.add_child(grid)
+	scroll.add_child(grid)
 	add_button(grid,"Transmission / "+("Automatic" if game.car.transmission.automatic else "Manual"),func():
 		game.car.transmission.toggle(0.0)
 		open_settings())
@@ -613,6 +619,11 @@ func open_settings() -> void:
 		game.prepare_route()
 		game.dest_name=""
 		close_panel())
+	add_button(grid,"15-second performance test",func():
+		close_panel()
+		game.start_benchmark())
 	add_button(grid,"Back to pause menu",open_pause)
+	if not game.benchmark_result.is_empty():
+		body.add_child(make_label("Last device test: %.1f FPS average | %.1f ms p95 | %d slow frames"%[game.benchmark_result["mean_fps"],game.benchmark_result["p95_ms"],game.benchmark_result["hitches"]],14))
 	body.add_child(make_label("Performance: %d FPS · Render scale %.0f%% · %d draw calls · %d primitives"%[cached_fps,game.live_scale*100.0,game.last_draw_calls,game.last_triangles],14))
 	body.add_child(make_label("Automatic: tap D/R at rest; accelerator drives in selected direction. P holds the parking brake.\nOpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. Collect Cars by drcollect, CC BY 4.0 (adapted), github.com/drcollect/collect-cars. Daily-use car models by vinish.dev, CC BY 4.0 (adapted), vinish.dev/free-3d-models/realistic-cars. No affiliation with GTA or vehicle manufacturers.",14))
