@@ -20,10 +20,14 @@ var wheel_last := 0.0
 var analog_steer := 0.0
 var wheel_angle := 0.0
 var use_wheel := true
+var right_wheel := false
+var steering_response := 1
+const PREFS := "user://atlas_controls.cfg"
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	resized.connect(layout)
+	load_controls()
 	layout()
 	if not game.loaded:open_unavailable()
 
@@ -35,6 +39,12 @@ func layout() -> void:
 		buttons.erase("left")
 		buttons.erase("right")
 	else:buttons.erase("wheel")
+	if right_wheel:
+		for key in ["wheel","left","right","gas","brake","gearup","geardown","horn","lights"]:
+			if buttons.has(key):
+				var r: Rect2=buttons[key]
+				r.position.x=w-r.end.x
+				buttons[key]=r
 	queue_redraw()
 
 func held(key: String) -> bool:return key in fingers.values()
@@ -59,7 +69,7 @@ func touch(index: int,pos: Vector2) -> void:
 			"lights":game.car.set_headlights(not game.car.headlight_on)
 			"search":open_search()
 			"garage":open_garage()
-			"menu":open_settings()
+			"menu":open_pause()
 			"camera":game.toggle_camera()
 			"reset":game.reset_to_road()
 			"photo":game.toggle_photo()
@@ -70,6 +80,20 @@ func touch(index: int,pos: Vector2) -> void:
 			"geardown":game.car.transmission.shift(-1,game.car.speed)
 			_:fingers[index]=k
 		return
+
+func load_controls() -> void:
+	var cfg:=ConfigFile.new()
+	if cfg.load(PREFS)!=OK:return
+	use_wheel=bool(cfg.get_value("controls","wheel",true))
+	right_wheel=bool(cfg.get_value("controls","right_wheel",false))
+	steering_response=clampi(int(cfg.get_value("controls","response",1)),0,2)
+
+func save_controls() -> void:
+	var cfg:=ConfigFile.new()
+	cfg.set_value("controls","wheel",use_wheel)
+	cfg.set_value("controls","right_wheel",right_wheel)
+	cfg.set_value("controls","response",steering_response)
+	cfg.save(PREFS)
 
 func release(index: int) -> void:
 	fingers.erase(index)
@@ -84,7 +108,7 @@ func drag(index: int,pos: Vector2) -> void:
 			var a:=v.angle()
 			wheel_angle=clampf(wheel_angle+wrapf(a-wheel_last,-PI,PI),-1.9,1.9)
 			wheel_last=a
-			analog_steer=-wheel_angle/1.9
+			analog_steer=clampf(-wheel_angle/1.9*[0.75,1.0,1.3][steering_response],-1.0,1.0)
 	elif fingers.has(index):
 		var key: String=fingers[index]
 		if not buttons.has(key) or not buttons[key].has_point(pos):fingers.erase(index)
@@ -152,7 +176,8 @@ func _draw() -> void:
 			continue
 		card(r,Color(0.22,0.48,0.59,0.93) if held(key) else bg)
 		var title: String=labels[key]
-		center_text(r.get_center(),title,18 if key!="search" else 16,Color.WHITE)
+		if key in ["menu","camera","garage","photo","reset","horn","lights"]:draw_action_icon(r.get_center(),key)
+		else:center_text(r.get_center(),title,18 if key!="search" else 16,Color.WHITE)
 	var dial := Vector2(size.x*0.5,size.y-67)
 	draw_circle(dial,61,Color(0.025,0.035,0.04,0.83),true,-1,true)
 	draw_arc(dial,55,PI*0.75,PI*2.25,60,Color("63727b"),3,true)
@@ -204,6 +229,30 @@ func _draw() -> void:
 func center_text(p: Vector2,value: String,px: int,tint: Color) -> void:
 	var width:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	label_at(p+Vector2(-width*0.5,float(px)*0.31),value,px,tint)
+
+func draw_action_icon(c: Vector2,key: String) -> void:
+	var ink:=Color("edf1f1")
+	match key:
+		"menu":
+			for x in [-5.0,5.0]:draw_rect(Rect2(c+Vector2(x-2,-9),Vector2(4,18)),ink)
+		"camera","photo":
+			draw_rect(Rect2(c-Vector2(13,8),Vector2(26,17)),ink,false,2)
+			draw_circle(c,5,ink,false,2,true)
+			draw_rect(Rect2(c+Vector2(-8,-12),Vector2(9,4)),ink)
+		"garage":
+			draw_rect(Rect2(c+Vector2(-12,-3),Vector2(24,12)),ink,false,2)
+			draw_polyline(PackedVector2Array([c+Vector2(-10,-3),c+Vector2(-6,-10),c+Vector2(6,-10),c+Vector2(10,-3)]),ink,2,true)
+			for x in [-8.0,8.0]:draw_circle(c+Vector2(x,8),3,ink)
+		"reset":
+			draw_arc(c,10,-PI*0.3,PI*1.45,32,ink,2.5,true)
+			draw_colored_polygon(PackedVector2Array([c+Vector2(-8,-10),c+Vector2(-12,-2),c+Vector2(-2,-4)]),ink)
+		"horn":
+			draw_colored_polygon(PackedVector2Array([c+Vector2(-12,-4),c+Vector2(-5,-4),c+Vector2(4,-10),c+Vector2(4,10),c+Vector2(-5,4),c+Vector2(-12,4)]),ink)
+			draw_arc(c+Vector2(1,0),11,-0.8,0.8,20,ink,2,true)
+		"lights":
+			draw_arc(c+Vector2(-5,0),9,PI*0.5,PI*1.5,24,ink,2,true)
+			draw_line(c+Vector2(-5,-9),c+Vector2(-5,9),ink,2,true)
+			for y in [-7.0,0.0,7.0]:draw_line(c+Vector2(0,y),c+Vector2(12,y+2),ink,2,true)
 
 func draw_wheel(c: Vector2,r: float,angle: float) -> void:
 	draw_circle(c,r+3,Color(0,0,0,0.23),true,-1,true)
@@ -401,27 +450,60 @@ func show_garage() -> void:
 		game.choose_vehicle(selected,paint)
 		close_panel())
 
+func open_pause() -> void:
+	begin_panel("PAUSED")
+	body.add_child(make_label(Catalog.name_for(game.car.model)+"   •   REAL NCR",20))
+	var spacer:=Control.new()
+	spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(spacer)
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	body.add_child(row)
+	add_button(row,"RESUME DRIVE",close_panel)
+	add_button(row,"GARAGE",open_garage)
+	add_button(row,"FIND PLACE",open_search)
+	add_button(row,"SETTINGS",open_settings)
+	add_button(body,"RETURN TO MAIN MENU",game.leave)
+	var bottom:=Control.new()
+	bottom.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.add_child(bottom)
+
 func open_settings() -> void:
-	begin_panel("Real NCR / Settings")
-	add_button(body,"Transmission / "+("Automatic" if game.car.transmission.automatic else "Manual"),func():
+	begin_panel("Driving settings")
+	var grid:=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",9)
+	body.add_child(grid)
+	add_button(grid,"Transmission / "+("Automatic" if game.car.transmission.automatic else "Manual"),func():
 		game.car.transmission.toggle(0.0)
 		open_settings())
-	add_button(body,"Steering / "+("WHEEL" if use_wheel else "ARROWS"),func():
+	add_button(grid,"Steering / "+("WHEEL" if use_wheel else "ARROWS"),func():
 		use_wheel=not use_wheel
+		save_controls()
 		layout()
 		open_settings())
-	add_button(body,"Graphics / "+["LOW","BALANCED","HIGH"][game.quality],func():
+	add_button(grid,"Wheel side / "+("RIGHT" if right_wheel else "LEFT"),func():
+		right_wheel=not right_wheel
+		save_controls()
+		layout()
+		open_settings())
+	add_button(grid,"Steering response / "+["SOFT","NORMAL","QUICK"][steering_response],func():
+		steering_response=(steering_response+1)%3
+		save_controls()
+		open_settings())
+	add_button(grid,"Graphics / "+["LOW","BALANCED","HIGH"][game.quality],func():
 		game.toggle_quality()
 		open_settings())
-	add_button(body,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
+	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
 		game.toggle_traffic()
 		open_settings())
-	add_button(body,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
+	add_button(grid,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
 		game.cycle_weather()
 		open_settings())
-	add_button(body,"Clear navigation",func():
+	add_button(grid,"Clear navigation",func():
 		game.route.clear()
 		game.dest_name=""
 		close_panel())
-	add_button(body,"Return to Career / Sandbox",game.leave)
+	add_button(grid,"Back to pause menu",open_pause)
 	body.add_child(make_label("OpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. No affiliation with GTA or vehicle manufacturers.",14))
