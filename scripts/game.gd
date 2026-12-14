@@ -35,6 +35,7 @@ var photo_yaw := 0.0
 var cycle_elapsed := 0.0
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	Engine.max_fps = 30
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
@@ -275,6 +276,8 @@ func _switch_quality() -> void:
 func _open_atlas() -> void:
 	career.save()
 	car.save_progress()
+	car.stop_audio()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().change_scene_to_file("res://atlas.tscn")
 
 func _open_menu() -> void:
@@ -542,6 +545,16 @@ func _notification(what: int) -> void:
 		if is_instance_valid(car) and save_ready:
 			car.save_progress()
 			career.save()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		await close_game()
+
+var closing := false
+func close_game() -> void:
+	if closing:return
+	closing = true
+	if is_instance_valid(car):car.stop_audio()
+	await get_tree().create_timer(0.15).timeout
+	get_tree().quit()
 
 func capture_preview() -> void:
 	await get_tree().process_frame
@@ -563,4 +576,4 @@ func capture_preview() -> void:
 	await get_tree().create_timer(1.2).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("drive-preview.png")
-	get_tree().quit()
+	await close_game()

@@ -64,6 +64,7 @@ const PROFILE:="user://real_ncr_profile.cfg"
 var profile_ready:=false
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	Engine.max_fps = target_fps
 	loaded = atlas.load_map()
 	var layer := CanvasLayer.new()
@@ -585,9 +586,23 @@ func save_profile() -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if profile_ready:save_profile()
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if profile_ready:save_profile()
+		await close_game()
+
+var closing := false
+func close_game() -> void:
+	if closing:return
+	closing = true
+	if is_instance_valid(car):car.stop_audio()
+	await get_tree().create_timer(0.15).timeout
+	get_tree().quit()
 
 func leave() -> void:
-	if loaded:save_profile()
+	if loaded:
+		save_profile()
+		car.stop_audio()
+		await get_tree().create_timer(0.15).timeout
 	get_tree().change_scene_to_file("res://main.tscn")
 
 func capture() -> void:

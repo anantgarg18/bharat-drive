@@ -3,8 +3,8 @@ const Atlas = preload("res://scripts/atlas_data.gd")
 func _initialize() -> void:
 	var atlas := Atlas.new()
 	if not atlas.load_map():
-		print("ATLAS DATA NOT AVAILABLE")
-		quit(0)
+		push_error("Required offline atlas data unavailable")
+		quit(1)
 		return
 	var a := atlas.search("Malviya Nagar Metro Station")
 	var b := atlas.search("New Colony Gurugram")

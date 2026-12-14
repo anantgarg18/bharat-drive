@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35]
 permissions:
   contents: read
 jobs:
@@ -86,9 +86,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --editor --path . --import 2>&1 | tee import.log
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --audio-driver Dummy --editor --path . --import 2>&1 | tee import.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' import.log; then exit 1; fi
-          godot --headless --path . --quit-after 120 2>&1 | tee smoke.log
+          godot --headless --path . --script res://scripts/test_smoke.gd 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
       - name: Verify manual and automatic drivetrain
         shell: bash
@@ -151,6 +151,8 @@ jobs:
           grep -F "PASS: batched terrain and tagged roof geometry" realism-test.log
           grep -F "PASS: bounded street frontage materials" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
+      - name: Strict isolated regression suite
+        run: python3 tools/validate.py --godot godot --logs validation-logs --timeout 300
       - name: Export debug APK
         shell: bash
         run: |
@@ -163,7 +165,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.27
+          name: BharatDrive-Android-${{ github.ref_name }}-${{ github.run_number }}
           path: build/BharatDrive.apk
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
@@ -212,7 +214,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-Mobile.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Mobile-Vulkan-v0.27
+          name: BharatDrive-Mobile-Vulkan-${{ github.ref_name }}-${{ github.run_number }}
           path: build/BharatDrive-Mobile.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
@@ -220,6 +222,7 @@ jobs:
         with:
           name: Build-logs
           path: |
+            validation-logs/*.log
             import.log
             smoke.log
             drivetrain.log

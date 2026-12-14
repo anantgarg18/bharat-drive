@@ -65,7 +65,10 @@ func run_test() -> void:
 	if game.car.collision_mask!=5 or game.traffic.active_count!=24:
 		quit(1)
 		return
+	game.car.stop_audio()
+	await create_timer(0.15).timeout
 	game.queue_free()
 	await process_frame
+	await create_timer(0.15).timeout
 	print("PASS: sandbox isolated, unlimited service, settings, spawn and traffic")
 	quit(0)

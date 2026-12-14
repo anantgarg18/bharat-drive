@@ -400,6 +400,8 @@ func run_test() -> void:
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
+	game.car.stop_audio()
+	await create_timer(0.15).timeout
 	game.queue_free()
 	await process_frame
 	quit(0)

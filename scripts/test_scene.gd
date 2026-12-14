@@ -46,7 +46,11 @@ func run_test() -> void:
 		quit(1)
 		return
 	game._toggle_map()
+	game.car.stop_audio()
+	await create_timer(0.15).timeout
 	game.queue_free()
 	await process_frame
+	# Let the audio mixer consume queued stop commands before engine shutdown.
+	await create_timer(0.15).timeout
 	print("PASS: scene, garage, weather, driving, map and waypoint")
 	quit(0)

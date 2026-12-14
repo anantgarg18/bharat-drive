@@ -19,7 +19,6 @@ def main():
     args.logs.mkdir(parents=True, exist_ok=True)
     checks = [('import', ['--editor', '--import'])]
     checks += [(p.stem, ['--script', 'res://scripts/' + p.name]) for p in sorted((root / 'scripts').glob('test_*.gd'))]
-    checks += [('smoke', ['--quit-after', '120'])]
     failures = []
     for name, flags in checks:
         with tempfile.TemporaryDirectory(prefix='bharat-test-') as state:

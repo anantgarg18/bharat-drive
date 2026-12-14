@@ -21,7 +21,7 @@ var collision_events:=0
 var last_valid_position:=Vector3(0,ROAD_Y,0)
 var impact_cooldown:=0.0
 var steer_smoothed := 0.0
-var engine_audio: AudioStreamPlayer3D
+var engine_audio: AudioStreamPlayer
 var shell: Node3D
 var wheels: Array[Node3D] = []
 var contact_shadow: MeshInstance3D
@@ -53,7 +53,9 @@ func _ready() -> void:
 	shell = Node3D.new()
 	add_child(shell)
 	select_vehicle(0,0)
-	engine_audio = AudioStreamPlayer3D.new()
+	engine_audio = AudioStreamPlayer.new()
+	engine_audio.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(engine_audio)
 	var sample := load("res://assets/engine.wav") as AudioStreamWAV
 	if sample != null:
 		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -61,8 +63,6 @@ func _ready() -> void:
 		sample.loop_end = int(sample.get_length()*sample.mix_rate)
 		engine_audio.stream = sample
 		engine_audio.volume_db = -21.0
-		engine_audio.max_distance = 45.0
-		add_child(engine_audio)
 		engine_audio.play()
 
 	horn_audio = AudioStreamPlayer3D.new()
@@ -268,11 +268,14 @@ func restore() -> void:
 		if is_finite(yaw):
 			rotation.y = yaw
 
-func _exit_tree() -> void:
-	# Release looping playback before teardown, including headless scene tests.
+func stop_audio() -> void:
+	# Call while still in the tree so the mixer can consume pending playback.
 	if is_instance_valid(engine_audio):
 		engine_audio.stop()
 		engine_audio.stream = null
 	if is_instance_valid(horn_audio):
 		horn_audio.stop()
 		horn_audio.stream = null
+
+func _exit_tree() -> void:
+	stop_audio()
