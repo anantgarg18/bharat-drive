@@ -23,6 +23,7 @@ var screen: Screen
 var camera: Camera3D
 var route := PackedVector2Array()
 var cursor := 0
+var route_suffix:=PackedFloat32Array()
 var dest_name := ""
 var camera_mode := 0
 var loaded := false
@@ -119,7 +120,7 @@ func _ready() -> void:
 		pedestrians.reset_nearby()
 		camera = Camera3D.new()
 		camera.current = true
-		camera.far = 900.0
+		camera.far = [450.0,650.0,900.0][quality]
 		camera.fov = 62.0
 		get_viewport().scaling_3d_scale=[0.70,0.85,1.0][quality]
 		get_viewport().msaa_3d=Viewport.MSAA_DISABLED if quality==0 else Viewport.MSAA_2X
@@ -143,6 +144,7 @@ func _ready() -> void:
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
 				route=atlas.route(Vector2(car.position.x,car.position.z),route_target)
+				refresh_route_length()
 				if not route.is_empty():dest_name=str(cfg.get_value("drive","name","Saved destination"))
 		if get_tree().has_meta("atlas_vehicle"):
 			var requested: Array=get_tree().get_meta("atlas_vehicle")
@@ -176,11 +178,11 @@ func _physics_process(delta: float) -> void:
 	people_elapsed+=delta
 	var requested_density: int=[0,16,24,8][traffic_level]
 	traffic.set_density(mini(requested_density,[6,12,24][quality]))
-	if ai_elapsed>=0.05:
+	if ai_elapsed>= (0.075 if quality==0 else 0.05):
 		traffic.tick(ai_elapsed)
 		ai_elapsed=0.0
 	pedestrians.density=[4,12,32][quality]
-	if people_elapsed>=0.10:
+	if people_elapsed>= (0.20 if quality==0 else 0.10):
 		pedestrians.tick(people_elapsed)
 		people_elapsed=0.0
 	if cursor<route.size():
@@ -197,6 +199,7 @@ func _physics_process(delta: float) -> void:
 					var new_path:=atlas.route(pos,route_target)
 					if not new_path.is_empty():
 						route=new_path
+						refresh_route_length()
 						cursor=0
 	update_camera(delta)
 	ui_elapsed+=delta
@@ -232,17 +235,24 @@ func set_destination(p: Array) -> void:
 	var target := Vector2(float(p[1]),float(p[2]))
 	route_target=target
 	route = atlas.route(start,target)
+	refresh_route_length()
 	cursor = 0
 	dest_name = str(p[0])
 	screen.notice = "No connected road route in this extract" if route.is_empty() else "Route set: "+dest_name
 	if route.is_empty():screen.close_panel()
 	else:screen.open_route_map()
 
+func refresh_route_length() -> void:
+	route_suffix.resize(route.size())
+	if route.is_empty():return
+	route_suffix[route.size()-1]=0.0
+	for i in range(route.size()-2,-1,-1):
+		route_suffix[i]=route_suffix[i+1]+route[i].distance_to(route[i+1])
+
 func remaining() -> float:
 	if route.is_empty() or cursor>=route.size():return 0.0
-	var distance := Vector2(car.position.x,car.position.z).distance_to(route[cursor])
-	for i in range(cursor,route.size()-1):distance+=route[i].distance_to(route[i+1])
-	return distance
+	if route_suffix.size()!=route.size():refresh_route_length()
+	return Vector2(car.position.x,car.position.z).distance_to(route[cursor])+route_suffix[cursor]
 
 func setup_mirror() -> void:
 	mirror=SubViewport.new()
@@ -376,6 +386,7 @@ func spawn_place(p: Array) -> void:
 func reset_to_road() -> void:
 	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0)
 	car.teleport(spawn["position"],float(spawn["yaw"]))
+	world.update_around(car.position,Vector3.ZERO,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
 	update_camera(1.0)
@@ -526,6 +537,15 @@ func capture_graphics() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-graphics-gurugram.png")
+	choose_vehicle(6,0)
+	screen.control_size=2
+	screen.layout()
+	camera_mode=0
+	car.set_cockpit(false)
+	update_camera(1.0)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("atlas-graphics-auto-xl.png")
 	for index in [2,11,22]:
 		var source:=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
 		if not ResourceLoader.exists(source):continue
