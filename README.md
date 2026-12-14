@@ -1,4 +1,4 @@
-# Bharat Drive — Android 0.3 Alpha
+# Bharat Drive — Android 0.4 Alpha
 An offline driving game for Android. Fictional Delhi NCR-inspired 1 km radius world (3.14 km²), procedural 1K materials, no backend or paid dependencies.
 
 ## Features
@@ -7,4 +7,7 @@ Seven selectable vehicles: sports car (300 km/h), compact, sedan, SUV, bus, carg
 This is a procedural alpha: traffic uses scripted routes, missions are checkpoint challenges (not a full transport economy), vehicle handling is simplified, weather visuals are approximate, cockpit is a stylized HUD, map not 1:1 Delhi. No on-device FPS or visual validation yet.
 
 ## Install
-After CI passes, download BharatDrive-Android-v0.3 from GitHub Actions, extract APK and install. Debug signing changes may require uninstalling v0.2 first (which clears app data). Keep Play Protect enabled. Local build: python3 tools/textures.py then Godot 4.4.1 with matching Android templates and Java 17. CI runs asset import, headless startup, 300 km/h transmission tests, career/vehicle tests, actual integrated scene checks and APK signature checks. An optional software-rendered desktop preview is uploaded if the runner supports it.
+After CI passes, download BharatDrive-Android-v0.4 from GitHub Actions, extract APK and install. Debug signing changes may require uninstalling v0.2 first (which clears app data). Keep Play Protect enabled. Local build: python3 tools/textures.py then Godot 4.4.1 with matching Android templates and Java 17. CI runs asset import, headless startup, 300 km/h transmission tests, career/vehicle tests, actual integrated scene checks and APK signature checks. An optional software-rendered desktop preview is uploaded if the runner supports it.
+
+## Free Mode
+Separate sandbox profile and vehicle position, no currency restrictions, no career changes. Defaults to unlimited fuel and condition; optionally enable consumption and damage (repair and refuel remain free). Select traffic density, vehicle collisions with traffic, steering response, voluntary speed limiter, sound level, weather, starting location and photo view. Terrain/building collisions remain enabled. All existing vehicles and finishes are free. Career keeps its own progress and restrictions.

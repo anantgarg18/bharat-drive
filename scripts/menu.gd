@@ -12,6 +12,10 @@ signal camera_requested
 signal quality_requested
 signal mode_requested
 signal steering_requested
+signal play_mode_requested(free: bool)
+signal sandbox_option_requested(key: String)
+signal spawn_requested(index: int)
+signal photo_requested
 var career: Career
 var selected := 0
 var paint := 0
@@ -101,7 +105,12 @@ func rebuild() -> void:
 	body.add_child(nav)
 	button(nav,"HOME",func():open_page(0),tab==0)
 	button(nav,"GARAGE",func():open_page(1),tab==1)
-	button(nav,"CAREER",func():open_page(2),tab==2)
+	button(nav,"CAREER",func():
+		play_mode_requested.emit(false)
+		open_page(2),tab==2)
+	button(nav,"FREE MODE",func():
+		play_mode_requested.emit(true)
+		open_page(4),tab==4)
 	button(nav,"SETTINGS",func():open_page(3),tab==3)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -114,11 +123,14 @@ func rebuild() -> void:
 	if tab==0:
 		content.add_child(make_label("Your city. Your route.",38))
 		content.add_child(make_label("Explore the open world, choose a vehicle or run a delivery job.",20,Color("b8cbdc")))
-		button(content,"FREE DRIVE  /  resume world",func():
-			cancel_requested.emit()
-			resume_requested.emit(),true)
+		button(content,"FREE MODE  /  Unlimited sandbox",func():
+			play_mode_requested.emit(true)
+			open_page(4),true)
+		button(content,"CAREER MODE  /  Earn rewards and progress",func():
+			play_mode_requested.emit(false)
+			open_page(2))
 		button(content,"GARAGE  /  7 vehicle classes",func():open_page(1))
-		button(content,"CAREER  /  20 route jobs",func():open_page(2))
+		button(content,"CONTINUE CURRENT MODE",func():resume_requested.emit())
 		button(content,"RECOVERY  /  return to starting point",func():
 			reset_requested.emit()
 			resume_requested.emit())
@@ -152,6 +164,38 @@ func rebuild() -> void:
 			button(content,"%02d  %s  |  %s  |  Rs %d%s"%[i+1,Career.TITLES[i],career.job_type(i),350+i*65,suffix],func():
 				mission_requested.emit(i)
 				resume_requested.emit())
+	elif tab==4:
+		content.add_child(make_label("FREE MODE / Configure your world",28,Color("9edcff")))
+		content.add_child(make_label("All vehicles, colours and service are free. Career saves remain separate.",18,Color("b8cbdc")))
+		button(content,"START FREE DRIVE",func():resume_requested.emit(),true)
+		button(content,"VEHICLE & PAINT  /  "+Catalog.name_for(career.vehicle),func():open_page(1))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation",10)
+		content.add_child(grid)
+		button(grid,"TRAFFIC  /  "+["OFF","LIGHT","NORMAL","BUSY"][career.traffic_density],func():option("traffic"))
+		button(grid,"FUEL USE  /  "+("ON" if career.fuel_sim else "OFF"),func():option("fuel"))
+		button(grid,"DAMAGE  /  "+("ON" if career.damage_sim else "OFF"),func():option("damage"))
+		button(grid,"TRAFFIC COLLISIONS  /  "+("OFF" if career.ghost else "ON"),func():option("ghost"))
+		button(grid,"SPEED CAP  /  "+["VEHICLE MAX","60 KM/H","120 KM/H","180 KM/H"][career.cruise_limit],func():option("cap"))
+		button(grid,"STEERING RESPONSE  /  "+["SOFT","NORMAL","QUICK"][career.handling],func():option("handling"))
+		button(grid,"ENGINE AUDIO  /  "+["OFF","LOW","NORMAL","HIGH"][career.engine_volume],func():option("sound"))
+		button(grid,"WEATHER  /  "+weather_label,func():
+			weather_requested.emit()
+			rebuild())
+		button(content,"FREE REPAIR & REFUEL",func():
+			service_requested.emit()
+			refresh_status())
+		content.add_child(make_label("Choose starting point",22))
+		var locations := GridContainer.new()
+		locations.columns = 2
+		content.add_child(locations)
+		var names := ["CAPITAL BOULEVARD","OLD CITY","CYBER DISTRICT","HERITAGE PARK","SERVICE AREA","OUTER RING"]
+		for i in range(names.size()):
+			button(locations,names[i],func():
+				spawn_requested.emit(i)
+				rebuild(),career.spawn_index==i)
+		button(content,"DRIVING CONTROLS AND GRAPHICS",func():open_page(3))
 	else:
 		content.add_child(make_label("Driving preferences",27))
 		button(content,"WEATHER  /  "+weather_label,func():
@@ -163,10 +207,14 @@ func rebuild() -> void:
 		button(content,"STEERING  /  "+("WHEEL" if career.wheel_control else "ARROWS"),func():
 			steering_requested.emit()
 			rebuild())
-		button(content,"ROADSIDE SERVICE  /  Rs 100",func():
+		button(content,"FREE REPAIR & REFUEL" if career.sandbox else "ROADSIDE SERVICE  /  Rs 100",func():
 			service_requested.emit()
 			refresh_status())
 		content.add_child(make_label("Touch arrows to steer. Accelerator and brake on the right. Manual: G-/G+. Tap the map to expand it.",17,Color("b8cbdc")))
+
+func option(key: String) -> void:
+	sandbox_option_requested.emit(key)
+	rebuild()
 
 func choose(index: int) -> void:
 	selected = index
@@ -178,4 +226,4 @@ func choose_paint(index: int) -> void:
 
 func refresh_status() -> void:
 	if is_instance_valid(status) and career != null:
-		status.text = "Rs %d   |   Fuel %d%%   |   Condition %d%%   |   %.1f km driven   |   Best %.0f km/h"%[career.cash,int(career.fuel),int(career.health),career.odometer,career.best_speed]
+		status.text = ("FREE MODE  |  UNLIMITED" if career.sandbox else "CAREER  |  Rs %d"%career.cash)+"   |   Fuel %d%%   |   Condition %d%%   |   %.1f km   |   Best %.0f km/h"%[int(career.fuel),int(career.health),career.odometer,career.best_speed]

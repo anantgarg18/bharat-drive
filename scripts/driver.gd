@@ -21,6 +21,10 @@ var engine_audio: AudioStreamPlayer3D
 var shell: Node3D
 var wheels: Array[Node3D] = []
 const SAVE_FILE := "user://drive_v1.json"
+var save_path := SAVE_FILE
+var speed_cap := 300.0
+var steering_gain := 1.0
+var sound_gain := 1.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -94,17 +98,18 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	last_impact = 0.0
 	var previous_speed := absf(speed)
 	speed = transmission.step(speed,delta,gas and fuel_available,brake)
+	if speed>speed_cap/3.6: speed = move_toward(speed,speed_cap/3.6,delta*20.0)
 	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
 	if handbrake:
 		speed = move_toward(speed,0.0,24.0*delta)
 	steer_smoothed = move_toward(steer_smoothed,steer,delta*4.5)
 	var steering_angle := steer_smoothed * lerpf(0.52,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
-	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip
+	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip * steering_gain
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*0.075,minf(delta*5.0,1.0))
 	shell.rotation.z = body_lean
 	if is_instance_valid(engine_audio):
 		engine_audio.pitch_scale = 0.65 + transmission.rpm/7800.0*1.8
-		engine_audio.volume_db = -23.0 if not gas else -15.0
+		engine_audio.volume_db = (-23.0 if not gas else -15.0)+linear_to_db(maxf(sound_gain,0.001))
 	velocity = -global_transform.basis.z * speed
 	velocity.y = 0.0
 	move_and_slide()
@@ -124,20 +129,23 @@ func set_cockpit(on: bool) -> void:
 	shell.visible = not on
 
 func reset_car() -> void:
-	position = Vector3(-5.0, 0.05, 830.0)
-	rotation = Vector3.ZERO
+	teleport(Vector2(-5.0,830.0),0.0)
+
+func teleport(point: Vector2,yaw: float) -> void:
+	position = Vector3(point.x,0.05,point.y)
+	rotation = Vector3(0,yaw,0)
 	velocity = Vector3.ZERO
 	speed = 0.0
 	transmission.gear = 1
 	save_progress()
 
 func save_progress() -> void:
-	var file := FileAccess.open(SAVE_FILE, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify({"x": position.x, "z": position.z, "yaw": rotation.y, "automatic": transmission.automatic}))
 
 func restore() -> void:
-	if not FileAccess.file_exists(SAVE_FILE):
+	if not FileAccess.file_exists(save_path):
 		return
 	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
 	if not file:

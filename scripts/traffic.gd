@@ -6,11 +6,12 @@ var velocities: Array[float] = []
 var current_velocity: Array[float] = []
 var player: Node3D
 var frozen := false
+var active_count := 24
 const SIDE := 400.0
 const LOOP := SIDE*4.0
 
 func _ready() -> void:
-	for i in range(24):
+	for i in range(36):
 		var car := AnimatableBody3D.new()
 		car.collision_layer = 4
 		car.collision_mask = 0
@@ -37,12 +38,18 @@ func _ready() -> void:
 		routes.append(side)
 		velocities.append(8.0+float(i%4)*2.0)
 		current_velocity.append(velocities[i])
-		offsets.append(floorf(float(i)/3.0)*side+30.0)
+		offsets.append(floorf(float(i)/3.0)*side*8.0/12.0+30.0)
 		place(car,offsets[i],side)
+
+func set_density(level: int) -> void:
+	active_count = [0,12,24,36][clampi(level,0,3)]
+	for i in range(cars.size()):
+		cars[i].visible = i<active_count
+		cars[i].collision_layer = 4 if i<active_count else 0
 
 func _physics_process(delta: float) -> void:
 	if frozen: return
-	for i in range(cars.size()):
+	for i in range(active_count):
 		var desired := velocities[i]
 		if is_instance_valid(player):
 			var local_player := cars[i].to_local(player.global_position)

@@ -9,6 +9,9 @@ signal menu_requested
 signal horn_requested
 signal light_requested
 signal map_requested
+signal photo_requested
+var free_mode := false
+var photo_mode := false
 var camera_name := "CHASE"
 var cash := 2500
 var fuel := 100.0
@@ -54,7 +57,7 @@ func layout() -> void:
 	var h := size.y
 	var w := size.x
 	areas = {
-		"menu":Rect2(254,22,125,48),"horn":Rect2(28,h-209,112,52),"lights":Rect2(153,h-209,112,52),
+		"menu":Rect2(254,22,125,48),"photo":Rect2(392,22,125,48),"horn":Rect2(28,h-209,112,52),"lights":Rect2(153,h-209,112,52),
 		"left":Rect2(28,h-144,112,112),"right":Rect2(153,h-144,112,112),
 		"brake":Rect2(w-270,h-142,108,110),"gas":Rect2(w-148,h-181,118,149),
 		"camera":Rect2(w-156,22,130,48),"reset":Rect2(w-156,76,130,45),
@@ -79,6 +82,9 @@ func hit(point: Vector2) -> String:
 
 func start_touch(index: int, point: Vector2) -> void:
 	if not visible: return
+	if photo_mode:
+		photo_requested.emit()
+		return
 	if expanded_map:
 		map_requested.emit()
 		return
@@ -90,6 +96,8 @@ func start_touch(index: int, point: Vector2) -> void:
 		wheel_finger = index
 		wheel_start = point
 		analog_steer = 0.0
+	elif key == "photo":
+		if free_mode: photo_requested.emit()
 	elif key == "menu":
 		menu_requested.emit()
 	elif key == "horn":
@@ -154,6 +162,9 @@ func text_at(pos: Vector2, value: String, px: int, tint := Color.WHITE) -> void:
 func _draw() -> void:
 	if areas.is_empty():
 		return
+	if photo_mode:
+		text_at(Vector2(30,40),"PHOTO VIEW  /  Tap to exit",18,Color(1,1,1,0.5))
+		return
 	var dark := Color(0.035,0.065,0.10,0.84)
 	var light := Color("c9d8e6")
 	var accent := Color("65c7ff")
@@ -216,7 +227,7 @@ func _draw() -> void:
 		draw_circle(destination,4.0,accent)
 	text_at(Vector2(39,202),"NCR  |  MAP +",12,light)
 	panel(Rect2(254,78,330,79),dark)
-	text_at(Vector2(267,101),vehicle_name+"   |   Rs %d"%cash,16,gold)
+	text_at(Vector2(267,101),vehicle_name+("  |  FREE MODE" if free_mode else "  |  Rs %d"%cash),16,gold)
 	text_at(Vector2(267,123),"FUEL  %d%%     CONDITION  %d%%"%[int(fuel),int(health)],14,light)
 	var weather_names := ["DAY","SUNSET","NIGHT","RAIN","FOG"]
 	text_at(Vector2(267,144),weather_names[weather]+"   |   OFFLINE",13,accent)
@@ -244,8 +255,9 @@ func _draw() -> void:
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145*clampf(rpm/7800.0,0.0,1.0),6)),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
 	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
-	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":camera_name,"menu":"MENU","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+","handbrake":"HANDBRAKE","wheel":"STEER"}
+	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":camera_name,"menu":"MENU","photo":"PHOTO VIEW","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+","handbrake":"HANDBRAKE","wheel":"STEER"}
 	for key in areas:
+		if key=="photo" and not free_mode: continue
 		var r: Rect2 = areas[key]
 		if key=="wheel":
 			var wheel_center := r.get_center()

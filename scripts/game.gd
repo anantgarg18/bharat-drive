@@ -14,6 +14,10 @@ const Career = preload("res://scripts/career.gd")
 const Menu = preload("res://scripts/menu.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 var career := Career.new()
+var career_profile: Career
+var free_profile := Career.new()
+const SPAWNS: Array[Vector2] = [Vector2(-5,830),Vector2(-205,15),Vector2(395,15),Vector2(-5,-570),Vector2(-5,720),Vector2(840,0)]
+const SPAWN_YAWS: Array[float] = [0.0,0.0,0.0,0.0,0.0,PI/2.0]
 var world: World
 var traffic: Traffic
 var menu: Menu
@@ -63,6 +67,9 @@ func _ready() -> void:
 	car.position = Vector3(-5.0, 0.05, 830.0)
 	car.restore()
 	career.restore()
+	career_profile = career
+	free_profile.sandbox = true
+	free_profile.restore()
 	quality = career.quality
 	Engine.max_fps = career.fps_cap
 	car.select_vehicle(career.vehicle,career.paint)
@@ -89,6 +96,7 @@ func _ready() -> void:
 	hud.horn_requested.connect(car.honk)
 	hud.light_requested.connect(_toggle_lights)
 	hud.map_requested.connect(_toggle_map)
+	hud.photo_requested.connect(_photo_mode)
 	menu = Menu.new()
 	menu.career = career
 	menu.selected = career.vehicle
@@ -105,12 +113,17 @@ func _ready() -> void:
 	menu.quality_requested.connect(_switch_quality)
 	menu.mode_requested.connect(_switch_mode)
 	menu.steering_requested.connect(_switch_steering)
+	menu.play_mode_requested.connect(_set_play_mode)
+	menu.sandbox_option_requested.connect(_sandbox_option)
+	menu.spawn_requested.connect(_spawn_at)
+	menu.photo_requested.connect(_photo_mode)
 	hud.wheel_mode = career.wheel_control
 	hud.fps_limit = career.fps_cap
 	hud.layout()
 	marker = make_marker()
 	add_child(marker)
 	apply_quality()
+	apply_sandbox()
 	weather = posmod(career.weather-1,5)
 	_cycle_weather()
 	_update_camera(1.0)
@@ -122,10 +135,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(hud) or not is_instance_valid(menu):
 		return
-	traffic.frozen = menu.visible or hud.expanded_map
+	traffic.frozen = menu.visible or hud.expanded_map or hud.photo_mode
 	if traffic.frozen:
 		return
-	car.fuel_available = career.fuel>0.0 and career.health>0.0
+	car.fuel_available = (career.sandbox and not career.fuel_sim or career.fuel>0.0) and (career.sandbox and not career.damage_sim or career.health>0.0)
 	car.drive_grip = 0.78 if weather==3 else 1.0
 	car.drive(delta, hud.held("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP), hud.held("brake") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN), hud.held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT), hud.held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT),hud.analog_steer,hud.held("handbrake") or Input.is_physical_key_pressed(KEY_SPACE))
 	if car.last_impact>0.2:
@@ -136,10 +149,11 @@ func _physics_process(delta: float) -> void:
 	var msg := career.advance(position_2d,car.speed,delta)
 	if msg != "":
 		announce(msg)
-	if career.fuel<=0.0 or career.health<=0.0:
+	if not car.fuel_available:
 		if toast_time<=0.0: announce("Vehicle unavailable - use Menu > Settings > Service")
 	update_marker()
 	world.update_night_lamps(car.position,weather==2)
+	hud.free_mode = career.sandbox
 	hud.cash = career.cash
 	hud.fuel = career.fuel
 	hud.health = career.health
@@ -150,7 +164,7 @@ func _physics_process(delta: float) -> void:
 	hud.job_title = "" if career.mission<0 else Career.TITLES[career.mission]
 	hud.job_progress = "" if career.mission<0 else "%d/%d"%[career.stage+1,career.route(career.mission).size()]
 	hud.job_detail = ""
-	if career.mission>=0:
+	if career.mission>=0 and not career.sandbox:
 		hud.job_detail = career.job_type(career.mission)
 		if career.mission%3==2:
 			hud.job_detail += "  |  %.0fs bonus timer"%maxf(0.0,career.time_goal(career.mission)-career.elapsed)
@@ -208,7 +222,10 @@ func _switch_camera() -> void:
 	car.set_cockpit(camera_mode in [1,2])
 
 func _reset_car() -> void:
-	car.reset_car()
+	if career.sandbox:
+		_spawn_at(career.spawn_index)
+	else:
+		car.reset_car()
 	announce("Recovered to Capital Boulevard")
 
 func _switch_fps() -> void:
@@ -248,6 +265,7 @@ func _open_menu() -> void:
 	hud.analog_steer = 0.0
 	hud.wheel_finger = -100
 	hud.expanded_map = false
+	hud.photo_mode = false
 	hud.visible = false
 	menu.visible = true
 	menu.refresh_status()
@@ -264,17 +282,92 @@ func _resume() -> void:
 	update_marker()
 	_update_camera(1.0)
 
+func _set_play_mode(free: bool) -> void:
+	if career.sandbox == free:
+		return
+	career.save()
+	car.save_progress()
+	career = free_profile if free else career_profile
+	menu.career = career
+	menu.selected = career.vehicle
+	menu.paint = career.paint
+	car.save_path = "user://sandbox_position_v4.json" if free else car.SAVE_FILE
+	car.select_vehicle(career.vehicle,career.paint)
+	if FileAccess.file_exists(car.save_path):
+		car.restore()
+	else:
+		car.reset_car()
+	car.set_cockpit(camera_mode in [1,2])
+	quality = career.quality
+	Engine.max_fps = career.fps_cap
+	hud.fps_limit = career.fps_cap
+	hud.free_mode = free
+	hud.wheel_mode = career.wheel_control
+	hud.layout()
+	hud.distance_km = 0.0
+	weather = posmod(career.weather-1,5)
+	_cycle_weather()
+	apply_quality()
+	apply_sandbox()
+	update_marker()
+	_update_camera(1.0)
+	menu.rebuild()
+
+func apply_sandbox() -> void:
+	var free := career.sandbox
+	car.collision_mask = 1 if free and career.ghost else 1|4
+	car.speed_cap = [300.0,60.0,120.0,180.0][career.cruise_limit] if free else 300.0
+	car.steering_gain = [0.75,1.0,1.25][career.handling] if free else 1.0
+	car.sound_gain = [0.0,0.4,1.0,1.5][career.engine_volume] if free else 1.0
+	traffic.set_density(career.traffic_density if free else 2)
+	if free and not career.damage_sim: career.health = 100.0
+	if free and not career.fuel_sim: career.fuel = 100.0
+
+func _sandbox_option(key: String) -> void:
+	if not career.sandbox: return
+	match key:
+		"fuel": career.fuel_sim = not career.fuel_sim
+		"damage": career.damage_sim = not career.damage_sim
+		"traffic": career.traffic_density = (career.traffic_density+1)%4
+		"ghost": career.ghost = not career.ghost
+		"cap": career.cruise_limit = (career.cruise_limit+1)%4
+		"handling": career.handling = (career.handling+1)%3
+		"sound": career.engine_volume = (career.engine_volume+1)%4
+	apply_sandbox()
+	career.save()
+
+func _spawn_at(index: int) -> void:
+	if not career.sandbox: return
+	career.spawn_index = clampi(index,0,SPAWNS.size()-1)
+	car.teleport(SPAWNS[career.spawn_index],SPAWN_YAWS[career.spawn_index])
+	_update_camera(1.0)
+	career.save()
+	announce("New starting location")
+
+func _photo_mode() -> void:
+	if not career.sandbox or menu.visible: return
+	hud.photo_mode = not hud.photo_mode
+	hud.fingers.clear()
+	hud.analog_steer = 0.0
+	hud.wheel_finger = -100
+	hud.queue_redraw()
+
 func _select_vehicle(index: int,paint: int) -> void:
 	career.vehicle = index
 	career.paint = paint
 	car.select_vehicle(index,paint)
 	car.set_cockpit(camera_mode in [1,2])
 	# Spawn on a clear part of the wide boulevard when changing vehicle.
-	car.reset_car()
+	if career.sandbox:
+		_spawn_at(career.spawn_index)
+	else:
+		car.reset_car()
+	apply_sandbox()
 	career.save()
 	announce("Driving "+Catalog.name_for(index))
 
 func _start_mission(index: int) -> void:
+	if career.sandbox: _set_play_mode(false)
 	career.start(index)
 	announce(Career.TITLES[index]+" - follow the waypoint")
 	update_marker()
@@ -367,7 +460,7 @@ func make_marker() -> Node3D:
 
 func update_marker() -> void:
 	if not is_instance_valid(marker): return
-	marker.visible = career.mission>=0
+	marker.visible = not career.sandbox and career.mission>=0
 	if marker.visible:
 		var point := career.target()
 		marker.position = Vector3(point.x,0.1,point.y)

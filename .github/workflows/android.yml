@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03]
+    branches: [main, alpha-v03, alpha-v04]
 permissions:
   contents: read
 jobs:
@@ -89,6 +89,14 @@ jobs:
           godot --headless --path . --script res://scripts/test_scene.gd 2>&1 | tee scene.log
           grep -F "PASS: scene, garage, weather, driving, map and waypoint" scene.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' scene.log; then exit 1; fi
+      - name: Verify sandbox and career isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/sandbox-test-data"
+          godot --headless --path . --script res://scripts/test_sandbox.gd 2>&1 | tee sandbox.log
+          grep -F "PASS: sandbox isolated" sandbox.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' sandbox.log; then exit 1; fi
       - name: Render optional desktop preview screenshots
         continue-on-error: true
         shell: bash
@@ -118,7 +126,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.3
+          name: BharatDrive-Android-v0.4
           path: build/BharatDrive.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -131,5 +139,6 @@ jobs:
             drivetrain.log
             career.log
             scene.log
+            sandbox.log
             preview.log
           if-no-files-found: ignore

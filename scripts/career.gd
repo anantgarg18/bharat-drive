@@ -3,6 +3,15 @@ const SAVE := "user://career_v3.json"
 const TITLES: Array[String] = ["First drive","Market delivery","Business express","Park tour","Capital shuttle","Northbound cargo","Evening circuit","City explorer","Heritage visit","West district run","Airport shuttle","Local courier","Metro connection","Expressway challenge","Industrial delivery","City grand tour","Old Delhi loop","Corporate shuttle","Park and return","NCR master route"]
 # Checkpoints are on the road grid, at the left-hand lane near junctions.
 const STOPS: Array[Vector2] = [Vector2(-5,600),Vector2(-5,400),Vector2(-5,200),Vector2(-5,0),Vector2(-5,-200),Vector2(-5,-400),Vector2(-5,-600),Vector2(-205,-400),Vector2(-405,-200),Vector2(-605,0),Vector2(-405,400),Vector2(-205,600),Vector2(195,400),Vector2(395,200),Vector2(595,0),Vector2(395,-400),Vector2(195,-600),Vector2(5,800)]
+var sandbox := false
+var fuel_sim := false
+var damage_sim := false
+var traffic_density := 2
+var ghost := false
+var spawn_index := 0
+var cruise_limit := 0
+var handling := 1
+var engine_volume := 2
 var cash := 2500
 var completed: Array[int] = []
 var vehicle := 0
@@ -42,6 +51,7 @@ func target() -> Vector2:
 	return r[clampi(stage,0,r.size()-1)]
 
 func start(index: int) -> void:
+	if sandbox: return
 	mission = clampi(index,0,TITLES.size()-1)
 	stage = 0
 	elapsed = 0.0
@@ -53,7 +63,11 @@ func cancel() -> void:
 func advance(pos: Vector2,speed: float,dt: float) -> String:
 	odometer += absf(speed)*dt/1000.0
 	best_speed = maxf(best_speed,absf(speed)*3.6)
-	fuel = maxf(0.0,fuel-absf(speed)*dt/1000.0*1.1)
+	if not sandbox or fuel_sim:
+		fuel = maxf(0.0,fuel-absf(speed)*dt/1000.0*1.1)
+	else:
+		fuel = 100.0
+	if sandbox: return ""
 	if mission<0:
 		return ""
 	elapsed += dt
@@ -76,24 +90,28 @@ func advance(pos: Vector2,speed: float,dt: float) -> String:
 	return "Job complete! + Rs %d"%reward
 
 func impact(amount: float) -> void:
-	health = clampf(health-amount,0.0,100.0)
+	if not sandbox or damage_sim:
+		health = clampf(health-amount,0.0,100.0)
 
 func service() -> String:
-	if cash<100:
+	if not sandbox and cash<100:
 		return "Need Rs 100 for service"
-	cash -= 100
+	if not sandbox: cash -= 100
 	fuel = 100.0
 	health = 100.0
 	save()
-	return "Refuelled and repaired"
+	return "Free refuel and repair" if sandbox else "Refuelled and repaired"
+
+func save_path() -> String:
+	return "user://sandbox_v4.json" if sandbox else SAVE
 
 func save() -> void:
-	var file := FileAccess.open(SAVE,FileAccess.WRITE)
+	var file := FileAccess.open(save_path(),FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed,"mission":mission,"stage":stage,"elapsed":elapsed,"wheel_control":wheel_control,"weather":weather,"quality":quality,"fps_cap":fps_cap}))
+		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed,"mission":mission,"stage":stage,"elapsed":elapsed,"wheel_control":wheel_control,"weather":weather,"quality":quality,"fps_cap":fps_cap,"fuel_sim":fuel_sim,"damage_sim":damage_sim,"traffic_density":traffic_density,"ghost":ghost,"spawn_index":spawn_index,"cruise_limit":cruise_limit,"handling":handling,"engine_volume":engine_volume}))
 
 func restore() -> void:
-	if not FileAccess.file_exists(SAVE):
+	if not FileAccess.file_exists(save_path()):
 		return
 	var file := FileAccess.open(SAVE,FileAccess.READ)
 	if not file:
@@ -115,6 +133,15 @@ func restore() -> void:
 	weather = clampi(int(data.get("weather",0)),0,4)
 	quality = clampi(int(data.get("quality",1)),0,2)
 	fps_cap = 60 if int(data.get("fps_cap",30))==60 else 30
+	fuel_sim = bool(data.get("fuel_sim",false))
+	damage_sim = bool(data.get("damage_sim",false))
+	traffic_density = clampi(int(data.get("traffic_density",2)),0,3)
+	ghost = bool(data.get("ghost",false))
+	spawn_index = clampi(int(data.get("spawn_index",0)),0,5)
+	cruise_limit = clampi(int(data.get("cruise_limit",0)),0,3)
+	handling = clampi(int(data.get("handling",1)),0,2)
+	engine_volume = clampi(int(data.get("engine_volume",2)),0,3)
+	if sandbox: cancel()
 	completed.clear()
 	var raw: Variant = data.get("completed",[])
 	if raw is Array:
