@@ -19,6 +19,7 @@ var last_draw_heading:=Vector2.ZERO
 var last_draw_span:=-1.0
 var last_draw_cursor:=-1
 var last_draw_route_size:=-1
+var last_draw_route_revision:=-1
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE if small_map else MOUSE_FILTER_STOP
@@ -46,10 +47,11 @@ func _process(dt: float) -> void:
 			span=lerpf(span,target,0.45)
 		var p:=vehicle_position()
 		var heading:=vehicle_heading()
-		if p.distance_to(last_draw_pos)>1.0 or heading.distance_to(last_draw_heading)>0.025 or absf(span-last_draw_span)>1.0 or last_draw_cursor!=game.cursor or last_draw_route_size!=game.route.size():
+		if p.distance_to(last_draw_pos)>1.0 or heading.distance_to(last_draw_heading)>0.025 or absf(span-last_draw_span)>1.0 or last_draw_cursor!=game.cursor or last_draw_route_size!=game.route.size() or last_draw_route_revision!=game.route_revision:
 			queue_redraw()
 
 func zoom(factor: float) -> void:
+	if not is_finite(factor) or factor<=0.0:return
 	span=clampf(span*factor,45.0,24000.0)
 	automatic_zoom=false
 	queue_redraw()
@@ -70,12 +72,13 @@ func fit_route() -> void:
 		low=low.min(p)
 		high=high.max(p)
 	world_center=(low+high)*0.5
-	span=clampf(maxf((high.x-low.x)*size.y/maxf(1.0,size.x),high.y-low.y)*0.60+180.0,100.0,24000.0)
+	heading_up=false
+	span=fit_span(high-low,size)
 	follow=false
 	queue_redraw()
 
 func pixels_per_metre() -> float:
-	return minf(size.x,size.y)*0.5/maxf(1.0,span)
+	return maxf(1.0,minf(size.x,size.y))*0.5/maxf(1.0,span)
 
 func pan(delta: Vector2) -> void:
 	if follow:world_center=vehicle_position()
@@ -175,6 +178,7 @@ func _draw() -> void:
 	last_draw_span=span
 	last_draw_cursor=game.cursor
 	last_draw_route_size=game.route.size()
+	last_draw_route_revision=game.route_revision
 	var center:=size*0.5
 	var radius:=minf(center.x,center.y)
 	var scale_value:=pixels_per_metre()
@@ -197,6 +201,7 @@ func _draw() -> void:
 			route_lines.append(PackedVector2Array([game.route[i],game.route[i+1]]))
 		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("10222d"),7.0)
 		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("58c7ff"),4.0)
+		if not game.route.is_empty():
 		var destination:=point(game.route[-1],mid,angle,scale_value)
 		if not small_map or destination.length()<radius-10.0:draw_circle(center+destination,7,Color("ffc15f"),true,-1,true)
 	var car_point:=point(vehicle_position(),mid,angle,scale_value)
@@ -231,3 +236,10 @@ func clip_rect(a: Vector2,b: Vector2,half: Vector2) -> PackedVector2Array:
 		hi=minf(hi,maxf(t0,t1))
 		if lo>hi:return PackedVector2Array()
 	return PackedVector2Array([a+d*lo,a+d*hi])
+
+# span is half of the *shorter* viewport dimension, not always height.
+static func fit_span(extent: Vector2,viewport_size: Vector2) -> float:
+	var w:=maxf(1.0,viewport_size.x)
+	var h:=maxf(1.0,viewport_size.y)
+	var short_side:=minf(w,h)
+	return clampf(maxf(extent.x*short_side/w,extent.y*short_side/h)*0.60+180.0,100.0,24000.0)
