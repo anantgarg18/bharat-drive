@@ -140,6 +140,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 		return build(parent,paint)
 	if index==9:
 		return motorcycle(parent,paint)
+	if index==6:return rickshaw(parent,high_detail)
 	if high_detail and index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
 		var imported:=concept_car(parent,paint)
 		if not imported.is_empty():return imported
@@ -666,3 +667,59 @@ static func repaint_daily(node: Node3D,paint: Color) -> void:
 				node.set_surface_override_material(i,m)
 	for child in node.get_children():
 		if child is Node3D:repaint_daily(child,paint)
+
+# Original Indian auto-rickshaw: open side cabin, separate canopy and passenger bench.
+static func rickshaw(parent: Node3D,detail: bool) -> Array[Node3D]:
+	var green:=mat(Color("286744"),0.33,0.16)
+	var yellow:=mat(Color("d8a52d"),0.43,0.08)
+	var black:=mat(Color("25292a"),0.78)
+	var chrome:=mat(Color("aeb6b4"),0.30,0.60)
+	var seat:=mat(Color("42372e"),0.86)
+	var glass:=mat(Color(0.40,0.58,0.65,0.26),0.23,0.02)
+	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var headlamp:=mat(Color("f3f0da"),0.24,0.0,0.7)
+	var red:=mat(Color("d33635"),0.28,0.0,0.5)
+	loft(parent,[[-1.40,0.19,0.22,0.55],[-1.23,0.39,0.21,0.73],[-0.88,0.52,0.24,0.85],[-0.48,0.63,0.24,0.75],[0.36,0.70,0.26,0.78],[1.19,0.72,0.26,0.86],[1.39,0.65,0.30,0.79]],green)
+	box(parent,Vector3(0,0.45,0.32),Vector3(1.25,0.11,1.78),black)
+	# Yellow curved canopy, with actual open sides instead of a solid box.
+	loft(parent,[[-0.88,0.45,1.60,1.68],[-0.54,0.65,1.69,1.82],[0.70,0.71,1.72,1.85],[1.31,0.66,1.64,1.76]],yellow)
+	loft(parent,[[1.14,0.68,0.77,1.65],[1.34,0.65,0.80,1.70],[1.39,0.60,0.80,1.61]],yellow)
+	for side in [-1.0,1.0]:
+		var x:=float(side)
+		var pillar:=box(parent,Vector3(x*0.46,1.27,-0.76),Vector3(0.085,0.94,0.09),yellow)
+		pillar.rotation.x=-0.24
+		box(parent,Vector3(x*0.66,1.24,1.04),Vector3(0.08,0.92,0.10),yellow)
+		box(parent,Vector3(x*0.66,0.78,0.36),Vector3(0.055,0.09,1.12),chrome)
+		box(parent,Vector3(x*0.69,0.39,0.31),Vector3(0.17,0.08,1.26),black)
+		box(parent,Vector3(x*0.69,1.28,-0.60),Vector3(0.20,0.095,0.09),chrome)
+		box(parent,Vector3(x*0.53,0.75,1.405),Vector3(0.12,0.13,0.04),red)
+	var wind:=box(parent,Vector3(0,1.29,-0.79),Vector3(0.87,0.63,0.025),glass)
+	wind.rotation.x=-0.24
+	box(parent,Vector3(0,1.03,-0.86),Vector3(0.88,0.07,0.07),black)
+	box(parent,Vector3(0,0.64,-1.34),Vector3(0.29,0.20,0.07),headlamp)
+	box(parent,Vector3(0,0.63,0.78),Vector3(1.12,0.16,0.48),seat)
+	box(parent,Vector3(0,0.94,1.06),Vector3(1.12,0.50,0.13),seat)
+	box(parent,Vector3(0,0.70,-0.21),Vector3(0.43,0.14,0.39),seat)
+	box(parent,Vector3(0,0.92,-0.02),Vector3(0.40,0.38,0.12),seat)
+	box(parent,Vector3(0,0.91,-0.91),Vector3(0.64,0.12,0.22),black)
+	box(parent,Vector3(0,1.01,-0.70),Vector3(0.55,0.045,0.065),chrome)
+	box(parent,Vector3(0,0.46,1.40),Vector3(0.45,0.11,0.045),mat(Color("e5d9a1"),0.62))
+	var wheels: Array[Node3D]=[]
+	for pos in [Vector3(0,0.25,-1.02),Vector3(-0.59,0.25,0.91),Vector3(0.59,0.25,0.91)]:
+		var steering:=Node3D.new()
+		steering.position=pos
+		parent.add_child(steering)
+		var spin:=Node3D.new()
+		steering.add_child(spin)
+		spin.set_meta("front",pos.z<0)
+		spin.set_meta("radius",0.25)
+		disk(spin,0.25,0.16,black)
+		disk(spin,0.17,0.17,chrome)
+		disk(spin,0.095,0.18,black)
+		wheels.append(spin)
+	if detail:
+		for side in [-1.0,1.0]:
+			box(parent,Vector3(float(side)*0.095,0.48,-1.02),Vector3(0.045,0.42,0.055),chrome)
+		box(parent,Vector3(0,0.51,-1.03),Vector3(0.28,0.07,0.38),green)
+	return wheels
