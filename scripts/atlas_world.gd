@@ -61,6 +61,12 @@ var crossing_material: BoxMesh
 var shrub_mesh: SphereMesh
 var verge_mesh: BoxMesh
 var vegetation_count:=0
+var roof_detail_count:=0
+var street_furniture_count:=0
+var tank_mesh: CylinderMesh
+var tank_lid_mesh: CylinderMesh
+var grass_tuft_mesh: ArrayMesh
+var utility_mesh: BoxMesh
 
 func _ready() -> void:
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",4.0)
@@ -143,6 +149,23 @@ func _ready() -> void:
 	shrub_mat.roughness=0.98
 	shrub_mesh.material=shrub_mat
 	verge_mesh=make_mesh(Color("9ba97b"),"res://assets/realism/grass_color.jpg" if ResourceLoader.exists("res://assets/realism/grass_color.jpg") else "res://assets/ground.png","grass",2.5)
+	tank_mesh=CylinderMesh.new()
+	tank_mesh.top_radius=0.58
+	tank_mesh.bottom_radius=0.58
+	tank_mesh.height=0.93
+	tank_mesh.radial_segments=16
+	var tank_mat:=StandardMaterial3D.new()
+	tank_mat.albedo_color=Color("303837")
+	tank_mat.roughness=0.87
+	tank_mesh.material=tank_mat
+	tank_lid_mesh=CylinderMesh.new()
+	tank_lid_mesh.top_radius=0.60
+	tank_lid_mesh.bottom_radius=0.60
+	tank_lid_mesh.height=0.10
+	tank_lid_mesh.radial_segments=16
+	tank_lid_mesh.material=tank_mat
+	utility_mesh=make_mesh(Color("73776c"),"","",1.0)
+	grass_tuft_mesh=make_grass_tuft()
 	tree_parts=load_parts("res://assets/realism/tree.glb",5.5)
 	lamp_parts=load_parts("res://assets/realism/lamp.glb",6.8)
 	shop_parts=load_parts("res://assets/realism/shopfront.glb",3.0)
@@ -293,6 +316,14 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var shrubs: Array[Transform3D]=[]
 	var verges: Array[Transform3D]=[]
 	var vegetation_bins: Dictionary={}
+	var tufts: Array[Transform3D]=[]
+	var tanks: Array[Transform3D]=[]
+	var tank_lids: Array[Transform3D]=[]
+	var roof_units: Array[Transform3D]=[]
+	var furniture: Array[Transform3D]=[]
+	var utility_boxes: Array[Transform3D]=[]
+	var fence_posts: Array[Transform3D]=[]
+	var fence_rails: Array[Transform3D]=[]
 	var lamps: Array[Transform3D]=[]
 	var shops: Array[Transform3D]=[]
 	var carts: Array[Transform3D]=[]
@@ -374,6 +405,12 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 							if atlas.clear_street_point(Vector2(shrub.x,shrub.z),0.45):
 								shrubs.append(Transform3D(Basis.from_scale(Vector3(0.9,0.72,0.9)),shrub))
 						vegetation_count+=1
+						if tree_pos.distance_to(origin)<180.0:
+							for blade in range(9):
+								var off:=Vector3(sin(float(blade)*2.4)*0.55,0,cos(float(blade)*2.4)*1.3)
+								var q:=tree_pos+off
+								var factor:=0.65+float(posmod(int(q.x+q.z)+blade,6))*0.09
+								tufts.append(Transform3D(Basis(Vector3.UP,float(blade)*1.7)*Basis.from_scale(Vector3.ONE*factor),q+Vector3(0,0.06,0)))
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
 					if clear and not tree_parts.is_empty() and scanned_trees.size()<90 and tree_pos.distance_to(origin)<350.0:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
@@ -383,9 +420,15 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 							var angle:=TAU*float(j)/7.0
 							var off:=Vector3(cos(angle)*1.15,2.9+float(j%3)*0.36,sin(angle)*1.15)*s
 							trees.append(Transform3D(Basis.from_scale(Vector3(2.4,2.1,2.4)*s),tree_pos+off))
+				if length>16.0 and center.distance_to(origin)<170.0 and posmod(int(center.x*3+center.z),19)==0:
+					var fp:=center+side_dir*sign_side*(width*0.5+2.2)
+					if atlas.clear_street_point(Vector2(fp.x,fp.z),0.7):
+						utility_boxes.append(Transform3D(basis*Basis.from_scale(Vector3(0.75,1.10,0.46)),fp+Vector3(0,0.55,0)))
+						furniture.append(Transform3D(basis*Basis.from_scale(Vector3(0.95,0.12,0.66)),fp+Vector3(0,0.06,0)))
+						street_furniture_count+=1
 				if length>18.0 and width>=8.0 and center.distance_to(origin)<140.0 and carts.size()<4 and posmod(int(center.x+center.z),23)==0:
 					var cp:=center+side_dir*sign_side*(width*0.5+2.1)
-					carts.append(Transform3D(Basis(Vector3.UP,yaw),cp))
+					if atlas.clear_street_point(Vector2(cp.x,cp.z),0.75):carts.append(Transform3D(Basis(Vector3.UP,yaw),cp))
 				if width>=8.0 and length>18.0 and posmod(int(center.x+center.z),11)==0:
 					var lp:=center+side_dir*sign_side*(width*0.5+1.35)
 					streetlight_positions.append(lp+Vector3(0,5.8,0))
@@ -425,6 +468,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
 		if valid_footprint:
+			if p.distance_to(origin)<340.0 and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
+				roof_details(b,p,size,tanks,tank_lids,roof_units)
 			has_geometry=true
 			wall_counts[group]+=1
 			facade_style_counts[group]+=1
@@ -486,6 +531,12 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,foliage_mesh,trees,false)
 	batch(root,shrub_mesh,shrubs,false)
 	batch(root,verge_mesh,verges,false)
+	batch(root,grass_tuft_mesh,tufts,false)
+	batch(root,tank_mesh,tanks,true)
+	batch(root,tank_lid_mesh,tank_lids,true)
+	batch(root,utility_mesh,roof_units,true)
+	batch(root,utility_mesh,utility_boxes,true)
+	batch(root,trim_mesh,furniture,true)
 	batch(root,bark_mesh,trunks,false)
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
@@ -861,3 +912,45 @@ func camera_vegetation(root: Node3D,transforms: Array[Transform3D]) -> void:
 		col.shape=shape
 		col.position=t.origin+Vector3(0,1.9*scale,0)
 		body.add_child(col)
+
+func roof_details(b: Array,p: Vector3,size: Vector3,tanks: Array[Transform3D],lids: Array[Transform3D],units: Array[Transform3D]) -> void:
+	if b.size()<7:return
+	var ring:=PackedVector2Array()
+	for raw in b[6]:ring.append(Vector2(float(raw[0])+p.x,float(raw[1])+p.z))
+	var variant:=posmod(int(p.x*3.0+p.z*7.0),7)
+	if variant>4:return
+	var center:=Vector2(p.x,p.z)
+	for i in range(1 if variant<3 else 2):
+		var q:=center+Vector2(sin(float(variant+i)*2.3),cos(float(variant+i)*2.3))*minf(size.x,size.z)*0.19
+		var safe:=true
+		for offset in [Vector2(-0.7,-0.7),Vector2(0.7,-0.7),Vector2(-0.7,0.7),Vector2(0.7,0.7)]:
+			if not Geometry2D.is_point_in_polygon(q+offset,ring):safe=false
+		if not safe:continue
+		var at:=Vector3(q.x,size.y,q.y)
+		tanks.append(Transform3D(Basis.IDENTITY,at+Vector3(0,0.47,0)))
+		lids.append(Transform3D(Basis.IDENTITY,at+Vector3(0,0.98,0)))
+		roof_detail_count+=1
+	if variant==3 and size.x>9.0 and size.z>9.0 and Geometry2D.is_point_in_polygon(center,ring):
+		units.append(Transform3D(Basis.from_scale(Vector3(1.8,0.6,1.25)),Vector3(p.x,size.y+0.3,p.z)))
+
+func make_grass_tuft() -> ArrayMesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(7):
+		var angle:=float(i)*2.39996
+		var dir:=Vector3(cos(angle),0,sin(angle))
+		var cross:=Vector3(-dir.z,0,dir.x)*0.035
+		var base:=dir*0.075
+		var middle:=base+dir*0.07+Vector3(0,0.17+float(i%3)*0.025,0)
+		var top:=base+dir*0.15+Vector3(0,0.29+float(i%4)*0.04,0)
+		var tint:=Color("668348").lerp(Color("8c9e58"),float(i%4)/3.0)
+		for v in [base-cross,base+cross,middle,middle,base-cross,top]:
+			st.set_color(tint)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	var mat:=StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.roughness=0.97
+	st.set_material(mat)
+	return st.commit()
