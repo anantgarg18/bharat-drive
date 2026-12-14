@@ -13,6 +13,11 @@ func run_test() -> void:
 		push_error("Real footprint meshes were not generated")
 		quit(1)
 		return
+	var spawn: Dictionary=game.atlas.road_spawn(Vector2(game.car.position.x,game.car.position.z),180.0)
+	if float(spawn["width"])<3.6:
+		push_error("Road spawn did not find a suitable segment")
+		quit(1)
+		return
 	var hits: Array=game.atlas.search("New Colony Gurugram")
 	if hits.is_empty():
 		quit(1)
