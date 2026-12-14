@@ -24,6 +24,7 @@ var map_cache_pos:=Vector2(INF,INF)
 var map_segments: Array[Vector4]=[]
 var right_wheel := false
 var steering_response := 1
+var control_size:=1
 const PREFS := "user://atlas_controls.cfg"
 
 func _ready() -> void:
@@ -34,9 +35,30 @@ func _ready() -> void:
 	if not game.loaded:open_unavailable()
 
 func layout() -> void:
-	var h := size.y
-	var w := size.x
-	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44),"signalleft":Rect2(26,h-335,48,44),"signalright":Rect2(142,h-335,48,44),"hazard":Rect2(84,h-335,48,44),"parking":Rect2(w-66,h-294,44,42),"handbrake":Rect2(w-120,h-294,44,42),"direction":Rect2(w-112,h-239,84,46)}
+	var h:=size.y
+	var w:=size.x
+	var factor: float=[0.82,1.0,1.14][control_size]
+	var wheel_size:=minf(264.0*factor,maxf(160.0,h-400.0))
+	var pedal_width:=122.0*factor
+	var brake_width:=142.0*factor
+	var pedal_height:=202.0*factor
+	var brake_height:=156.0*factor
+	var pedal_x:=w-24.0-pedal_width
+	var brake_x:=pedal_x-20.0-brake_width
+	var wheel_y:=h-20.0-wheel_size
+	var pedal_y:=h-24.0-pedal_height
+	var signal_y:=wheel_y-104.0
+	buttons={"wheel":Rect2(24,wheel_y,wheel_size,wheel_size),
+		"left":Rect2(24,h-20.0-136.0*factor,118.0*factor,136.0*factor),
+		"right":Rect2(24+118.0*factor+16.0,h-20.0-136.0*factor,118.0*factor,136.0*factor),
+		"gas":Rect2(pedal_x,pedal_y,pedal_width,pedal_height),
+		"brake":Rect2(brake_x,h-24.0-brake_height,brake_width,brake_height),
+		"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),
+		"gearup":Rect2(pedal_x,pedal_y-60,pedal_width,48),"geardown":Rect2(brake_x,pedal_y-60,brake_width,48),
+		"direction":Rect2(pedal_x,pedal_y-60,pedal_width,48),
+		"horn":Rect2(26,wheel_y-52,56,44),"lights":Rect2(94,wheel_y-52,56,44),
+		"signalleft":Rect2(26,signal_y,56,44),"hazard":Rect2(94,signal_y,56,44),"signalright":Rect2(162,signal_y,56,44),
+		"parking":Rect2(w-80,pedal_y-114,56,44),"handbrake":Rect2(w-148,pedal_y-114,56,44)}
 	if use_wheel:
 		buttons.erase("left")
 		buttons.erase("right")
@@ -99,6 +121,7 @@ func load_controls() -> void:
 	use_wheel=bool(cfg.get_value("controls","wheel",true))
 	right_wheel=bool(cfg.get_value("controls","right_wheel",false))
 	steering_response=clampi(int(cfg.get_value("controls","response",1)),0,2)
+	control_size=clampi(int(cfg.get_value("controls","size",1)),0,2)
 	game.mirror_enabled=bool(cfg.get_value("controls","mirror",true))
 
 func save_controls() -> void:
@@ -106,6 +129,7 @@ func save_controls() -> void:
 	cfg.set_value("controls","wheel",use_wheel)
 	cfg.set_value("controls","right_wheel",right_wheel)
 	cfg.set_value("controls","response",steering_response)
+	cfg.set_value("controls","size",control_size)
 	cfg.set_value("controls","mirror",game.mirror_enabled)
 	cfg.save(PREFS)
 
@@ -125,7 +149,12 @@ func drag(index: int,pos: Vector2) -> void:
 			analog_steer=clampf(-wheel_angle/1.9*[0.75,1.0,1.3][steering_response],-1.0,1.0)
 	elif fingers.has(index):
 		var key: String=fingers[index]
-		if not buttons.has(key) or not buttons[key].has_point(pos):fingers.erase(index)
+		if key in ["gas","brake"]:
+			var other: String="brake" if key=="gas" else "gas"
+			if buttons[other].has_point(pos):
+				fingers[index]=other
+			elif not buttons[key].grow(18.0).has_point(pos):fingers.erase(index)
+		elif not buttons.has(key) or not buttons[key].grow(10.0).has_point(pos):fingers.erase(index)
 
 func clear_controls() -> void:
 	fingers.clear()
@@ -338,7 +367,7 @@ func draw_pedal(r: Rect2,accelerator: bool,pressed: bool) -> void:
 	for i in range(5 if accelerator else 4):
 		var y:=r.position.y+15+float(i)*((r.size.y-43)/float(5 if accelerator else 4))
 		draw_line(Vector2(r.position.x+13,y),Vector2(r.end.x-13,y),Color(0.82,0.85,0.86,0.62),3,true)
-	center_text(Vector2(r.get_center().x,r.end.y-15),"GAS" if accelerator else "BRAKE",12,Color.WHITE)
+	center_text(Vector2(r.get_center().x,r.end.y-18),"GAS" if accelerator else "BRAKE",18,Color.WHITE)
 
 func make_label(t: String,px: int) -> Label:
 	var l := Label.new()
@@ -546,6 +575,12 @@ func open_settings() -> void:
 		open_settings())
 	add_button(grid,"Wheel side / "+("RIGHT" if right_wheel else "LEFT"),func():
 		right_wheel=not right_wheel
+		save_controls()
+		layout()
+		open_settings())
+	add_button(grid,"Control size / "+["STANDARD","LARGE","EXTRA LARGE"][control_size],func():
+		control_size=(control_size+1)%3
+		clear_controls()
 		save_controls()
 		layout()
 		open_settings())
