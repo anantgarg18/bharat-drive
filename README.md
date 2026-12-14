@@ -109,3 +109,6 @@ Collision recovery rejects abnormal displacement and nonfinite coordinates; repe
 
 ## v0.25 predictive streaming and map optimisation
 Prefetches one cardinal tile strip up to 105 m ahead of travel; no speculative diagonal strip, one chunk per interval, and bounded loaded neighbourhood. Minimap skips stationary redraws; expanded map correctly clips road segments that cross the viewport with both endpoints outside. Frame reports distinguish new stream operations during measurement. Desktop preview uses dummy audio to avoid absent ALSA device warnings. Peak stream time remains lifetime diagnostic; actual Android speed improvement unverified.
+
+## v0.26 terrain efficiency and mapped roofs
+Land polygons use up to three material batches per tile rather than one mesh per polygon. Source-tagged gabled, hipped and pyramidal roofs are rendered on compatible near-rectangular footprints, with approximate roof heights and fallback flat roofs for unsupported geometry. Rooftop fixtures remain procedural and their radius is quality-bounded. Façade shader reuses a texture sample and varies window pattern. Prefetched strip remains resident when stopping in the same tile. No location-specific photographic reconstruction or mobile FPS guarantee.
