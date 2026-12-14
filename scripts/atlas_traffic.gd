@@ -20,6 +20,8 @@ var detail_distance:=52.0
 var lod_elapsed:=0.0
 var visible_detail_count:=0
 var proxy_count:=0
+var max_step_metres:=0.0
+var avoided_jumps:=0
 var lanes: Dictionary={}
 var lane_tile:=Vector2i(99999,99999)
 
@@ -206,9 +208,9 @@ func tick(dt: float) -> void:
 					choices.append(int(links[0]))
 				r["a"]=b
 				r["b"]=choices[rng.randi_range(0,choices.size()-1)]
-				r["progress"]=0.0
+				r["progress"]=minf(maxf(0.0,float(r["progress"])-length),atlas.graph.get_point_position(b).distance_to(atlas.graph.get_point_position(int(r["b"]))))
 				r["offset"]=lane_offset(atlas.graph.get_point_position(b),atlas.graph.get_point_position(int(r["b"])))
-			place(i)
+			place(i,dt)
 		# Never move a kinematic traffic collider into the player or another car.
 		# The candidate pose is rejected, not pushed through the road.
 		if overlaps_player(i) or overlaps_traffic(i):
@@ -220,6 +222,7 @@ func tick(dt: float) -> void:
 			car.position=old_position
 			car.rotation=old_rotation
 			avoidance_blocks+=1
+		max_step_metres=maxf(max_step_metres,old_position.distance_to(car.position))
 		if animate and is_instance_valid(r["detail"]) and r["detail"].visible:
 			for wheel in r["wheels"]:Art.animate_wheel(wheel,float(r["speed"]),spin_dt,0.0)
 	lod_elapsed+=dt
@@ -258,15 +261,26 @@ func rectangles_overlap(a: Vector3,ay: float,ad: Vector3,b: Vector3,by: float,bd
 		if absf(delta.dot(axis))>=ar+br+0.12:return false
 	return true
 
-func place(i: int) -> void:
+func place(i: int,dt: float=0.0) -> void:
 	var r:=records[i]
 	var a:=atlas.graph.get_point_position(int(r["a"]))
 	var b:=atlas.graph.get_point_position(int(r["b"]))
 	var dir:=(b-a).normalized()
 	var p:=a.lerp(b,clampf(float(r["progress"])/maxf(0.2,a.distance_to(b)),0.0,1.0))
 	p+=Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
-	cars[i].position=Vector3(p.x,0.05,p.y)
-	cars[i].rotation.y=atan2(-dir.x,-dir.y)
+	var target:=Vector3(p.x,0.05,p.y)
+	var yaw:=atan2(-dir.x,-dir.y)
+	if dt<=0.0:
+		cars[i].position=target
+		cars[i].rotation.y=yaw
+		return
+	# Road graph corners can jump across a lane when the segment changes.
+	# Bound actual travel and blend heading, so no visible/collision teleport.
+	var limit:=maxf(0.0,float(r["speed"]))*dt
+	if cars[i].position.distance_to(target)>limit+0.05:avoided_jumps+=1
+	cars[i].position=cars[i].position.move_toward(target,limit)
+	cars[i].position.y=0.05
+	cars[i].rotation.y=lerp_angle(cars[i].rotation.y,yaw,clampf(dt*5.0,0.0,1.0))
 
 func update_lod() -> void:
 	var candidates: Array[int]=[]
