@@ -277,7 +277,7 @@ func sign_at(pos: Vector3,title: String,yaw: float) -> void:
 	sign.add_child(label)
 
 func angled_item(key: String,pos: Vector3,scale: Vector3,yaw: float) -> void:
-	var b := Basis(Vector3.UP,yaw).scaled_local(scale)
+	var b := Basis(Vector3.UP,yaw)*Basis.from_scale(scale)
 	batches[key].append(Transform3D(b,pos))
 
 func outer_ring() -> void:

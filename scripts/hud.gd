@@ -24,6 +24,11 @@ var rain_phase := 0.0
 var lights_on := false
 var notice := ""
 var expanded_map := false
+var wheel_mode := false
+var analog_steer := 0.0
+var wheel_finger := -100
+var wheel_start := Vector2.ZERO
+var job_detail := ""
 var automatic := true
 var gear := 1
 var rpm := 900.0
@@ -54,9 +59,13 @@ func layout() -> void:
 		"brake":Rect2(w-270,h-142,108,110),"gas":Rect2(w-148,h-181,118,149),
 		"camera":Rect2(w-156,22,130,48),"reset":Rect2(w-156,76,130,45),
 		"fps":Rect2(w-156,127,130,44),"quality":Rect2(w-156,177,130,44),
-		"mode":Rect2(w-310,h-240,142,48),
+		"mode":Rect2(w-310,h-240,142,48),"handbrake":Rect2(w-148,h-240,118,48),
 		"down":Rect2(w-310,h-188,68,42),"up":Rect2(w-236,h-188,68,42)
 	}
+	if wheel_mode:
+		areas.erase("left")
+		areas.erase("right")
+		areas["wheel"] = Rect2(36,h-154,220,130)
 	queue_redraw()
 
 func held(action: String) -> bool:
@@ -77,7 +86,11 @@ func start_touch(index: int, point: Vector2) -> void:
 		map_requested.emit()
 		return
 	var key := hit(point)
-	if key == "menu":
+	if key == "wheel":
+		wheel_finger = index
+		wheel_start = point
+		analog_steer = 0.0
+	elif key == "menu":
 		menu_requested.emit()
 	elif key == "horn":
 		horn_requested.emit()
@@ -107,9 +120,14 @@ func _input(event: InputEvent) -> void:
 			start_touch(event.index, event.position)
 		else:
 			fingers.erase(event.index)
+			if event.index==wheel_finger:
+				wheel_finger = -100
+				analog_steer = 0.0
+	elif event is InputEventScreenDrag and event.index==wheel_finger:
+		analog_steer = clampf((wheel_start.x-event.position.x)/75.0,-1.0,1.0)
 	elif event is InputEventScreenDrag and fingers.has(event.index):
 		var key := hit(event.position)
-		fingers[event.index] = key if key in ["gas","brake","left","right"] else ""
+		fingers[event.index] = key if key in ["gas","brake","left","right","handbrake"] else ""
 	elif event is InputEventMouseButton and not DisplayServer.is_touchscreen_available() and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			start_touch(-1,event.position)
@@ -119,6 +137,8 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		fingers.clear()
+		analog_steer = 0.0
+		wheel_finger = -100
 
 func panel(rect: Rect2, tint: Color) -> void:
 	var style := StyleBoxFlat.new()
@@ -201,9 +221,10 @@ func _draw() -> void:
 	var weather_names := ["DAY","SUNSET","NIGHT","RAIN","FOG"]
 	text_at(Vector2(267,144),weather_names[weather]+"   |   OFFLINE",13,accent)
 	if has_target:
-		panel(Rect2(size.x/2.0-145,174,290,65),dark)
-		text_at(Vector2(size.x/2.0-132,198),job_title+"   "+job_progress,17,accent)
-		text_at(Vector2(size.x/2.0-132,220),"Waypoint %.0f m"%location.distance_to(target),15,light)
+		panel(Rect2(size.x/2.0-185,174,370,88),dark)
+		text_at(Vector2(size.x/2.0-171,198),job_title+"   "+job_progress,17,accent)
+		text_at(Vector2(size.x/2.0-171,220),"Waypoint %.0f m"%location.distance_to(target),15,light)
+		text_at(Vector2(size.x/2.0-171,243),job_detail,13,gold)
 	if notice!="":
 		panel(Rect2(size.x/2.0-210,size.y*0.34,420,46),dark)
 		text_at(Vector2(size.x/2.0-196,size.y*0.34+28),notice,15,gold)
@@ -223,9 +244,18 @@ func _draw() -> void:
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145*clampf(rpm/7800.0,0.0,1.0),6)),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
 	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
-	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":camera_name,"menu":"MENU","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+"}
+	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":camera_name,"menu":"MENU","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+","handbrake":"HANDBRAKE","wheel":"STEER"}
 	for key in areas:
 		var r: Rect2 = areas[key]
+		if key=="wheel":
+			var wheel_center := r.get_center()
+			draw_circle(wheel_center,62.0,Color(0.04,0.09,0.13,0.82),true,-1,true)
+			draw_arc(wheel_center,58.0,0,TAU,64,Color("c6d6e1"),11,true)
+			for spoke in range(3):
+				var a := TAU*float(spoke)/3.0-PI/2.0-analog_steer*1.4
+				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*52.0,Color("9fb2c2"),8.0,true)
+			draw_circle(wheel_center,18.0,Color("293a49"),true,-1,true)
+			continue
 		var tint := dark
 		if held(key): tint = Color(0.12,0.39,0.59,0.94)
 		if key == "gas": tint = Color(0.08,0.29,0.36,0.89) if not held(key) else Color(0.14,0.60,0.70,0.96)

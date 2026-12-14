@@ -12,6 +12,7 @@ var last_impact := 0.0
 var drive_grip := 1.0
 var fuel_available := true
 var headlight_on := false
+var body_lean := 0.0
 var lights: Array[SpotLight3D] = []
 var horn_audio: AudioStreamPlayer3D
 var speed := 0.0
@@ -89,14 +90,18 @@ func honk() -> void:
 	if is_instance_valid(horn_audio):
 		horn_audio.play()
 
-func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool) -> void:
+func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog: float = 0.0, handbrake: bool = false) -> void:
 	last_impact = 0.0
 	var previous_speed := absf(speed)
 	speed = transmission.step(speed,delta,gas and fuel_available,brake)
-	var steer := (1.0 if left else 0.0) - (1.0 if right else 0.0)
+	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
+	if handbrake:
+		speed = move_toward(speed,0.0,24.0*delta)
 	steer_smoothed = move_toward(steer_smoothed,steer,delta*4.5)
 	var steering_angle := steer_smoothed * lerpf(0.52,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
 	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip
+	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*0.075,minf(delta*5.0,1.0))
+	shell.rotation.z = body_lean
 	if is_instance_valid(engine_audio):
 		engine_audio.pitch_scale = 0.65 + transmission.rpm/7800.0*1.8
 		engine_audio.volume_db = -23.0 if not gas else -15.0

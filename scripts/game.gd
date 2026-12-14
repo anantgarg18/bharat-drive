@@ -63,6 +63,8 @@ func _ready() -> void:
 	car.position = Vector3(-5.0, 0.05, 830.0)
 	car.restore()
 	career.restore()
+	quality = career.quality
+	Engine.max_fps = career.fps_cap
 	car.select_vehicle(career.vehicle,career.paint)
 	traffic = Traffic.new()
 	traffic.player = car
@@ -102,9 +104,15 @@ func _ready() -> void:
 	menu.camera_requested.connect(_switch_camera)
 	menu.quality_requested.connect(_switch_quality)
 	menu.mode_requested.connect(_switch_mode)
+	menu.steering_requested.connect(_switch_steering)
+	hud.wheel_mode = career.wheel_control
+	hud.fps_limit = career.fps_cap
+	hud.layout()
 	marker = make_marker()
 	add_child(marker)
 	apply_quality()
+	weather = posmod(career.weather-1,5)
+	_cycle_weather()
 	_update_camera(1.0)
 	_open_menu()
 	save_ready = true
@@ -119,7 +127,7 @@ func _physics_process(delta: float) -> void:
 		return
 	car.fuel_available = career.fuel>0.0 and career.health>0.0
 	car.drive_grip = 0.78 if weather==3 else 1.0
-	car.drive(delta, hud.held("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP), hud.held("brake") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN), hud.held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT), hud.held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))
+	car.drive(delta, hud.held("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP), hud.held("brake") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN), hud.held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT), hud.held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT),hud.analog_steer,hud.held("handbrake") or Input.is_physical_key_pressed(KEY_SPACE))
 	if car.last_impact>0.2:
 		career.impact(car.last_impact)
 		if car.last_impact>2.0:
@@ -141,6 +149,13 @@ func _physics_process(delta: float) -> void:
 	hud.target = career.target()
 	hud.job_title = "" if career.mission<0 else Career.TITLES[career.mission]
 	hud.job_progress = "" if career.mission<0 else "%d/%d"%[career.stage+1,career.route(career.mission).size()]
+	hud.job_detail = ""
+	if career.mission>=0:
+		hud.job_detail = career.job_type(career.mission)
+		if career.mission%3==2:
+			hud.job_detail += "  |  %.0fs bonus timer"%maxf(0.0,career.time_goal(career.mission)-career.elapsed)
+		elif career.mission%3==1 and career.stage==career.route(career.mission).size()-1:
+			hud.job_detail = "Stop inside final checkpoint"
 	hud.weather = weather
 	hud.rain_phase += delta
 	toast_time = maxf(0.0,toast_time-delta)
@@ -199,6 +214,8 @@ func _reset_car() -> void:
 func _switch_fps() -> void:
 	Engine.max_fps = 60 if Engine.max_fps == 30 else 30
 	hud.fps_limit = Engine.max_fps
+	career.fps_cap = Engine.max_fps
+	career.save()
 
 func _switch_mode() -> void:
 	car.transmission.toggle(car.speed)
@@ -219,13 +236,17 @@ func apply_quality() -> void:
 
 func _switch_quality() -> void:
 	quality = (quality+1)%3
+	career.quality = quality
 	apply_quality()
+	career.save()
 
 func _open_menu() -> void:
 	if not is_instance_valid(menu): return
 	car.speed = 0.0
 	car.velocity = Vector3.ZERO
 	hud.fingers.clear()
+	hud.analog_steer = 0.0
+	hud.wheel_finger = -100
 	hud.expanded_map = false
 	hud.visible = false
 	menu.visible = true
@@ -238,6 +259,8 @@ func _resume() -> void:
 	menu.visible = false
 	hud.visible = true
 	hud.fingers.clear()
+	hud.analog_steer = 0.0
+	hud.wheel_finger = -100
 	update_marker()
 	_update_camera(1.0)
 
@@ -268,6 +291,14 @@ func announce(value: String) -> void:
 	toast = value
 	toast_time = 5.0
 
+func _switch_steering() -> void:
+	career.wheel_control = not career.wheel_control
+	hud.wheel_mode = career.wheel_control
+	hud.analog_steer = 0.0
+	hud.wheel_finger = -100
+	hud.layout()
+	career.save()
+
 func _toggle_lights() -> void:
 	lights_on = not lights_on
 	car.set_headlights(lights_on)
@@ -277,11 +308,14 @@ func _toggle_map() -> void:
 	hud.expanded_map = not hud.expanded_map
 	hud.queue_redraw()
 	hud.fingers.clear()
+	hud.analog_steer = 0.0
+	hud.wheel_finger = -100
 	car.speed = 0.0
 	car.velocity = Vector3.ZERO
 
 func _cycle_weather() -> void:
 	weather = (weather+1)%weather_names.size()
+	career.weather = weather
 	menu.weather_label = weather_names[weather]
 	hud.weather = weather
 	var sky_colors: Array[Color] = [Color("6398ca"),Color("c38379"),Color("111d39"),Color("657b87"),Color("b6c3c6")]

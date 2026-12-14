@@ -14,6 +14,11 @@ var mission := -1
 var stage := 0
 var elapsed := 0.0
 var best_speed := 0.0
+var wheel_control := false
+var weather := 0
+var quality := 1
+var fps_cap := 30
+var timed_bonus := 0
 
 func route(index: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
@@ -21,6 +26,14 @@ func route(index: int) -> Array[Vector2]:
 	for i in range(count):
 		out.append(STOPS[posmod(index*3+i*5,STOPS.size())])
 	return out
+
+func job_type(index: int) -> String:
+	if index%3==1: return "PARK & DELIVER"
+	if index%3==2: return "TIMED ROUTE"
+	return "CHECKPOINT TOUR"
+
+func time_goal(index: int) -> float:
+	return 75.0+float(route(index).size())*45.0
 
 func target() -> Vector2:
 	if mission<0:
@@ -46,10 +59,14 @@ func advance(pos: Vector2,speed: float,dt: float) -> String:
 	elapsed += dt
 	if pos.distance_to(target())>18.0:
 		return ""
+	if mission%3==1 and stage==route(mission).size()-1 and absf(speed)>1.4:
+		return ""
 	stage += 1
 	if stage<route(mission).size():
 		return "Checkpoint cleared"
 	var reward := 350+mission*65
+	timed_bonus = 150 if mission%3==2 and elapsed<=time_goal(mission) else 0
+	reward += timed_bonus
 	cash += reward
 	if not completed.has(mission):
 		completed.append(mission)
@@ -73,7 +90,7 @@ func service() -> String:
 func save() -> void:
 	var file := FileAccess.open(SAVE,FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed}))
+		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed,"mission":mission,"stage":stage,"elapsed":elapsed,"wheel_control":wheel_control,"weather":weather,"quality":quality,"fps_cap":fps_cap}))
 
 func restore() -> void:
 	if not FileAccess.file_exists(SAVE):
@@ -91,6 +108,13 @@ func restore() -> void:
 	fuel = clampf(float(data.get("fuel",100)),0.0,100.0)
 	health = clampf(float(data.get("health",100)),0.0,100.0)
 	best_speed = clampf(float(data.get("best_speed",0)),0.0,300.0)
+	mission = clampi(int(data.get("mission",-1)),-1,19)
+	stage = 0 if mission<0 else clampi(int(data.get("stage",0)),0,route(mission).size()-1)
+	elapsed = maxf(0.0,float(data.get("elapsed",0.0)))
+	wheel_control = bool(data.get("wheel_control",false))
+	weather = clampi(int(data.get("weather",0)),0,4)
+	quality = clampi(int(data.get("quality",1)),0,2)
+	fps_cap = 60 if int(data.get("fps_cap",30))==60 else 30
 	completed.clear()
 	var raw: Variant = data.get("completed",[])
 	if raw is Array:

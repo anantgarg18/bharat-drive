@@ -11,6 +11,7 @@ signal reset_requested
 signal camera_requested
 signal quality_requested
 signal mode_requested
+signal steering_requested
 var career: Career
 var selected := 0
 var paint := 0
@@ -148,7 +149,7 @@ func rebuild() -> void:
 				rebuild())
 		for i in range(Career.TITLES.size()):
 			var suffix := "  DONE" if career.completed.has(i) else ""
-			button(content,"%02d  %s   |   Rs %d%s"%[i+1,Career.TITLES[i],350+i*65,suffix],func():
+			button(content,"%02d  %s  |  %s  |  Rs %d%s"%[i+1,Career.TITLES[i],career.job_type(i),350+i*65,suffix],func():
 				mission_requested.emit(i)
 				resume_requested.emit())
 	else:
@@ -159,6 +160,9 @@ func rebuild() -> void:
 		button(content,"CYCLE CAMERA",func():camera_requested.emit())
 		button(content,"CYCLE GRAPHICS  /  Low, Balanced, High",func():quality_requested.emit())
 		button(content,"TOGGLE MANUAL / AUTOMATIC",func():mode_requested.emit())
+		button(content,"STEERING  /  "+("WHEEL" if career.wheel_control else "ARROWS"),func():
+			steering_requested.emit()
+			rebuild())
 		button(content,"ROADSIDE SERVICE  /  Rs 100",func():
 			service_requested.emit()
 			refresh_status())

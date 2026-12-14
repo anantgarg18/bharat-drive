@@ -43,12 +43,12 @@ static func loft(parent: Node3D, sections: Array, material: Material) -> MeshIns
 		var b: PackedVector3Array = rings[i+1]
 		for j in range(8):
 			var k := (j+1)%8
-			for v in [a[j],b[k],a[k],a[j],b[j],b[k]]:
+			for v in [a[j],a[k],b[k],a[j],b[k],b[j]]:
 				st.add_vertex(v)
 	var front: PackedVector3Array = rings[0]
 	var rear: PackedVector3Array = rings[rings.size()-1]
 	for j in range(1,7):
-		for v in [front[0],front[j],front[j+1],rear[0],rear[j+1],rear[j]]:
+		for v in [front[0],front[j+1],front[j],rear[0],rear[j],rear[j+1]]:
 			st.add_vertex(v)
 	st.generate_normals()
 	var node := MeshInstance3D.new()
