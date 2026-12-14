@@ -16,6 +16,8 @@ var body_lean := 0.0
 var lights: Array[SpotLight3D] = []
 var horn_audio: AudioStreamPlayer3D
 var speed := 0.0
+const ROAD_Y:=0.05
+var collision_events:=0
 var steer_smoothed := 0.0
 var engine_audio: AudioStreamPlayer3D
 var shell: Node3D
@@ -38,6 +40,10 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	safe_margin=0.002
+	max_slides=2
+	platform_wall_layers=0
+	platform_floor_layers=0
 	collision_node = CollisionShape3D.new()
 	collision_shape = BoxShape3D.new()
 	collision_node.shape = collision_shape
@@ -171,12 +177,25 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	if is_instance_valid(engine_audio):
 		engine_audio.pitch_scale = (0.65 + transmission.rpm/7800.0*1.8)*([1.05,0.94,0.88,0.82][model%4])
 		engine_audio.volume_db = (-23.0 if not gas else -15.0)+linear_to_db(maxf(sound_gain,0.001))
-	velocity = -global_transform.basis.z * speed
-	velocity.y = 0.0
-	move_and_slide()
-	if get_slide_collision_count() > 0:
-		last_impact = maxf(0.0,previous_speed-2.0)*0.45
-		speed *= 0.35
+	# Both current maps are flat. Collision recovery may push a floating body
+	# vertically, especially when AI traffic overlaps. Never allow that displacement.
+	position.y=ROAD_Y
+	rotation.x=0.0
+	rotation.z=0.0
+	var before:=position
+	var forward:=-global_transform.basis.z
+	forward.y=0.0
+	velocity=forward.normalized()*speed
+	var collision:=move_and_collide(velocity*delta,false,0.002,true)
+	if collision!=null:
+		collision_events+=1
+		last_impact=maxf(0.0,previous_speed-2.0)*0.45
+		if absf(position.y-ROAD_Y)>0.025:
+			position=before
+		speed=0.0
+		velocity=Vector3.ZERO
+	position.y=ROAD_Y
+	velocity.y=0.0
 	var flat := Vector2(position.x, position.z)
 	if flat.length() > world_limit:
 		flat = flat.normalized() * world_limit
@@ -193,10 +212,13 @@ func reset_car() -> void:
 	teleport(Vector2(-5.0,830.0),0.0)
 
 func teleport(point: Vector2,yaw: float) -> void:
-	position = Vector3(point.x,0.05,point.y)
+	position = Vector3(point.x,ROAD_Y,point.y)
 	rotation = Vector3(0,yaw,0)
 	velocity = Vector3.ZERO
 	speed = 0.0
+	steer_smoothed=0.0
+	body_lean=0.0
+	if is_instance_valid(shell):shell.rotation=Vector3.ZERO
 	parking_brake=false
 	transmission.reverse_selected=false
 	transmission.gear = 1
@@ -219,7 +241,7 @@ func restore() -> void:
 	var point := Vector2(float(data.get("x", -5)), float(data.get("z", 830)))
 	transmission.automatic = bool(data.get("automatic",true))
 	if point.is_finite() and point.length() <= world_limit:
-		position = Vector3(point.x, 0.05, point.y)
+		position = Vector3(point.x, ROAD_Y, point.y)
 		var yaw := float(data.get("yaw", 0))
 		if is_finite(yaw):
 			rotation.y = yaw
