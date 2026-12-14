@@ -127,16 +127,20 @@ static func build(parent: Node3D, paint: Color) -> Array[Node3D]:
 	parent.add_child(plate)
 	return wheels
 
-static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
+static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=true) -> Array[Node3D]:
+	var licensed_path:=daily_car_path(index)
+	if high_detail and licensed_path!="" and ResourceLoader.exists(licensed_path):
+		var detailed:=daily_car(parent,index,paint,licensed_path)
+		if not detailed.is_empty():return detailed
 	var source_path:=external_car_path(index)
-	if source_path!="" and ResourceLoader.exists(source_path):
+	if high_detail and source_path!="" and ResourceLoader.exists(source_path):
 		var imported_model:=collect_car(parent,index,paint,source_path)
 		if not imported_model.is_empty():return imported_model
 	if index == 0:
 		return build(parent,paint)
 	if index==9:
 		return motorcycle(parent,paint)
-	if index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
+	if high_detail and index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
 		var imported:=concept_car(parent,paint)
 		if not imported.is_empty():return imported
 	if index>=10:
@@ -547,3 +551,98 @@ static func animate_wheel(wheel: Node3D,speed: float,delta: float,steering_angle
 		var steer:=wheel.get_parent() as Node3D
 		steer.rotation.y=steering_angle
 	wheel.rotate_x(-speed*delta/radius*sign_value)
+
+# Daily-use vehicles: vinish.dev, CC BY 4.0, original unbranded designs.
+# Derive orientation and wheel pivots from named axle nodes, never spin an entire car.
+static func daily_car_path(index: int) -> String:
+	match index:
+		2:return "res://assets/realism/vinish_executive-sedan.glb"
+		11:return "res://assets/realism/vinish_hot-hatchback.glb"
+		22:return "res://assets/realism/vinish_luxury-suv.glb"
+	return ""
+
+static func daily_wheel_key(value: String) -> String:
+	var n:=value.to_lower().replace("_","").replace("-","").replace(" ","")
+	if not n.contains("wheel") or n.contains("steering") or n.contains("spare"):return ""
+	for pair in [["fl","frontleft","leftfront","lf"],["fr","frontright","rightfront","rf"],["rl","rearleft","leftrear","lr","backleft"],["rr","rearright","rightrear","backright"]]:
+		for alias in pair:
+			if n=="wheel"+String(alias) or n==String(alias)+"wheel":return String(pair[0])
+	return ""
+
+static func daily_bounds(node: Node3D,ancestor: Node3D) -> AABB:
+	var boxes: Array[AABB]=[]
+	var t:=relative_transform(node,ancestor)*node.transform.affine_inverse()
+	model_bounds(node,t,boxes)
+	if boxes.is_empty():return AABB()
+	var result:=boxes[0]
+	for b in boxes:result=result.merge(b)
+	return result
+
+static func daily_car(parent: Node3D,index: int,paint: Color,path: String) -> Array[Node3D]:
+	var packed:=load(path) as PackedScene
+	if packed==null:return []
+	var model:=packed.instantiate() as Node3D
+	if model==null:return []
+	var groups: Dictionary={}
+	for item in model.find_children("*","Node3D",true,false):
+		var node:=item as Node3D
+		var key:=daily_wheel_key(String(node.name))
+		if key!="" and not groups.has(key):
+			var bounds:=daily_bounds(node,model)
+			if bounds.size.length()>0.1:groups[key]=[node,bounds]
+	if groups.size()!=4:
+		print("DAILY CAR RIG NOT RECOGNIZED ",path," named axles ",groups.keys())
+		model.free()
+		return []
+	var f1: AABB=groups["fl"][1]
+	var f2: AABB=groups["fr"][1]
+	var r1: AABB=groups["rl"][1]
+	var r2: AABB=groups["rr"][1]
+	var front: Vector3=(f1.get_center()+f2.get_center())*0.5
+	var rear: Vector3=(r1.get_center()+r2.get_center())*0.5
+	var direction:=front-rear
+	direction.y=0.0
+	if direction.length()<0.5:
+		model.free()
+		return []
+	var yaw:=atan2(direction.x,direction.z)+PI
+	var rotation:=Basis(Vector3.UP,-yaw)
+	# Map source front to Godot -Z. Keep source geometry and uniform scale.
+	var boxes: Array[AABB]=[]
+	model_bounds(model,Transform3D.IDENTITY,boxes)
+	if boxes.is_empty():
+		model.free()
+		return []
+	var all:=boxes[0]
+	for b in boxes:all=all.merge(b)
+	var oriented:=Transform3D(rotation,Vector3.ZERO)*all
+	if oriented.size.z<1.0 or oriented.size.y<0.2:
+		model.free()
+		return []
+	var scale:=Catalog.SIZES[index].z/oriented.size.z
+	var root:=Node3D.new()
+	root.name="ImportedDailyVehicle"
+	parent.add_child(root)
+	root.add_child(model)
+	model.transform=Transform3D(rotation.scaled(Vector3.ONE*scale),Vector3(-oriented.get_center().x*scale,-oriented.position.y*scale,-oriented.get_center().z*scale))
+	repaint_collect(model,paint)
+	var wheels: Array[Node3D]=[]
+	for key in ["fl","fr","rl","rr"]:
+		var node: Node3D=groups[key][0]
+		var b: AABB=groups[key][1]
+		var center:=model.transform*b.get_center()
+		var original:=relative_transform(node,root)
+		var steer:=Node3D.new()
+		steer.name="DailySteer_"+key
+		steer.position=center
+		root.add_child(steer)
+		var spin:=Node3D.new()
+		spin.name="DailySpin_"+key
+		steer.add_child(spin)
+		spin.set_meta("radius",clampf(b.size.y*scale*0.5,0.23,0.65))
+		spin.set_meta("front",key.begins_with("f"))
+		node.reparent(spin,false)
+		node.transform=Transform3D(Basis.IDENTITY,-center)*original
+		wheels.append(spin)
+	print("IMPORTED DAILY VEHICLE ",index," ",path," wheel pivots ",wheels.size())
+	return wheels
