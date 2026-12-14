@@ -464,13 +464,13 @@ static func collect_car(parent: Node3D,index: int,paint: Color,path: String) -> 
 	model_root.scale=Vector3.ONE*scale
 	model_root.position=Vector3(-bounds.get_center().x*scale,-bounds.position.y*scale,-bounds.get_center().z*scale)
 	repaint_collect(model_root,paint)
-	var wheels: Array[Node3D]=[]
-	# The source meshes may have baked origins. Do not rotate mesh nodes with unknown pivots.
-	# Until the rig is verified, a harmless dummy is used, leaving the imported wheels static.
-	var placeholder:=Node3D.new()
-	pivot.add_child(placeholder)
-	wheels.append(placeholder)
-	print("IMPORTED COLLECT VEHICLE ",index," ",path)
+	var wheels:=rig_collect_wheels(model_root,scale)
+	if wheels.size()!=4:
+		# Invalid asset hierarchy: cleanly fall back to the original model.
+		parent.remove_child(pivot)
+		pivot.free()
+		return []
+	print("IMPORTED COLLECT VEHICLE ",index," ",path," wheel pivots ",wheels.size())
 	return wheels
 
 static func repaint_collect(node: Node3D,paint: Color) -> void:
@@ -490,3 +490,60 @@ static func repaint_collect(node: Node3D,paint: Color) -> void:
 				node.set_surface_override_material(i,m)
 	for child in node.get_children():
 		if child is Node3D:repaint_collect(child,paint)
+
+# The source GLBs have Wheel_FL/FR/RL/RR parts with actual tyre-centre transforms.
+# Group wheel meshes around each axle, keeping their original model-space transforms.
+static func relative_transform(node: Node3D,ancestor: Node3D) -> Transform3D:
+	var t:=node.transform
+	var p:=node.get_parent()
+	while p!=ancestor and p is Node3D:
+		t=p.transform*t
+		p=p.get_parent()
+	return t
+
+static func rig_collect_wheels(model_root: Node3D,model_scale: float) -> Array[Node3D]:
+	var wheels: Array[Node3D]=[]
+	var nodes:=model_root.find_children("*","MeshInstance3D",true,false)
+	var groups: Dictionary={}
+	for key in ["FL","FR","RL","RR"]:
+		var parts: Array[Node3D]=[]
+		var tyre: Node3D
+		var token: String="wheel_"+String(key).to_lower()+"_"
+		for child in nodes:
+			var node:=child as Node3D
+			var n:=String(node.name).to_lower()
+			if token not in n:continue
+			parts.append(node)
+			if n.ends_with("_tyre") or n.ends_with("_tire"):tyre=node
+		if tyre==null or parts.size()<2:return []
+		groups[key]=[parts,relative_transform(tyre,model_root).origin]
+	# Verify all four groups before changing any parent.
+	for key in ["FL","FR","RL","RR"]:
+		var parts: Array=groups[key][0]
+		var center: Vector3=groups[key][1]
+		var steer:=Node3D.new()
+		steer.name="Steer_"+String(key)
+		steer.position=center
+		model_root.add_child(steer)
+		var spin:=Node3D.new()
+		spin.name="Spin_"+String(key)
+		steer.add_child(spin)
+		spin.set_meta("radius",clampf(center.y*model_scale,0.23,0.70))
+		spin.set_meta("roll_sign",-1.0)
+		spin.set_meta("front",String(key).begins_with("F"))
+		for part in parts:
+			var node: Node3D=part
+			var original:=relative_transform(node,model_root)
+			var target:=steer if String(node.name).to_lower().ends_with("_brake") else spin
+			node.reparent(target,false)
+			node.transform=Transform3D(Basis.IDENTITY,-center)*original
+		wheels.append(spin)
+	return wheels
+
+static func animate_wheel(wheel: Node3D,speed: float,delta: float,steering_angle: float) -> void:
+	var radius:=float(wheel.get_meta("radius",0.36))
+	var sign_value:=float(wheel.get_meta("roll_sign",1.0))
+	if bool(wheel.get_meta("front",false)):
+		var steer:=wheel.get_parent() as Node3D
+		steer.rotation.y=steering_angle
+	wheel.rotate_x(-speed*delta/radius*sign_value)
