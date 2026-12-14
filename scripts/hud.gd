@@ -60,19 +60,19 @@ func layout() -> void:
 	var w := size.x
 	areas = {
 		"menu":Rect2(254,22,125,48),"photo":Rect2(392,22,125,48),"horn":Rect2(28,h-209,112,52),"lights":Rect2(153,h-209,112,52),
-		"left":Rect2(28,h-144,112,112),"right":Rect2(153,h-144,112,112),
-		"brake":Rect2(w-270,h-142,108,110),"gas":Rect2(w-148,h-181,118,149),
+		"left":Rect2(24,h-156,118,136),"right":Rect2(158,h-156,118,136),
+		"brake":Rect2(w-308,h-180,142,156),"gas":Rect2(w-146,h-226,122,202),
 		"camera":Rect2(w-156,22,130,48),"reset":Rect2(w-156,76,130,45),
 		"fps":Rect2(w-156,127,130,44),"quality":Rect2(w-156,177,130,44),
-		"mode":Rect2(w-310,h-240,142,48),"handbrake":Rect2(w-148,h-240,118,48),
-		"down":Rect2(w-310,h-188,68,42),"up":Rect2(w-236,h-188,68,42)
+		"mode":Rect2(w-308,h-286,142,48),"handbrake":Rect2(w-146,h-286,122,48),
+		"down":Rect2(w-308,h-336,68,42),"up":Rect2(w-234,h-336,68,42)
 	}
 	if wheel_mode:
 		areas.erase("left")
 		areas.erase("right")
-		areas["wheel"] = Rect2(28,h-214,192,192)
-		areas["horn"]=Rect2(28,h-270,54,45)
-		areas["lights"]=Rect2(92,h-270,54,45)
+		areas["wheel"] = Rect2(24,h-284,264,264)
+		areas["horn"]=Rect2(26,h-338,56,44)
+		areas["lights"]=Rect2(94,h-338,56,44)
 	queue_redraw()
 
 func held(action: String) -> bool:
@@ -147,7 +147,9 @@ func _input(event: InputEvent) -> void:
 		analog_steer = clampf((wheel_start.x-event.position.x)/75.0,-1.0,1.0)
 	elif event is InputEventScreenDrag and fingers.has(event.index):
 		var key := hit(event.position)
-		fingers[event.index] = key if key in ["gas","brake","left","right","handbrake"] else ""
+		var previous: String=fingers[event.index]
+		if key in ["gas","brake","left","right","handbrake"]:fingers[event.index]=key
+		elif not areas.has(previous) or not areas[previous].grow(18.0).has_point(event.position):fingers.erase(event.index)
 	elif event is InputEventMouseButton and not DisplayServer.is_touchscreen_available() and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			start_touch(-1,event.position)
@@ -278,12 +280,12 @@ func _draw() -> void:
 		var r: Rect2 = areas[key]
 		if key=="wheel":
 			var wheel_center := r.get_center()
-			draw_circle(wheel_center,94.0,Color(0,0,0,0.20),true,-1,true)
-			draw_arc(wheel_center,81.0,0,TAU,80,Color(0.11,0.13,0.14,0.91),24,true)
-			draw_arc(wheel_center,72.0,0,TAU,80,Color("9ca4a7"),2,true)
+			draw_circle(wheel_center,130.0,Color(0,0,0,0.20),true,-1,true)
+			draw_arc(wheel_center,117.0,0,TAU,80,Color(0.11,0.13,0.14,0.91),24,true)
+			draw_arc(wheel_center,108.0,0,TAU,80,Color("9ca4a7"),2,true)
 			for spoke in range(3):
 				var a := TAU*float(spoke)/3.0-PI/2.0-analog_steer*1.4
-				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*72.0,Color("747b7e"),15.0,true)
+				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*108.0,Color("747b7e"),15.0,true)
 			draw_circle(wheel_center,27.0,Color("202528"),true,-1,true)
 			text_at(wheel_center+Vector2(-13,6),"BD",18)
 			continue
