@@ -201,7 +201,7 @@ func _draw() -> void:
 			route_lines.append(PackedVector2Array([game.route[i],game.route[i+1]]))
 		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("10222d"),7.0)
 		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("58c7ff"),4.0)
-		if not game.route.is_empty():
+	if not game.route.is_empty():
 		var destination:=point(game.route[-1],mid,angle,scale_value)
 		if not small_map or destination.length()<radius-10.0:draw_circle(center+destination,7,Color("ffc15f"),true,-1,true)
 	var car_point:=point(vehicle_position(),mid,angle,scale_value)
