@@ -14,6 +14,11 @@ var minor: Array[PackedVector2Array]=[]
 var major: Array[PackedVector2Array]=[]
 var touches: Dictionary={}
 var drag_mouse:=false
+var last_draw_pos:=Vector2(INF,INF)
+var last_draw_heading:=Vector2.ZERO
+var last_draw_span:=-1.0
+var last_draw_cursor:=-1
+var last_draw_route_size:=-1
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE if small_map else MOUSE_FILTER_STOP
@@ -39,7 +44,10 @@ func _process(dt: float) -> void:
 			if game.cursor<game.route.size()-1 and game.maneuver_distance<95.0:
 				target=minf(target,145.0)
 			span=lerpf(span,target,0.45)
-		queue_redraw()
+		var p:=vehicle_position()
+		var heading:=vehicle_heading()
+		if p.distance_to(last_draw_pos)>1.0 or heading.distance_to(last_draw_heading)>0.025 or absf(span-last_draw_span)>1.0 or last_draw_cursor!=game.cursor or last_draw_route_size!=game.route.size():
+			queue_redraw()
 
 func zoom(factor: float) -> void:
 	span=clampf(span*factor,45.0,24000.0)
@@ -74,6 +82,7 @@ func pan(delta: Vector2) -> void:
 	follow=false
 	var angle:=vehicle_heading().angle()+PI*0.5 if heading_up else 0.0
 	world_center-=delta.rotated(angle)/pixels_per_metre()
+	world_center=world_center.clamp(Vector2(-24000,-24000),Vector2(24000,24000))
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
@@ -150,13 +159,22 @@ func draw_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale
 			if clipped.size()!=2:continue
 			a=clipped[0]
 			b=clipped[1]
-		elif not Rect2(-center-Vector2.ONE*20.0,size+Vector2.ONE*40.0).has_point(a) and not Rect2(-center-Vector2.ONE*20.0,size+Vector2.ONE*40.0).has_point(b):continue
+		else:
+			var clipped:=clip_rect(a,b,center+Vector2.ONE*4.0)
+			if clipped.size()!=2:continue
+			a=clipped[0]
+			b=clipped[1]
 		points.append(center+a)
 		points.append(center+b)
 	if points.size()>1:draw_multiline(points,color,width,true)
 
 func _draw() -> void:
 	if not is_instance_valid(game) or not game.loaded or size.x<10.0 or size.y<10.0:return
+	last_draw_pos=vehicle_position()
+	last_draw_heading=vehicle_heading()
+	last_draw_span=span
+	last_draw_cursor=game.cursor
+	last_draw_route_size=game.route.size()
 	var center:=size*0.5
 	var radius:=minf(center.x,center.y)
 	var scale_value:=pixels_per_metre()
@@ -196,3 +214,20 @@ func _draw() -> void:
 	else:
 		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: vehicle heading  •  Blue: route",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
 		draw_string(font,Vector2(14,size.y-14),"%.0f m  |  © OpenStreetMap contributors"%(span*2.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("d6e1e5"))
+
+# Liang-Barsky-style slab clipping. Preserve roads that cross the entire map,
+# even when both endpoints are outside its visible rectangle.
+func clip_rect(a: Vector2,b: Vector2,half: Vector2) -> PackedVector2Array:
+	var d:=b-a
+	var lo:=0.0
+	var hi:=1.0
+	for axis in range(2):
+		if absf(d[axis])<0.00001:
+			if absf(a[axis])>half[axis]:return PackedVector2Array()
+			continue
+		var t0:=(-half[axis]-a[axis])/d[axis]
+		var t1:=(half[axis]-a[axis])/d[axis]
+		lo=maxf(lo,minf(t0,t1))
+		hi=minf(hi,maxf(t0,t1))
+		if lo>hi:return PackedVector2Array()
+	return PackedVector2Array([a+d*lo,a+d*hi])
