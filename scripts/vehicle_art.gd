@@ -559,6 +559,9 @@ static func daily_car_path(index: int) -> String:
 		2:return "res://assets/realism/vinish_executive-sedan.glb"
 		11:return "res://assets/realism/vinish_hot-hatchback.glb"
 		22:return "res://assets/realism/vinish_luxury-suv.glb"
+		13:return "res://assets/realism/vinish_electric-fastback.glb"
+		16:return "res://assets/realism/vinish_grand-tourer.glb"
+		18:return "res://assets/realism/vinish_luxury-limousine.glb"
 	return ""
 
 static func daily_wheel_key(value: String) -> String:
