@@ -147,19 +147,19 @@ func run_test() -> void:
 			push_error("Imported vehicle fell back to old procedural asset")
 			quit(1)
 			return
-		for wheel in wheels:
-			if wheel.get_child_count()<2 or not wheel.has_meta("radius"):
-				push_error("Incomplete wheel rig")
+		for rim_pivot in wheels:
+			if rim_pivot.get_child_count()<2 or not rim_pivot.has_meta("radius"):
+				push_error("Incomplete rim_pivot rig")
 				quit(1)
 				return
-			var before:=wheel.rotation.x
-			preload("res://scripts/vehicle_art.gd").animate_wheel(wheel,10.0,0.05,0.25)
-			if is_equal_approx(before,wheel.rotation.x):
+			var before:=rim_pivot.rotation.x
+			preload("res://scripts/vehicle_art.gd").animate_wheel(rim_pivot,10.0,0.05,0.25)
+			if is_equal_approx(before,rim_pivot.rotation.x):
 				push_error("Wheel did not rotate")
 				quit(1)
 				return
-			if bool(wheel.get_meta("front")) and not is_equal_approx((wheel.get_parent() as Node3D).rotation.y,0.25):
-				push_error("Front wheel steering did not respond")
+			if bool(rim_pivot.get_meta("front")) and not is_equal_approx((rim_pivot.get_parent() as Node3D).rotation.y,0.25):
+				push_error("Front rim_pivot steering did not respond")
 				quit(1)
 				return
 		imported_count+=1
