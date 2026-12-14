@@ -352,7 +352,7 @@ static func sculpted_car(parent: Node3D,index: int,paint: Color) -> Array[Node3D
 # CarConcept: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0.
 # Adapted scale, orientation and paint; no manufacturer affiliation.
 static func model_bounds(node: Node3D,parent_transform: Transform3D,boxes: Array[AABB]) -> void:
-	var t:=parent_transform*node.transform
+	var t: Transform3D=parent_transform*node.transform
 	if node is MeshInstance3D and node.mesh!=null:
 		boxes.append(t*node.mesh.get_aabb())
 	for child in node.get_children():
@@ -361,7 +361,7 @@ static func model_bounds(node: Node3D,parent_transform: Transform3D,boxes: Array
 static func adapt_meshes(node: Node3D,paint: Color) -> void:
 	if node is MeshInstance3D and node.mesh!=null:
 		for i in range(node.mesh.get_surface_count()):
-			var source:=node.mesh.surface_get_material(i)
+			var source: Material=node.mesh.surface_get_material(i)
 			if source is StandardMaterial3D and source.resource_name.to_lower().contains("paint"):
 				var m:=source.duplicate() as StandardMaterial3D
 				m.albedo_color=paint

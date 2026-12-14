@@ -62,14 +62,15 @@ func make_mesh(tint: Color,tex: String,kind: String,metres: float) -> BoxMesh:
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=tint
 	mat.roughness=0.86
+	if kind=="concrete": mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	if tex!="" and ResourceLoader.exists(tex):
 		mat.albedo_texture=load(tex) as Texture2D
 		mat.uv1_triplanar=true
 		mat.uv1_world_triplanar=true
 		mat.uv1_scale=Vector3.ONE/metres
 		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		var normal:="res://assets/realism/"+kind+"_normal.jpg"
-		var rough:="res://assets/realism/"+kind+"_rough.jpg"
+		var normal: String="res://assets/realism/"+kind+"_normal.jpg"
+		var rough: String="res://assets/realism/"+kind+"_rough.jpg"
 		if kind!="" and ResourceLoader.exists(normal):
 			mat.normal_enabled=true
 			mat.normal_texture=load(normal) as Texture2D
@@ -102,7 +103,7 @@ func load_parts(path: String,height: float) -> Array:
 	for part in out:
 		var t: Transform3D=part[1]
 		var m: Mesh=part[0]
-		var b:=t*m.get_aabb()
+		var b: AABB=t*m.get_aabb()
 		bounds=b if first else bounds.merge(b)
 		first=false
 	if bounds.size.y<=0.01:return []

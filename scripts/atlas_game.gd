@@ -170,7 +170,7 @@ func capture() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-route.png")
 		screen.close_panel()
-		await get_tree().create_timer(1.0).timeout
+		await get_tree().create_timer(1.5).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-driving.png")
 		choose_vehicle(19,3)
