@@ -45,13 +45,9 @@ func _ready() -> void:
 		environment=e
 		e.background_mode = Environment.BG_SKY
 		var sky := Sky.new()
-		var material := ProceduralSkyMaterial.new()
-		material.sky_top_color = Color("5088c2")
-		material.sky_horizon_color = Color("d4e0e6")
-		material.sky_curve=0.14
-		sky.sky_material = material
-		material.ground_bottom_color=Color("625e55")
-		material.ground_horizon_color=Color("bbc8cc")
+		var material:=ShaderMaterial.new()
+		material.shader=preload("res://scripts/ncr_sky.gdshader")
+		sky.sky_material=material
 		e.sky = sky
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		e.ambient_light_energy = 0.41
@@ -255,11 +251,14 @@ func toggle_traffic() -> void:
 
 func cycle_weather() -> void:
 	weather=(weather+1)%4
-	var sky:=environment.sky.sky_material as ProceduralSkyMaterial
-	var top: Array[Color]=[Color("5088c2"),Color("926c7a"),Color("13263e"),Color("82969f")]
-	var horizon: Array[Color]=[Color("d4e0e6"),Color("f3b37b"),Color("35465b"),Color("abb6bc")]
-	sky.sky_top_color=top[weather]
-	sky.sky_horizon_color=horizon[weather]
+	var sky:=environment.sky.sky_material as ShaderMaterial
+	var top: Array[Color]=[Color("3c79bd"),Color("805f7a"),Color("13263e"),Color("687f8d")]
+	var horizon: Array[Color]=[Color("aebecb"),Color("e7a577"),Color("35465b"),Color("abb6bc")]
+	sky.set_shader_parameter("zenith",top[weather])
+	sky.set_shader_parameter("horizon",horizon[weather])
+	sky.set_shader_parameter("cloud_tint",[Color("e0e6ee"),Color("f7bc8c"),Color("273447"),Color("a1abb3")][weather])
+	sky.set_shader_parameter("cloud_cover",[0.42,0.48,0.28,0.85][weather])
+	sky.set_shader_parameter("sun_strength",[0.75,0.9,0.0,0.10][weather])
 	environment.fog_light_color=horizon[weather]
 	environment.fog_density=[0.00085,0.001,0.0015,0.003][weather]
 	environment.ambient_light_energy=[0.48,0.42,0.24,0.55][weather]
