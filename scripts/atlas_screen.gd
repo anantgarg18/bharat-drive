@@ -22,12 +22,22 @@ var wheel_angle := 0.0
 var use_wheel := true
 var right_wheel := false
 var steering_response := 1
+var minimap: Control
+var map_heading_up:=false
+var large_controls:=true
+var fps_elapsed:=0.0
+var cached_fps:=30
 const PREFS := "user://atlas_controls.cfg"
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	resized.connect(layout)
 	load_controls()
+	minimap=RouteMap.new()
+	minimap.game=game
+	minimap.small_map=true
+	minimap.heading_up=map_heading_up
+	add_child(minimap)
 	layout()
 	if not game.loaded:open_unavailable()
 
@@ -35,6 +45,24 @@ func layout() -> void:
 	var h := size.y
 	var w := size.x
 	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44),"signalleft":Rect2(26,h-335,48,44),"signalright":Rect2(142,h-335,48,44),"hazard":Rect2(84,h-335,48,44),"parking":Rect2(w-66,h-294,44,42),"handbrake":Rect2(w-120,h-294,44,42),"direction":Rect2(w-112,h-239,84,46)}
+	# Enlarged touch targets without overlapping gear, pedal or steering regions.
+	if large_controls:
+		buttons["wheel"]=Rect2(20,h-254,232,232)
+		buttons["left"]=Rect2(20,h-160,112,138)
+		buttons["right"]=Rect2(144,h-160,112,138)
+		buttons["gas"]=Rect2(w-142,h-222,120,200)
+		buttons["brake"]=Rect2(w-296,h-184,140,162)
+		buttons["gearup"]=Rect2(w-142,h-294,120,60)
+		buttons["geardown"]=Rect2(w-296,h-252,140,56)
+		buttons["direction"]=Rect2(w-142,h-294,120,60)
+		buttons["parking"]=Rect2(w-82,h-358,60,54)
+		buttons["handbrake"]=Rect2(w-150,h-358,60,54)
+		buttons["horn"]=Rect2(20,h-318,60,52)
+		buttons["lights"]=Rect2(92,h-318,60,52)
+		buttons["signalleft"]=Rect2(20,h-378,60,50)
+		buttons["hazard"]=Rect2(92,h-378,60,50)
+		buttons["signalright"]=Rect2(164,h-378,60,50)
+	buttons["map"]=Rect2(20,68,190,190)
 	if use_wheel:
 		buttons.erase("left")
 		buttons.erase("right")
@@ -48,6 +76,9 @@ func layout() -> void:
 		var left_rect: Rect2=buttons["signalleft"]
 		buttons["signalleft"]=buttons["signalright"]
 		buttons["signalright"]=left_rect
+	if is_instance_valid(minimap):
+		minimap.position=buttons["map"].position
+		minimap.size=buttons["map"].size
 	queue_redraw()
 
 func held(key: String) -> bool:return key in fingers.values()
@@ -84,8 +115,7 @@ func touch(index: int,pos: Vector2) -> void:
 			"reset":game.reset_to_road()
 			"photo":game.toggle_photo()
 			"map":
-				if game.route.is_empty():open_search()
-				else:open_route_map()
+				open_route_map()
 			"gearup":game.car.transmission.shift(1,game.car.speed)
 			"geardown":game.car.transmission.shift(-1,game.car.speed)
 			_:fingers[index]=k
@@ -98,6 +128,8 @@ func load_controls() -> void:
 	right_wheel=bool(cfg.get_value("controls","right_wheel",false))
 	steering_response=clampi(int(cfg.get_value("controls","response",1)),0,2)
 	game.mirror_enabled=bool(cfg.get_value("controls","mirror",true))
+	map_heading_up=bool(cfg.get_value("controls","heading_up",false))
+	large_controls=bool(cfg.get_value("controls","large_controls",true))
 
 func save_controls() -> void:
 	var cfg:=ConfigFile.new()
@@ -105,6 +137,8 @@ func save_controls() -> void:
 	cfg.set_value("controls","right_wheel",right_wheel)
 	cfg.set_value("controls","response",steering_response)
 	cfg.set_value("controls","mirror",game.mirror_enabled)
+	cfg.set_value("controls","heading_up",map_heading_up)
+	cfg.set_value("controls","large_controls",large_controls)
 	cfg.save(PREFS)
 
 func release(index: int) -> void:
@@ -123,7 +157,12 @@ func drag(index: int,pos: Vector2) -> void:
 			analog_steer=clampf(-wheel_angle/1.9*[0.75,1.0,1.3][steering_response],-1.0,1.0)
 	elif fingers.has(index):
 		var key: String=fingers[index]
-		if not buttons.has(key) or not buttons[key].has_point(pos):fingers.erase(index)
+		if buttons.has(key) and buttons[key].grow(18).has_point(pos):return
+		for next in ["gas","brake","left","right","handbrake"]:
+			if buttons.has(next) and buttons[next].has_point(pos):
+				fingers[index]=next
+				return
+		fingers.erase(index)
 
 func clear_controls() -> void:
 	fingers.clear()
@@ -132,6 +171,11 @@ func clear_controls() -> void:
 	wheel_angle=0.0
 
 func _process(delta: float) -> void:
+	if is_instance_valid(minimap):minimap.visible=game.loaded and not panel_open and not game.photo_mode
+	fps_elapsed+=delta
+	if fps_elapsed>0.6:
+		fps_elapsed=0.0
+		cached_fps=int(Engine.get_frames_per_second())
 	if wheel_finger==-100 and absf(wheel_angle)>0.001:
 		wheel_angle=move_toward(wheel_angle,0.0,delta*7.0)
 		queue_redraw()
@@ -194,7 +238,7 @@ func _draw() -> void:
 		card(r,Color(0.56,0.24,0.12,0.9) if active and key in ["hazard","parking"] else (Color(0.22,0.48,0.59,0.93) if active else bg))
 		var title: String=labels[key]
 		if key in ["menu","camera","garage","photo","reset","horn","lights"]:draw_action_icon(r.get_center(),key)
-		else:center_text(r.get_center(),title,18 if key!="search" else 16,Color.WHITE)
+		else:center_text(r.get_center(),title,22 if key!="search" else 16,Color.WHITE)
 	var dial := Vector2(size.x*0.5,size.y-67)
 	draw_circle(dial,61,Color(0.025,0.035,0.04,0.83),true,-1,true)
 	draw_arc(dial,55,PI*0.75,PI*2.25,60,Color("63727b"),3,true)
@@ -209,31 +253,8 @@ func _draw() -> void:
 	center_text(dial+Vector2(0,20),"km/h",13,Color("b7c6ce"))
 	var gear: int=game.car.transmission.gear
 	center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
-	var center := Vector2(101,147)
-	var radius := 77.0
-	draw_circle(center,radius,bg,true,-1,true)
-	draw_arc(center,radius,0,TAU,64,Color(1,1,1,0.32),2,true)
-	var pos := Vector2(game.car.position.x,game.car.position.z)
-	var scale := radius/430.0
-	var tile := Vector2i(floori(pos.x/400),floori(pos.y/400))
-	for x in range(tile.x-1,tile.x+2):
-		for y in range(tile.y-1,tile.y+2):
-			var key := "%d,%d"%[x,y]
-			if not game.atlas.tiles.has(key):continue
-			for r in game.atlas.tiles[key]["r"]:
-				var a := center+(Vector2(float(r[0]),float(r[1]))-pos)*scale
-				var b := center+(Vector2(float(r[2]),float(r[3]))-pos)*scale
-				if a.distance_to(center)<radius and b.distance_to(center)<radius:draw_line(a,b,Color("607d8e"),1.3,true)
-	if not game.route.is_empty():
-		for i in range(maxi(0,game.cursor-1),game.route.size()-1):
-			var a: Vector2=center+(game.route[i]-pos)*scale
-			var b: Vector2=center+(game.route[i+1]-pos)*scale
-			if a.distance_to(center)<radius and b.distance_to(center)<radius:draw_line(a,b,accent,4,true)
-		var next_index: int=mini(game.cursor,game.route.size()-1)
-		var dir: Vector2=(game.route[next_index]-pos).normalized()
-		draw_line(center,center+dir*58,accent,3,true)
-	draw_circle(center,5,Color("ffe19c"))
-	label_at(Vector2(24,240),"© OpenStreetMap",11,Color.WHITE)
+	label_at(Vector2(20,274),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
+	label_at(Vector2(size.x-180,190),"%d FPS"%cached_fps,14,Color("d2e1e7"))
 	if game.dest_name!="":
 		var r:=Rect2(size.x*0.5-177,18,354,50)
 		card(r,bg)
@@ -326,7 +347,7 @@ func draw_pedal(r: Rect2,accelerator: bool,pressed: bool) -> void:
 	for i in range(5 if accelerator else 4):
 		var y:=r.position.y+15+float(i)*((r.size.y-43)/float(5 if accelerator else 4))
 		draw_line(Vector2(r.position.x+13,y),Vector2(r.end.x-13,y),Color(0.82,0.85,0.86,0.62),3,true)
-	center_text(Vector2(r.get_center().x,r.end.y-15),"GAS" if accelerator else "BRAKE",12,Color.WHITE)
+	center_text(Vector2(r.get_center().x,r.end.y-15),"GAS" if accelerator else "BRAKE",17,Color.WHITE)
 
 func make_label(t: String,px: int) -> Label:
 	var l := Label.new()
@@ -448,15 +469,22 @@ func refresh_search(value: String) -> void:
 		spawn.size_flags_horizontal=Control.SIZE_SHRINK_END
 
 func open_route_map() -> void:
-	begin_panel("Your route")
-	body.add_child(make_label(game.dest_name+"  /  %.1f km"% (game.remaining()/1000.0),24))
-	var map_view := RouteMap.new()
+	begin_panel("Navigation map")
+	body.add_child(make_label(("No destination selected" if game.dest_name=="" else game.dest_name+"  /  %.1f km"%(game.remaining()/1000.0)),20))
+	var map_view:=RouteMap.new()
 	map_view.game=game
-	map_view.custom_minimum_size=Vector2(0,340)
+	map_view.custom_minimum_size=Vector2(0,300)
 	map_view.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(map_view)
-	add_button(body,"START DRIVING",close_panel)
-	body.add_child(make_label("Blue line follows connected mapped roads. Offline game navigation, not live road guidance.",15))
+	var row:=HBoxContainer.new()
+	body.add_child(row)
+	add_button(row,"ZOOM +",func():map_view.zoom(0.65))
+	add_button(row,"ZOOM −",func():map_view.zoom(1.55))
+	add_button(row,"MY CAR",map_view.recenter)
+	add_button(row,"FULL ROUTE",map_view.fit_route)
+	add_button(row,"FIND PLACE",open_search)
+	add_button(row,"DRIVE",close_panel)
+	body.add_child(make_label("Drag to pan • Pinch or +/− to zoom • Yellow arrow = car facing • Blue = route",15))
 
 func open_garage() -> void:
 	selected=game.car.model
@@ -541,7 +569,7 @@ func open_settings() -> void:
 		steering_response=(steering_response+1)%3
 		save_controls()
 		open_settings())
-	add_button(grid,"Graphics / "+["LOW","BALANCED","ULTRA"][game.quality],func():
+	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","ULTRA"][game.quality],func():
 		game.toggle_quality()
 		open_settings())
 	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
@@ -554,6 +582,25 @@ func open_settings() -> void:
 		game.mirror_enabled=not game.mirror_enabled
 		save_controls()
 		game.update_mirror()
+		open_settings())
+	add_button(grid,"Map / "+("HEADING UP" if map_heading_up else "NORTH UP"),func():
+		map_heading_up=not map_heading_up
+		minimap.heading_up=map_heading_up
+		save_controls()
+		open_settings())
+	add_button(grid,"Controls / "+("LARGE" if large_controls else "STANDARD"),func():
+		large_controls=not large_controls
+		save_controls()
+		layout()
+		open_settings())
+	add_button(grid,"FPS / "+str(game.target_fps),func():
+		game.target_fps=60 if game.target_fps==30 else 30
+		Engine.max_fps=game.target_fps
+		game.save_profile()
+		open_settings())
+	add_button(grid,"Adaptive graphics / "+("ON" if game.adaptive_graphics else "OFF"),func():
+		game.adaptive_graphics=not game.adaptive_graphics
+		game.save_profile()
 		open_settings())
 	add_button(grid,"Clear navigation",func():
 		game.route.clear()
