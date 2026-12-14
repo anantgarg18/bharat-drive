@@ -59,3 +59,5 @@ Interface polish: original vector action icons, distinct pause screen, persisten
 
 ## v0.9 cockpit and controls
 Generic cockpit instrument fascia with RPM and trip distance, a low-resolution live rear-view camera sharing the 3D world (disabled outside cockpit or on pause), optional mirror preference, indicator and hazard lamps, brake lights, parking brake and momentary handbrake. Car lighting is approximate, not an exact manufacturer interior. The existing three modes, road routing, vehicles and missions are retained. Automated checks cover parking brake, lamp state and mirror lifecycle; physical Android performance and actual visual accuracy require testing.
+
+Real NCR now uses an explicit automatic D/R selector (only change direction at rest); holding the brake cannot automatically engage reverse. Legacy career and sandbox retain their original automatic driving behaviour. A separate local profile saves selected car, colour, position, active route, camera, trip distance, weather, traffic and graphics. CI tests and preview renders use separate data directories.
