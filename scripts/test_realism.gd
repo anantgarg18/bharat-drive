@@ -79,6 +79,23 @@ func run_test() -> void:
 		quit(1)
 		return
 	game.car.parking_brake=false
+	game.car.transmission.automatic=true
+	game.car.transmission.reverse_selected=false
+	if not game.car.transmission.select_direction(0.0):
+		quit(1)
+		return
+	var reverse_speed: float=game.car.transmission.step(0.0,0.2,true,false)
+	if reverse_speed>=0.0 or game.car.transmission.select_direction(4.0):
+		quit(1)
+		return
+	game.car.transmission.select_direction(0.0)
+	if game.car.transmission.step(0.0,0.2,false,true)!=0.0:
+		quit(1)
+		return
+	game.save_profile()
+	if not FileAccess.file_exists(game.PROFILE):
+		quit(1)
+		return
 	game.camera_mode=1
 	game.update_camera(1.0)
 	if not is_instance_valid(game.mirror_camera) or game.mirror.render_target_update_mode!=SubViewport.UPDATE_ALWAYS:
