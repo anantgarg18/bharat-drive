@@ -9,6 +9,8 @@ var rng:=RandomNumberGenerator.new()
 var timer:=0.0
 var density:=22
 var spawned:=0
+var cached_candidates: Array=[]
+var candidate_pos:=Vector2(INF,INF)
 var head_mesh:=SphereMesh.new()
 var body_mesh:=CapsuleMesh.new()
 var limb_mesh:=CapsuleMesh.new()
@@ -91,23 +93,28 @@ func _ready() -> void:
 func reset_nearby() -> void:
 	for p in people:p.visible=false
 	timer=0.6
+	candidate_pos=Vector2(INF,INF)
+	cached_candidates.clear()
 
 func spawn(i: int) -> bool:
 	var position:=Vector2(player.position.x,player.position.z)
-	var tile:=Vector2i(floori(position.x/400.0),floori(position.y/400.0))
-	var candidates: Array=[]
-	for x in range(tile.x-1,tile.x+2):
-		for z in range(tile.y-1,tile.y+2):
-			var key:="%d,%d"%[x,z]
-			if not atlas.tiles.has(key):continue
-			for r in atlas.tiles[key]["r"]:
-				var a:=Vector2(float(r[0]),float(r[1]))
-				var b:=Vector2(float(r[2]),float(r[3]))
-				if (a+b).distance_to(position*2.0)>400.0:continue
-				if float(r[4])<5.0 or a.distance_to(b)<12.0:continue
-				var kind:=String(r[6]) if r.size()>6 else ""
-				if kind.contains("motorway") or kind.contains("trunk") or kind.contains("link"):continue
-				candidates.append(r)
+	if not candidate_pos.is_finite() or candidate_pos.distance_to(position)>60.0:
+		candidate_pos=position
+		var tile:=Vector2i(floori(position.x/400.0),floori(position.y/400.0))
+		cached_candidates.clear()
+		for x in range(tile.x-1,tile.x+2):
+			for z in range(tile.y-1,tile.y+2):
+				var key:="%d,%d"%[x,z]
+				if not atlas.tiles.has(key):continue
+				for r in atlas.tiles[key]["r"]:
+					var a:=Vector2(float(r[0]),float(r[1]))
+					var b:=Vector2(float(r[2]),float(r[3]))
+					if (a+b).distance_to(position*2.0)>400.0:continue
+					if float(r[4])<5.0 or a.distance_to(b)<12.0:continue
+					var kind:=String(r[6]) if r.size()>6 else ""
+					if kind.contains("motorway") or kind.contains("trunk") or kind.contains("link"):continue
+					cached_candidates.append(r)
+	var candidates:=cached_candidates
 	if candidates.is_empty():return false
 	for attempt in range(26):
 		var r: Array=candidates[rng.randi_range(0,candidates.size()-1)]
