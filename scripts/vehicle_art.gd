@@ -625,7 +625,7 @@ static func daily_car(parent: Node3D,index: int,paint: Color,path: String) -> Ar
 	parent.add_child(root)
 	root.add_child(model)
 	model.transform=Transform3D(rotation.scaled(Vector3.ONE*scale),Vector3(-oriented.get_center().x*scale,-oriented.position.y*scale,-oriented.get_center().z*scale))
-	repaint_collect(model,paint)
+	repaint_daily(model,paint)
 	var wheels: Array[Node3D]=[]
 	for key in ["fl","fr","rl","rr"]:
 		var node: Node3D=groups[key][0]
@@ -646,3 +646,23 @@ static func daily_car(parent: Node3D,index: int,paint: Color,path: String) -> Ar
 		wheels.append(spin)
 	print("IMPORTED DAILY VEHICLE ",index," ",path," wheel pivots ",wheels.size())
 	return wheels
+
+# Daily cars use separate body and trim materials; preserve original textured detail.
+static func repaint_daily(node: Node3D,paint: Color) -> void:
+	if node is MeshInstance3D and node.mesh!=null:
+		for i in range(node.mesh.get_surface_count()):
+			var source: Material=node.mesh.surface_get_material(i)
+			if not source is StandardMaterial3D:continue
+			var tag:=source.resource_name.to_lower()+" "+String(node.name).to_lower()
+			if tag.contains("glass") or tag.contains("window") or tag.contains("wheel") or tag.contains("tire") or tag.contains("tyre") or tag.contains("light") or tag.contains("interior") or tag.contains("trim") or tag.contains("grille") or tag.contains("chrome"):continue
+			if tag.contains("paint") or tag.contains("body") or tag.contains("hood") or tag.contains("bonnet") or tag.contains("fender") or tag.contains("door") or tag.contains("bumper") or tag.contains("roof") or tag.contains("trunk"):
+				var m:=source.duplicate() as StandardMaterial3D
+				m.albedo_color=paint
+				m.metallic=0.30
+				m.roughness=0.28
+				m.clearcoat_enabled=true
+				m.clearcoat=0.48
+				m.clearcoat_roughness=0.23
+				node.set_surface_override_material(i,m)
+	for child in node.get_children():
+		if child is Node3D:repaint_daily(child,paint)
