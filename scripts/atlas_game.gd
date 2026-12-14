@@ -26,6 +26,11 @@ var camera_mode := 0
 var loaded := false
 var quality := 1
 var light: DirectionalLight3D
+var mirror: SubViewport
+var mirror_camera: Camera3D
+var mirror_enabled:=true
+var save_elapsed:=0.0
+var trip_km:=0.0
 
 func _ready() -> void:
 	Engine.max_fps = 30
@@ -99,6 +104,7 @@ func _ready() -> void:
 		get_viewport().scaling_3d_scale=1.0
 		get_viewport().msaa_3d=Viewport.MSAA_2X
 		add_child(camera)
+		setup_mirror()
 		world.update_around(car.position)
 		update_camera(1.0)
 	screen = Screen.new()
@@ -111,7 +117,12 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
 	if screen.panel_open or photo_mode:return
-	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"),screen.analog_steer)
+	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"),screen.analog_steer,screen.held("handbrake"))
+	trip_km+=absf(car.speed)*delta/1000.0
+	save_elapsed+=delta
+	if save_elapsed>10.0:
+		save_elapsed=0.0
+		car.save_progress()
 	world.update_around(car.position)
 	traffic.tick(delta)
 	if cursor<route.size():
@@ -150,6 +161,28 @@ func remaining() -> float:
 	for i in range(cursor,route.size()-1):distance+=route[i].distance_to(route[i+1])
 	return distance
 
+func setup_mirror() -> void:
+	mirror=SubViewport.new()
+	mirror.size=Vector2i(320,100)
+	mirror.own_world_3d=false
+	mirror.world_3d=get_viewport().world_3d
+	mirror.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	add_child(mirror)
+	mirror_camera=Camera3D.new()
+	mirror_camera.fov=76.0
+	mirror_camera.far=160.0
+	mirror.add_child(mirror_camera)
+	mirror_camera.make_current()
+
+func update_mirror() -> void:
+	if not is_instance_valid(mirror):return
+	var on:=mirror_enabled and camera_mode==1 and not photo_mode and (not is_instance_valid(screen) or not screen.panel_open)
+	mirror.render_target_update_mode=SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		var dimensions:=Catalog.SIZES[car.model]
+		mirror_camera.global_position=car.global_transform*Vector3(0,dimensions.y+0.18,dimensions.z*0.5+0.3)
+		mirror_camera.look_at(mirror_camera.global_position+car.global_transform.basis.z*25.0,Vector3.UP)
+
 func update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[car.model]
 	var offset := Vector3(0,dimensions.y+1.15,dimensions.z+1.45)
@@ -161,6 +194,7 @@ func update_camera(delta: float) -> void:
 	if camera_mode==1:target=Vector3(-0.27,offset.y,-20)
 	elif camera_mode==3:target=Vector3(0,dimensions.y*0.5,0)
 	camera.look_at(car.global_transform*target,Vector3.UP)
+	update_mirror()
 
 func toggle_camera() -> void:
 	camera_mode = (camera_mode+1)%4
@@ -179,6 +213,7 @@ func toggle_photo() -> void:
 	else:
 		car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
 		update_camera(1.0)
+	update_mirror()
 	screen.queue_redraw()
 
 func orbit_photo(amount: float) -> void:
@@ -240,6 +275,7 @@ func toggle_quality() -> void:
 	light.shadow_enabled = quality!=0
 
 func leave() -> void:
+	if loaded:car.save_progress()
 	get_tree().change_scene_to_file("res://main.tscn")
 
 func capture() -> void:
@@ -270,6 +306,13 @@ func capture() -> void:
 		await get_tree().create_timer(1.5).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-driving.png")
+		toggle_camera()
+		await get_tree().create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-cockpit.png")
+		camera_mode=0
+		car.set_cockpit(false)
+		update_camera(1.0)
 		choose_vehicle(19,3)
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
