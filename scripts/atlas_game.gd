@@ -50,6 +50,9 @@ var benchmark_elapsed:=0.0
 var benchmark_frames:=PackedFloat32Array()
 var benchmark_result: Dictionary={}
 var benchmark_peak_draws:=0
+var benchmark_start_chunks:=0
+var benchmark_start_total_ms:=0.0
+var benchmark_start_prefetch:=0
 var benchmark_peak_primitives:=0
 var light: DirectionalLight3D
 var mirror: SubViewport
@@ -178,6 +181,9 @@ func start_benchmark() -> void:
 	benchmark_frames.clear()
 	benchmark_peak_draws=0
 	benchmark_peak_primitives=0
+	benchmark_start_chunks=world.stream_count
+	benchmark_start_total_ms=world.stream_total_ms
+	benchmark_start_prefetch=world.prefetch_count
 	screen.notice="Performance recording: drive normally for 15 seconds"
 
 func _process(_delta: float) -> void:
@@ -205,8 +211,9 @@ func _process(_delta: float) -> void:
 		benchmark_result["peak_primitives"]=benchmark_peak_primitives
 		benchmark_result["final_scale"]=live_scale
 		benchmark_result["stream_peak_ms"]=world.stream_peak_ms
-		benchmark_result["stream_mean_ms"]=world.stream_total_ms/maxi(1,world.stream_count)
-		benchmark_result["stream_chunks"]=world.stream_count
+		benchmark_result["stream_mean_ms"]=(world.stream_total_ms-benchmark_start_total_ms)/maxi(1,world.stream_count-benchmark_start_chunks)
+		benchmark_result["stream_chunks"]=world.stream_count-benchmark_start_chunks
+		benchmark_result["prefetch_events"]=world.prefetch_count-benchmark_start_prefetch
 		var file:=FileAccess.open("user://performance_report.json",FileAccess.WRITE)
 		if file:file.store_string(JSON.stringify(benchmark_result))
 		screen.notice="Performance: %.1f FPS average | %.1f ms p95"%[benchmark_result["mean_fps"],benchmark_result["p95_ms"]]
@@ -232,7 +239,7 @@ func _physics_process(delta: float) -> void:
 	if save_elapsed>10.0:
 		save_elapsed=0.0
 		save_profile()
-	world.update_around(car.position)
+	world.update_around(car.position,false,car.velocity)
 	traffic.tick(delta)
 	pedestrians.density=pedestrian_budget
 	pedestrians.tick(delta)
