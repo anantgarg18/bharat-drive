@@ -98,6 +98,15 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 	var score:=-INF
 	var tile:=Vector2i(floori(point.x/400),floori(point.y/400))
 	var span:=ceili(radius/400.0)+1
+	var density_bins: Dictionary={}
+	if prefer_wide:
+		for x in range(tile.x-span,tile.x+span+1):
+			for z in range(tile.y-span,tile.y+span+1):
+				var key:="%d,%d"%[x,z]
+				if not tiles.has(key):continue
+				for b in tiles[key]["b"]:
+					var cell:=Vector2i(floori(float(b[0])/50.0),floori(float(b[1])/50.0))
+					density_bins[cell]=int(density_bins.get(cell,0))+1
 	for x in range(tile.x-span,tile.x+span+1):
 		for z in range(tile.y-span,tile.y+span+1):
 			var key:="%d,%d"%[x,z]
@@ -116,7 +125,15 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 				if one_way==-1:dir=-dir
 				var lane_offset:=minf(width*0.20,2.1) if one_way==0 else 0.0
 				var position:=mid+Vector2(dir.y,-dir.x)*lane_offset
-				var value:=-distance+minf(length,45.0)*0.7+width*(24.0 if prefer_wide else 1.0)
+				var value:=-distance+minf(length,45.0)*0.7+width*(8.0 if prefer_wide else 1.0)
+				if prefer_wide:
+					var ahead:=district_density(mid+dir*55.0,density_bins)
+					var behind:=district_density(mid-dir*55.0,density_bins)
+					if one_way==0 and behind>ahead:
+						dir=-dir
+						ahead=behind
+						position=mid+Vector2(dir.y,-dir.x)*lane_offset
+					value+=minf(80.0,float(ahead))*7.5+minf(100.0,float(district_density(mid,density_bins)))*4.0
 				if value>score:
 					var id:=graph.get_closest_point(mid)
 					if id<0 or graph.get_point_connections(id).is_empty():continue
@@ -124,3 +141,10 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width}
 	if best.is_empty():return {"position":nearest(point),"yaw":0.0,"width":0.0}
 	return best
+
+func district_density(point: Vector2,bins: Dictionary) -> int:
+	var key:=Vector2i(floori(point.x/50.0),floori(point.y/50.0))
+	var count:=0
+	for x in range(-1,2):
+		for z in range(-1,2):count+=int(bins.get(key+Vector2i(x,z),0))
+	return count
