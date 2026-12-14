@@ -317,6 +317,16 @@ func run_test() -> void:
 		quit(1)
 		return
 	print("PASS: authored facade assets ",game.world.module_count)
+	if game.world.road_surface_class("concrete")!=1 or game.world.road_surface_class("gravel")!=2 or game.world.road_surface_class("asphalt")!=0:
+		push_error("Road surface mapping failed")
+		quit(1)
+		return
+	var summary: Dictionary=game.summarize_frames(PackedFloat32Array([16.0,16.0,16.0,64.0]))
+	if int(summary["hitches"])!=1 or absf(float(summary["p95_ms"])-64.0)>0.01:
+		push_error("Frame statistics regression")
+		quit(1)
+		return
+	print("PASS: source surface tags and frame statistics ",game.atlas.data["stats"].get("tagged_road_surfaces",0)," / ",game.world.source_surface_count)
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
