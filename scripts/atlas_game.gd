@@ -191,6 +191,9 @@ func _process(delta: float) -> void:
 		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
 		benchmark_result["peak_primitives"]=benchmark_peak_primitives
 		benchmark_result["final_scale"]=live_scale
+		benchmark_result["stream_peak_ms"]=world.stream_peak_ms
+		benchmark_result["stream_mean_ms"]=world.stream_total_ms/maxi(1,world.stream_count)
+		benchmark_result["stream_chunks"]=world.stream_count
 		var file:=FileAccess.open("user://performance_report.json",FileAccess.WRITE)
 		if file:file.store_string(JSON.stringify(benchmark_result))
 		screen.notice="Performance: %.1f FPS average | %.1f ms p95"%[benchmark_result["mean_fps"],benchmark_result["p95_ms"]]
