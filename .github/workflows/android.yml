@@ -105,6 +105,12 @@ jobs:
           godot --headless --path . --script res://scripts/test_sandbox.gd 2>&1 | tee sandbox.log
           grep -F "PASS: sandbox isolated" sandbox.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' sandbox.log; then exit 1; fi
+      - name: Validate real map search and graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://scripts/test_atlas.gd 2>&1 | tee atlas-test.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' atlas-test.log; then exit 1; fi
       - name: Render optional desktop preview screenshots
         continue-on-error: true
         shell: bash
@@ -115,6 +121,12 @@ jobs:
           command -v xvfb-run
           timeout 60s xvfb-run -a godot --path . --resolution 1280x720 -- --preview-shot 2>&1 | tee preview.log
           test -s menu-preview.png && test -s drive-preview.png && test -s garage-preview.png && test -s sandbox-preview.png
+      - name: Render real NCR screenshots
+        continue-on-error: true
+        shell: bash
+        run: |
+          export LIBGL_ALWAYS_SOFTWARE=1
+          timeout 100s xvfb-run -a godot --path . --resolution 1280x720 res://atlas.tscn -- --atlas-preview 2>&1 | tee atlas-preview.log
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -123,6 +135,7 @@ jobs:
             drive-preview.png
             garage-preview.png
             sandbox-preview.png
+            atlas-*.png
           if-no-files-found: ignore
       - name: Export debug APK
         shell: bash
@@ -151,4 +164,6 @@ jobs:
             scene.log
             sandbox.log
             preview.log
+            atlas-test.log
+            atlas-preview.log
           if-no-files-found: ignore
