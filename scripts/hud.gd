@@ -29,7 +29,7 @@ var rain_phase := 0.0
 var lights_on := false
 var notice := ""
 var expanded_map := false
-var wheel_mode := false
+var wheel_mode := true
 var analog_steer := 0.0
 var wheel_finger := -100
 var wheel_start := Vector2.ZERO
@@ -70,7 +70,9 @@ func layout() -> void:
 	if wheel_mode:
 		areas.erase("left")
 		areas.erase("right")
-		areas["wheel"] = Rect2(36,h-154,220,130)
+		areas["wheel"] = Rect2(28,h-214,192,192)
+		areas["horn"]=Rect2(28,h-270,54,45)
+		areas["lights"]=Rect2(92,h-270,54,45)
 	queue_redraw()
 
 func held(action: String) -> bool:
@@ -151,6 +153,11 @@ func _input(event: InputEvent) -> void:
 			start_touch(-1,event.position)
 		else:
 			fingers.erase(-1)
+			if wheel_finger==-1:
+				wheel_finger=-100
+				analog_steer=0.0
+	elif event is InputEventMouseMotion and wheel_finger==-1:
+		analog_steer=clampf((wheel_start.x-event.position.x)/75.0,-1.0,1.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -175,7 +182,7 @@ func _draw() -> void:
 	if photo_mode:
 		text_at(Vector2(30,40),"PHOTO VIEW  |  Tap left/right to orbit; middle to exit",18,Color(1,1,1,0.65))
 		return
-	var dark := Color(0.035,0.065,0.10,0.84)
+	var dark := Color(0.045,0.055,0.065,0.73)
 	var light := Color("c9d8e6")
 	var accent := Color("65c7ff")
 	var gold := Color("ffcc82")
@@ -236,7 +243,7 @@ func _draw() -> void:
 		draw_line(marker,destination,accent,1.6,true)
 		draw_circle(destination,4.0,accent)
 	text_at(Vector2(39,202),"NCR  |  MAP +",12,light)
-	panel(Rect2(254,78,330,79),dark)
+	panel(Rect2(254,78,330,79),Color(0.045,0.055,0.065,0.48))
 	text_at(Vector2(267,101),vehicle_name+("  |  FREE MODE" if free_mode else "  |  Rs %d"%cash),16,gold)
 	text_at(Vector2(267,123),"FUEL  %d%%     CONDITION  %d%%"%[int(fuel),int(health)],14,light)
 	var weather_names := ["DAY","SUNSET","NIGHT","RAIN","FOG"]
@@ -265,25 +272,31 @@ func _draw() -> void:
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145*clampf(rpm/7800.0,0.0,1.0),6)),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
 	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
-	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":camera_name,"menu":"MENU","photo":"PHOTO VIEW","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+","handbrake":"HANDBRAKE","wheel":"STEER"}
+	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"GAS","camera":camera_name,"menu":"MENU","photo":"PHOTO VIEW","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+","handbrake":"HANDBRAKE","wheel":"STEER"}
 	for key in areas:
 		if key=="photo" and not free_mode: continue
 		var r: Rect2 = areas[key]
 		if key=="wheel":
 			var wheel_center := r.get_center()
-			draw_circle(wheel_center,62.0,Color(0.04,0.09,0.13,0.82),true,-1,true)
-			draw_arc(wheel_center,58.0,0,TAU,64,Color("c6d6e1"),11,true)
+			draw_circle(wheel_center,94.0,Color(0,0,0,0.20),true,-1,true)
+			draw_arc(wheel_center,81.0,0,TAU,80,Color(0.11,0.13,0.14,0.91),24,true)
+			draw_arc(wheel_center,72.0,0,TAU,80,Color("9ca4a7"),2,true)
 			for spoke in range(3):
 				var a := TAU*float(spoke)/3.0-PI/2.0-analog_steer*1.4
-				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*52.0,Color("9fb2c2"),8.0,true)
-			draw_circle(wheel_center,18.0,Color("293a49"),true,-1,true)
+				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*72.0,Color("747b7e"),15.0,true)
+			draw_circle(wheel_center,27.0,Color("202528"),true,-1,true)
+			text_at(wheel_center+Vector2(-13,6),"BD",18)
 			continue
 		var tint := dark
 		if held(key): tint = Color(0.12,0.39,0.59,0.94)
-		if key == "gas": tint = Color(0.08,0.29,0.36,0.89) if not held(key) else Color(0.14,0.60,0.70,0.96)
-		if key == "brake": tint = Color(0.32,0.15,0.17,0.88) if not held(key) else Color(0.65,0.22,0.25,0.96)
+		if key == "gas": tint = Color(0.20,0.23,0.24,0.84) if not held(key) else Color(0.54,0.64,0.65,0.95)
+		if key == "brake": tint = Color(0.20,0.23,0.24,0.84) if not held(key) else Color(0.54,0.64,0.65,0.95)
 		if key in ["up","down"] and automatic: tint = Color(0.06,0.09,0.12,0.55)
 		panel(r,tint)
+		if key in ["gas","brake"]:
+			for i in range(4):
+				var y:=r.position.y+12+float(i)*(r.size.y-43)/4.0
+				draw_line(Vector2(r.position.x+13,y),Vector2(r.end.x-13,y),Color(0.82,0.85,0.86,0.55),3,true)
 		var s: String = labels[key]
 		var px := 33 if key in ["left","right"] else (18 if key in ["gas","brake"] else 14)
 		var width := font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
