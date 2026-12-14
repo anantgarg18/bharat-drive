@@ -11,6 +11,9 @@ var rng:=RandomNumberGenerator.new()
 var respawn_timer:=0.0
 var populated:=0
 var detailed_count:=0
+var active_budget:=16
+var wheel_tick:=0.0
+var avoidance_blocks:=0
 var lanes: Dictionary={}
 var lane_tile:=Vector2i(99999,99999)
 
@@ -35,7 +38,7 @@ func _ready() -> void:
 		col.position.y=Catalog.SIZES[model].y*0.5
 		body.add_child(col)
 		cars.append(body)
-		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":wheel_nodes})
+		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":wheel_nodes,"size":Catalog.SIZES[model]})
 		body.visible=false
 		body.collision_layer=0
 
@@ -133,22 +136,37 @@ func tick(dt: float) -> void:
 	if not is_instance_valid(player):return
 	refresh_lanes()
 	respawn_timer+=dt
+	wheel_tick+=dt
+	var animate:=wheel_tick>=0.08
+	var spin_dt:=wheel_tick
+	var spawn_attempts:=0
 	for i in range(cars.size()):
 		var car:=cars[i]
 		var r:=records[i]
-		if i>=density:
+		if i>=mini(density,active_budget):
 			car.visible=false
 			car.collision_layer=0
 			r["a"]=-1
 			continue
-		if int(r["a"])<0 or car.position.distance_to(player.position)>400.0:
-			if respawn_timer>0.5:spawn(i)
+		if int(r["a"])<0 or car.position.distance_to(player.position)>300.0:
+			car.visible=false
+			car.collision_layer=0
+			r["a"]=-1
+			if respawn_timer>0.5 and spawn_attempts<2:
+				spawn_attempts+=1
+				spawn(i)
 			continue
+		var old_a: int=r["a"]
+		var old_b: int=r["b"]
+		var old_progress: float=r["progress"]
+		var old_offset: float=r.get("offset",1.0)
+		var old_position:=car.position
+		var old_rotation:=car.rotation
 		var local_player:=car.to_local(player.global_position)
 		var desired:=float(r["target_speed"])
 		if absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -20.0:
 			desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
-		for j in range(density):
+		for j in range(mini(density,active_budget)):
 			if i==j or not cars[j].visible:continue
 			var rel:=car.to_local(cars[j].global_position)
 			if absf(rel.x)<2.3 and rel.z<0.0 and rel.z> -16.0:
@@ -175,9 +193,51 @@ func tick(dt: float) -> void:
 				r["b"]=choices[rng.randi_range(0,choices.size()-1)]
 				r["progress"]=0.0
 				r["offset"]=lane_offset(atlas.graph.get_point_position(b),atlas.graph.get_point_position(int(r["b"])))
-			for wheel in r["wheels"]:Art.animate_wheel(wheel,float(r["speed"]),dt,0.0)
-		place(i)
+			place(i)
+		# Never move a kinematic traffic collider into the player or another car.
+		# The candidate pose is rejected, not pushed through the road.
+		if overlaps_player(i) or overlaps_traffic(i):
+			r["a"]=old_a
+			r["b"]=old_b
+			r["progress"]=old_progress
+			r["offset"]=old_offset
+			r["speed"]=0.0
+			car.position=old_position
+			car.rotation=old_rotation
+			avoidance_blocks+=1
+		if animate and car.position.distance_squared_to(player.position)<110.0*110.0:
+			for wheel in r["wheels"]:Art.animate_wheel(wheel,float(r["speed"]),spin_dt,0.0)
+	if animate:wheel_tick=0.0
 	if respawn_timer>0.5:respawn_timer=0.0
+
+func overlaps_player(i: int) -> bool:
+	var car:=cars[i]
+	var dims: Vector3=records[i]["size"]
+	var other: Vector3=Catalog.SIZES[int(player.model)]
+	return rectangles_overlap(car.position,car.rotation.y,dims,player.position,player.rotation.y,other)
+
+func overlaps_traffic(i: int) -> bool:
+	var car:=cars[i]
+	var dims: Vector3=records[i]["size"]
+	for j in range(mini(density,active_budget)):
+		if j==i or not cars[j].visible:continue
+		if car.position.distance_squared_to(cars[j].position)>100.0:continue
+		if rectangles_overlap(car.position,car.rotation.y,dims,cars[j].position,cars[j].rotation.y,records[j]["size"]):return true
+	return false
+
+# Separating-axis test for oriented ground-plane vehicle rectangles.
+func rectangles_overlap(a: Vector3,ay: float,ad: Vector3,b: Vector3,by: float,bd: Vector3) -> bool:
+	var delta:=Vector2(b.x-a.x,b.z-a.z)
+	if delta.length_squared()>pow(ad.z+bd.z+ad.x+bd.x,2.0)*0.25:return false
+	var ax:=Vector2(cos(ay),-sin(ay))
+	var az:=Vector2(sin(ay),cos(ay))
+	var bx:=Vector2(cos(by),-sin(by))
+	var bz:=Vector2(sin(by),cos(by))
+	for axis in [ax,az,bx,bz]:
+		var ar:=absf(ax.dot(axis))*ad.x*0.5+absf(az.dot(axis))*ad.z*0.5
+		var br:=absf(bx.dot(axis))*bd.x*0.5+absf(bz.dot(axis))*bd.z*0.5
+		if absf(delta.dot(axis))>=ar+br+0.12:return false
+	return true
 
 func place(i: int) -> void:
 	var r:=records[i]
