@@ -371,6 +371,25 @@ func run_test() -> void:
 				push_error("Tree LOD renders both levels or neither")
 				quit(1)
 				return
+	var rectangle:=PackedVector2Array([Vector2(0,0),Vector2(12,0),Vector2(12,6),Vector2(0,6)])
+	var tagged: Array=[0,0,12,6,5,0,[], "house","",true,"","gabled"]
+	if game.world.roof_style(tagged,rectangle)!=1:
+		push_error("Tagged roof classification failed")
+		quit(1)
+		return
+	var roof_surface:=SurfaceTool.new()
+	roof_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	game.world.build_tagged_roof(roof_surface,rectangle,3.8,5.0,1)
+	var roof_mesh:=roof_surface.commit()
+	if roof_mesh==null or absf(roof_mesh.get_aabb().size.y-1.2)>0.02:
+		push_error("Roof geometry regression")
+		quit(1)
+		return
+	if game.world.land_batches>game.world.rendered_land:
+		push_error("Land batch count exceeds source polygons")
+		quit(1)
+		return
+	print("PASS: batched terrain and tagged roof geometry ",game.world.land_batches," / ",game.world.rendered_land,"; pitched roofs ",game.world.pitched_roofs)
 	print("PASS: vegetation LOD and stream statistics ",game.world.tree_low_parts.size()," parts; ",game.world.stream_count," chunks")
 	print("PASS: source surface tags and frame statistics ",game.atlas.data["stats"].get("tagged_road_surfaces",0)," / ",game.world.source_surface_count)
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
