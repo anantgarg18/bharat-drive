@@ -9,6 +9,10 @@ var records: Array[Dictionary]=[]
 var density:=16
 var rng:=RandomNumberGenerator.new()
 var respawn_timer:=0.0
+var populated:=0
+var detailed_count:=0
+var lanes: Dictionary={}
+var lane_tile:=Vector2i(99999,99999)
 
 func _ready() -> void:
 	rng.seed=20261214
@@ -19,8 +23,10 @@ func _ready() -> void:
 		body.sync_to_physics=false
 		add_child(body)
 		var color: Color=[Color("c8c9c9"),Color("354456"),Color("9a3732"),Color("837b70"),Color("d3d9d5")][i%5]
-		var model: int=[1,2,3,6,8,10,11,12][i%8]
-		var wheel_nodes:=Art.fleet(body,model,color,false)
+		var model: int=[2,11,22,6,1,8,3,10,7,4,5,12][i%12]
+		var high_detail:=i<3
+		var wheel_nodes:=Art.fleet(body,model,color,high_detail)
+		if body.has_node("ImportedDailyVehicle"):detailed_count+=1
 		preload("res://scripts/contact_shadow.gd").make(body,Catalog.SIZES[model])
 		var shape:=BoxShape3D.new()
 		shape.size=Catalog.SIZES[model]
@@ -32,6 +38,42 @@ func _ready() -> void:
 		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":wheel_nodes})
 		body.visible=false
 		body.collision_layer=0
+
+func refresh_lanes() -> void:
+	var tile:=Vector2i(floori(player.position.x/400.0),floori(player.position.z/400.0))
+	if tile==lane_tile:return
+	lane_tile=tile
+	lanes.clear()
+	for x in range(tile.x-1,tile.x+2):
+		for z in range(tile.y-1,tile.y+2):
+			var key:="%d,%d"%[x,z]
+			if not atlas.tiles.has(key):continue
+			for r in atlas.tiles[key]["r"]:
+				var a:=Vector2(float(r[0]),float(r[1]))
+				var b:=Vector2(float(r[2]),float(r[3]))
+				var mid:=(a+b)*0.5
+				var cell:=Vector2i(floori(mid.x/40.0),floori(mid.y/40.0))
+				if not lanes.has(cell):lanes[cell]=[]
+				lanes[cell].append(r)
+
+func lane_offset(a: Vector2,b: Vector2) -> float:
+	var p:=(a+b)*0.5
+	var cell:=Vector2i(floori(p.x/40.0),floori(p.y/40.0))
+	var width:=5.5
+	var one_way:=0
+	var score:=INF
+	for x in range(-1,2):
+		for z in range(-1,2):
+			for r in lanes.get(cell+Vector2i(x,z),[]):
+				var c:=Vector2(float(r[0]),float(r[1]))
+				var d:=Vector2(float(r[2]),float(r[3]))
+				var value:=p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,c,d))
+				value+=4.0*(1.0-absf((b-a).normalized().dot((d-c).normalized())))
+				if value<score:
+					score=value
+					width=float(r[4])
+					one_way=int(r[5]) if r.size()>5 else 0
+	return 0.0 if one_way!=0 else clampf(width*0.21,0.7,2.3)
 
 func set_density(count: int) -> void:
 	density=clampi(count,0,cars.size())
@@ -45,25 +87,51 @@ func reset_nearby() -> void:
 
 func spawn(index: int) -> void:
 	var p:=Vector2(player.position.x,player.position.z)
-	var angle:=rng.randf_range(0,TAU)
-	var near:=p+Vector2(cos(angle),sin(angle))*rng.randf_range(45.0,210.0)
-	var a:=atlas.graph.get_closest_point(near)
-	if a<0:return
-	var con:=atlas.graph.get_point_connections(a)
-	if con.is_empty():return
-	var b:=int(con[rng.randi_range(0,con.size()-1)])
-	if atlas.graph.get_point_position(a).distance_to(p)<35.0:return
-	records[index]["a"]=a
-	records[index]["b"]=b
-	records[index]["progress"]=0.0
-	records[index]["target_speed"]=rng.randf_range(6.0,13.0)
-	records[index]["speed"]=float(records[index]["target_speed"])
-	cars[index].visible=true
-	cars[index].collision_layer=4
-	place(index)
+	var heading:=Vector2(-player.global_transform.basis.z.x,-player.global_transform.basis.z.z).normalized()
+	if heading.length_squared()<0.1:heading=Vector2(0,-1)
+	for attempt in range(12):
+		var angle:=rng.randf_range(-0.4,0.4) if index<8 else rng.randf_range(-PI,PI)
+		var distance:=float(32+index*13)+rng.randf_range(-4.0,12.0) if index<8 else rng.randf_range(40.0,230.0)
+		var near:=p+heading.rotated(angle)*distance
+		var a:=atlas.graph.get_closest_point(near)
+		if a<0:continue
+		var links:=atlas.graph.get_point_connections(a)
+		if links.is_empty():continue
+		var b:=int(links[rng.randi_range(0,links.size()-1)])
+		var start:=atlas.graph.get_point_position(a)
+		var end:=atlas.graph.get_point_position(b)
+		var length:=start.distance_to(end)
+		if length<0.8:continue
+		var progress:=rng.randf_range(0.2,0.8)*length
+		var direction:=(end-start).normalized()
+		var offset:=lane_offset(start,end)
+		var q:=start+direction*progress+Vector2(direction.y,-direction.x)*offset
+		if q.distance_to(p)<27.0 or q.distance_to(p)>300.0:continue
+		var clear:=true
+		for j in range(cars.size()):
+			if j!=index and cars[j].visible and Vector2(cars[j].position.x,cars[j].position.z).distance_to(q)<8.5:
+				clear=false
+				break
+		if not clear:continue
+		var r:=records[index]
+		r["a"]=a
+		r["b"]=b
+		r["offset"]=offset
+		r["progress"]=progress
+		r["target_speed"]=rng.randf_range(6.0,13.0)
+		r["speed"]=float(r["target_speed"])
+		cars[index].visible=true
+		cars[index].collision_layer=4
+		place(index)
+		populated+=1
+		return
+	cars[index].visible=false
+	cars[index].collision_layer=0
+	records[index]["a"]=-1
 
 func tick(dt: float) -> void:
 	if not is_instance_valid(player):return
+	refresh_lanes()
 	respawn_timer+=dt
 	for i in range(cars.size()):
 		var car:=cars[i]
@@ -99,12 +167,15 @@ func tick(dt: float) -> void:
 				if choices.is_empty():
 					if links.is_empty():
 						r["a"]=-1
+						car.visible=false
+						car.collision_layer=0
 						continue
 					choices.append(int(links[0]))
 				r["a"]=b
 				r["b"]=choices[rng.randi_range(0,choices.size()-1)]
 				r["progress"]=0.0
-			for wheel in r["wheels"]:wheel.rotate_x(-float(r["speed"])*dt/0.33)
+				r["offset"]=lane_offset(atlas.graph.get_point_position(b),atlas.graph.get_point_position(int(r["b"])))
+			for wheel in r["wheels"]:Art.animate_wheel(wheel,float(r["speed"]),dt,0.0)
 		place(i)
 	if respawn_timer>0.5:respawn_timer=0.0
 
@@ -114,6 +185,6 @@ func place(i: int) -> void:
 	var b:=atlas.graph.get_point_position(int(r["b"]))
 	var dir:=(b-a).normalized()
 	var p:=a.lerp(b,clampf(float(r["progress"])/maxf(0.2,a.distance_to(b)),0.0,1.0))
-	p+=Vector2(dir.y,-dir.x)*1.65
+	p+=Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
 	cars[i].position=Vector3(p.x,0.05,p.y)
 	cars[i].rotation.y=atan2(-dir.x,-dir.y)
