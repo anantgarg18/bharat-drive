@@ -6,6 +6,8 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Screen = preload("res://scripts/atlas_screen.gd")
 const LocalTraffic=preload("res://scripts/atlas_traffic.gd")
 var traffic: LocalTraffic
+const StreetPeople=preload("res://scripts/atlas_people.gd")
+var pedestrians: StreetPeople
 var environment: Environment
 var weather:=0
 var traffic_level:=1
@@ -100,6 +102,11 @@ func _ready() -> void:
 		traffic.player=car
 		add_child(traffic)
 		traffic.reset_nearby()
+		pedestrians=StreetPeople.new()
+		pedestrians.atlas=atlas
+		pedestrians.player=car
+		add_child(pedestrians)
+		pedestrians.reset_nearby()
 		camera = Camera3D.new()
 		camera.current = true
 		camera.far = 900.0
@@ -146,6 +153,8 @@ func _physics_process(delta: float) -> void:
 		save_profile()
 	world.update_around(car.position)
 	traffic.tick(delta)
+	pedestrians.density=[8,22,32][quality]
+	pedestrians.tick(delta)
 	if cursor<route.size():
 		var pos := Vector2(car.position.x,car.position.z)
 		while cursor<route.size() and pos.distance_to(route[cursor])<25.0:
@@ -285,6 +294,7 @@ func reset_to_road() -> void:
 	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0)
 	car.teleport(spawn["position"],float(spawn["yaw"]))
 	traffic.reset_nearby()
+	pedestrians.reset_nearby()
 	update_camera(1.0)
 
 func choose_vehicle(index: int,paint: int) -> void:
@@ -402,6 +412,7 @@ func capture_graphics() -> void:
 	# Captures a consistent 3D scene with real data, no mockup or postprocessing.
 	screen.close_panel()
 	traffic.tick(0.6)
+	for i in range(8):pedestrians.tick(0.6)
 	choose_vehicle(0,3)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -418,6 +429,16 @@ func capture_graphics() -> void:
 	update_camera(1.0)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("atlas-graphics-wedge.png")
+	# Second actual location view, using the same offline road graph.
+	var places:=atlas.search("New Colony Gurugram")
+	if not places.is_empty():
+		spawn_place(places[0])
+		for i in range(8):pedestrians.tick(0.6)
+		camera_mode=0
+		update_camera(1.0)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-graphics-gurugram.png")
 	camera_mode=0
 	cycle_weather()
 	update_camera(1.0)
