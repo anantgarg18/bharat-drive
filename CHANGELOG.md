@@ -14,3 +14,5 @@
 - Assert lightweight Smooth budgets; use Smooth/Balanced/High labels and readable FPS background.
 - Prevent repeated scene-transition requests while audio shutdown is pending.
 - Isolate development Android package and save data from stable installations; use development build suffix without claiming a new milestone.
+
+- Fix sandbox restore opening the career save despite checking the sandbox path. Added a failing-before/passing-after independent profile round-trip test.
