@@ -24,7 +24,7 @@ def from_pbf(path):
     south,west,north,east=map(float,BBOX.split(","))
     local_boxes=[tuple(map(float,b.split(","))) for b in LOCAL]
     highway=set("motorway trunk primary secondary tertiary motorway_link trunk_link primary_link secondary_link tertiary_link residential unclassified living_street service".split())
-    roads=[];buildings=[];places=[];land=[];trees=[]
+    roads=[];buildings=[];places=[];land=[];trees=[];rail=[]
     def inside(lat,lon,box):return box[0]<=lat<=box[2] and box[1]<=lon<=box[3]
     def poi(t):return t.get("name") and (t.get("railway") in ("station","halt","subway_entrance") or t.get("place") in ("suburb","neighbourhood","quarter","locality") or t.get("amenity") in ("hospital","school","college","university","fuel","marketplace"))
     class Handler(osmium.SimpleHandler):
@@ -36,7 +36,8 @@ def from_pbf(path):
                 places.append({"lat":lat,"lon":lon,"tags":dict(n.tags)})
         def way(self,w):
             t=dict(w.tags);isroad=t.get("highway") in highway;isbld=bool(t.get("building"));ispo=bool(poi(t));island=t.get("leisure") in ("park","garden","pitch","recreation_ground") or t.get("natural") in ("wood","water","scrub","grassland") or t.get("landuse") in ("grass","forest","meadow","recreation_ground","cemetery") or t.get("amenity")=="parking"
-            if not (isroad or isbld or ispo or island):return
+            israil=t.get("railway") in ("subway","light_rail","rail") and t.get("tunnel") not in ("yes","building_passage") and (t.get("bridge") in ("yes","viaduct") or str(t.get("layer","0")).isdigit() and int(t.get("layer","0"))>0)
+            if not (isroad or isbld or ispo or island or israil):return
             pts=[];nid=[]
             for n in w.nodes:
                 if n.location.valid():
@@ -48,9 +49,10 @@ def from_pbf(path):
             if isbld and inside(lat,lon,(south,west,north,east)):buildings.append({"tags":t,"geometry":pts})
             if ispo:places.append({"tags":t,"center":{"lat":lat,"lon":lon}})
             if island and len(pts)>=4 and nid[0]==nid[-1]:land.append({"tags":t,"geometry":pts})
+            if israil:rail.append({"tags":t,"geometry":pts})
     Handler().apply_file(path,locations=True,idx="flex_mem")
     print("PBF source records",len(roads),len(buildings),len(places))
-    return {"elements":roads},{"elements":buildings},{"elements":places},land,trees
+    return {"elements":roads},{"elements":buildings},{"elements":places},land,trees,rail
 
 def main():
     major='motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link'
@@ -62,7 +64,7 @@ def main():
     pbf=os.environ.get('ATLAS_PBF','')
     land=[];trees=[]
     if pbf and Path(pbf).exists():
-        roads,buildings_raw,places_raw,land,trees=from_pbf(pbf)
+        roads,buildings_raw,places_raw,land,trees,rail=from_pbf(pbf)
     else:
         roads=fetch(q)
     if not (pbf and Path(pbf).exists()):
@@ -79,7 +81,7 @@ def main():
     nodes=[];ids={};edges=[];segments=[];places=[];tiles={};names=set()
     def tile(x,z):
         key=f'{math.floor(x/400)},{math.floor(z/400)}'
-        return tiles.setdefault(key,{'r':[],'b':[],'land':[],'trees':[]})
+        return tiles.setdefault(key,{'r':[],'b':[],'land':[],'trees':[],'rail':[]})
     def add_place(name,p,kind):
         key=(name.casefold(),round(p[0]/100),round(p[1]/100))
         if key not in names:
@@ -132,6 +134,19 @@ def main():
         x=sum(a[0] for a in ring)/len(ring);z=sum(a[1] for a in ring)/len(ring)
         if len(ring)>180:ring=ring[::math.ceil(len(ring)/180)]
         tile(x,z)['land'].append([kind,ring])
+    for track in rail:
+        coords=[xy(g['lat'],g['lon']) for g in track['geometry']]
+        tag=track['tags']
+        # Only source-tagged elevated rail. Height is a visual approximation, not surveyed.
+        for a,b in zip(coords,coords[1:]):
+            length=math.hypot(b[0]-a[0],b[1]-a[1])
+            if length<0.5:continue
+            count=max(1,math.ceil(length/35))
+            for k in range(count):
+                f=k/count;g=(k+1)/count
+                x,z=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f
+                u,v=a[0]+(b[0]-a[0])*g,a[1]+(b[1]-a[1])*g
+                tile((x+u)/2,(z+v)/2)['rail'].append([round(x,2),round(z,2),round(u,2),round(v,2),str(tag.get('railway','rail'))])
     for lat,lon in trees:
         x,z=xy(lat,lon);tile(x,z)['trees'].append([x,z])
     for way in buildings_raw['elements']:
@@ -169,7 +184,7 @@ def main():
     largest=Counter(roots).most_common(1)[0][0]
     routable=[i for i,r in enumerate(roots) if r==largest]
     # Publish derived database in unencrypted form alongside APK.
-    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values())}}
+    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values())}}
     (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
     print('ATLAS VERIFIED SOURCE',out['stats'])
 if __name__=='__main__':
