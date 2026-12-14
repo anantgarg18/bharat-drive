@@ -161,6 +161,11 @@ func honk() -> void:
 		horn_audio.play()
 
 func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog: float = 0.0, handbrake: bool = false) -> void:
+	# Reject invalid simulation intervals before touching drivetrain or transforms.
+	if not is_finite(delta) or delta <= 0.0:
+		return
+	if not is_finite(analog):
+		analog = 0.0
 	last_impact = 0.0
 	impact_cooldown=maxf(0.0,impact_cooldown-delta)
 	if not position.is_finite():
@@ -262,3 +267,12 @@ func restore() -> void:
 		var yaw := float(data.get("yaw", 0))
 		if is_finite(yaw):
 			rotation.y = yaw
+
+func _exit_tree() -> void:
+	# Release looping playback before teardown, including headless scene tests.
+	if is_instance_valid(engine_audio):
+		engine_audio.stop()
+		engine_audio.stream = null
+	if is_instance_valid(horn_audio):
+		horn_audio.stop()
+		horn_audio.stream = null
