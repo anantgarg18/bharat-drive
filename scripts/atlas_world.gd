@@ -151,7 +151,11 @@ func _ready() -> void:
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2(2600,2600)
 	ground.mesh=plane
-	ground.material_override=make_mesh(Color("8d846d"),"res://assets/realism/ground_color.jpg" if ResourceLoader.exists("res://assets/realism/ground_color.jpg") else "res://assets/ground.png","",12.0).material
+	var ground_material:=ShaderMaterial.new()
+	ground_material.shader=preload("res://scripts/ground_blend.gdshader")
+	ground_material.set_shader_parameter("soil_tex",load("res://assets/realism/ground_color.jpg" if ResourceLoader.exists("res://assets/realism/ground_color.jpg") else "res://assets/ground.png"))
+	ground_material.set_shader_parameter("grass_tex",load("res://assets/realism/grass_color.jpg" if ResourceLoader.exists("res://assets/realism/grass_color.jpg") else "res://assets/ground.png"))
+	ground.material_override=ground_material
 	ground.position.y=-0.12
 	add_child(ground)
 
@@ -478,6 +482,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
 	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_parts(root,tree_parts,scanned_trees)
+	camera_vegetation(root,scanned_trees)
 	batch(root,foliage_mesh,trees,false)
 	batch(root,shrub_mesh,shrubs,false)
 	batch(root,verge_mesh,verges,false)
@@ -840,3 +845,19 @@ func streetfront_transform(b: Array,p: Vector3,roads: Array) -> Dictionary:
 			best={"transform":Transform3D(Basis(Vector3.UP,yaw)*Basis.from_scale(Vector3.ONE*scale),Vector3(point.x,0,point.y))}
 			score=value
 	return best
+
+# Layer 8 is queried by the cinematic camera, not the player or traffic collision masks.
+func camera_vegetation(root: Node3D,transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():return
+	var body:=StaticBody3D.new()
+	body.collision_layer=8
+	body.collision_mask=0
+	root.add_child(body)
+	for t in transforms:
+		var scale:=t.basis.get_scale().y
+		var shape:=BoxShape3D.new()
+		shape.size=Vector3(0.85,3.8,0.85)*scale
+		var col:=CollisionShape3D.new()
+		col.shape=shape
+		col.position=t.origin+Vector3(0,1.9*scale,0)
+		body.add_child(col)
