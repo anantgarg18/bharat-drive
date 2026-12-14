@@ -58,6 +58,9 @@ var signal_red: BoxMesh
 var signal_amber: BoxMesh
 var signal_green: BoxMesh
 var crossing_material: BoxMesh
+var shrub_mesh: SphereMesh
+var verge_mesh: BoxMesh
+var vegetation_count:=0
 
 func _ready() -> void:
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",4.0)
@@ -132,6 +135,14 @@ func _ready() -> void:
 	foliage_mat.albedo_color=Color("486b34")
 	foliage_mat.roughness=0.98
 	foliage_mesh.material=foliage_mat
+	shrub_mesh=SphereMesh.new()
+	shrub_mesh.radial_segments=10
+	shrub_mesh.rings=5
+	var shrub_mat:=StandardMaterial3D.new()
+	shrub_mat.albedo_color=Color("567b36")
+	shrub_mat.roughness=0.98
+	shrub_mesh.material=shrub_mat
+	verge_mesh=make_mesh(Color("687d46"),"res://assets/realism/ground_color.jpg" if ResourceLoader.exists("res://assets/realism/ground_color.jpg") else "res://assets/ground.png","",2.5)
 	tree_parts=load_parts("res://assets/realism/tree.glb",5.5)
 	lamp_parts=load_parts("res://assets/realism/lamp.glb",6.8)
 	shop_parts=load_parts("res://assets/realism/shopfront.glb",3.0)
@@ -275,6 +286,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var trees: Array[Transform3D]=[]
 	var trunks: Array[Transform3D]=[]
 	var scanned_trees: Array[Transform3D]=[]
+	var shrubs: Array[Transform3D]=[]
+	var verges: Array[Transform3D]=[]
+	var vegetation_bins: Dictionary={}
 	var lamps: Array[Transform3D]=[]
 	var shops: Array[Transform3D]=[]
 	var carts: Array[Transform3D]=[]
@@ -343,12 +357,23 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
 				var kerb:=p-side_dir*sign_side*0.74+Vector3(0,0.065,0)
 				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,walk_length)),kerb))
-				if length>10.0 and posmod(int(center.x+center.z),4)==0:
-					var tree_pos:=center+side_dir*sign_side*(width*0.5+2.3)
+				if length>8.0 and center.distance_to(origin)<350.0:
+					var tree_pos:=center+side_dir*sign_side*(width*0.5+2.7)
+					var point:=Vector2(tree_pos.x,tree_pos.z)
+					var bin:=Vector2i(floori(point.x/11.0),floori(point.y/11.0))
+					var clear:=not vegetation_bins.has(bin) and atlas.clear_street_point(point,0.8)
+					if clear:
+						vegetation_bins[bin]=true
+						verges.append(Transform3D(basis*Basis.from_scale(Vector3(1.2,0.08,3.0)),tree_pos+Vector3(0,0.01,0)))
+						for n in range(3):
+							var shrub:=tree_pos+direction*(float(n)-1.0)*0.9+Vector3(0,0.36,0)
+							if atlas.clear_street_point(Vector2(shrub.x,shrub.z),0.45):
+								shrubs.append(Transform3D(Basis.from_scale(Vector3(0.9,0.72,0.9)),shrub))
+						vegetation_count+=1
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if not tree_parts.is_empty() and scanned_trees.size()<32 and tree_pos.distance_to(origin)<330.0:
+					if clear and not tree_parts.is_empty() and scanned_trees.size()<45 and tree_pos.distance_to(origin)<330.0:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
-					else:
+					elif clear:
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
 						for j in range(7):
 							var angle:=TAU*float(j)/7.0
@@ -454,6 +479,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_parts(root,tree_parts,scanned_trees)
 	batch(root,foliage_mesh,trees,false)
+	batch(root,shrub_mesh,shrubs,false)
+	batch(root,verge_mesh,verges,false)
 	batch(root,bark_mesh,trunks,false)
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
@@ -705,7 +732,7 @@ func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transfor
 			for j in range(nz):
 				if count>=90:return
 				var q:=low+Vector2((float(i)+0.5)/float(nx)*(high.x-low.x),(float(j)+0.5)/float(nz)*(high.y-low.y))
-				if not Geometry2D.is_point_in_polygon(q,ring):continue
+				if not Geometry2D.is_point_in_polygon(q,ring) or not atlas.clear_street_point(q,0.7):continue
 				var p:=Vector3(q.x,0,q.y)
 				var scale:=0.72+float(posmod(int(q.x+q.y),5))*0.10
 				if not tree_parts.is_empty() and scanned.size()<45 and p.distance_to(origin)<210.0:
