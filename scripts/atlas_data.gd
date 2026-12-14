@@ -90,3 +90,37 @@ func scenic_spawn(point: Vector2,radius: float) -> Vector2:
 						score=value
 						best=graph.get_point_position(id)
 	return best
+
+# Place the car on the mapped road segment itself, aligned to its direction.
+# Lane positions are estimated from available road width, not surveyed lane geometry.
+func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> Dictionary:
+	var best: Dictionary={}
+	var score:=-INF
+	var tile:=Vector2i(floori(point.x/400),floori(point.y/400))
+	var span:=ceili(radius/400.0)+1
+	for x in range(tile.x-span,tile.x+span+1):
+		for z in range(tile.y-span,tile.y+span+1):
+			var key:="%d,%d"%[x,z]
+			if not tiles.has(key):continue
+			for r in tiles[key]["r"]:
+				var a:=Vector2(float(r[0]),float(r[1]))
+				var b:=Vector2(float(r[2]),float(r[3]))
+				var width:=float(r[4])
+				var length:=a.distance_to(b)
+				if length<6.5 or width<3.6:continue
+				var mid:=(a+b)*0.5
+				var distance:=mid.distance_to(point)
+				if distance>radius:continue
+				var dir:=(b-a).normalized()
+				var one_way:=int(r[5]) if r.size()>5 else 0
+				if one_way==-1:dir=-dir
+				var lane_offset:=minf(width*0.20,2.1) if one_way==0 else 0.0
+				var position:=mid+Vector2(dir.y,-dir.x)*lane_offset
+				var value:=-distance+minf(length,45.0)*0.7+width*(24.0 if prefer_wide else 1.0)
+				if value>score:
+					var id:=graph.get_closest_point(mid)
+					if id<0 or graph.get_point_connections(id).is_empty():continue
+					score=value
+					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width}
+	if best.is_empty():return {"position":nearest(point),"yaw":0.0,"width":0.0}
+	return best
