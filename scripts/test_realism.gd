@@ -125,7 +125,7 @@ func run_test() -> void:
 		push_error("Missing façade or junction geometry")
 		quit(1)
 		return
-	if game.world.facade_shaders.size()!=4 or game.world.collision_face_count<1:
+	if game.world.facade_shaders.size()!=7 or game.world.collision_face_count<1:
 		push_error("Missing shader facade or footprint collision geometry")
 		quit(1)
 		return
