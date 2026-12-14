@@ -64,7 +64,7 @@ def main():
     q+=');out geom;'
     import os
     pbf=os.environ.get('ATLAS_PBF','')
-    land=[];trees=[]
+    land=[];trees=[];rail=[];street_nodes=[]
     if pbf and Path(pbf).exists():
         roads,buildings_raw,places_raw,land,trees,rail,street_nodes=from_pbf(pbf)
     else:
@@ -89,6 +89,18 @@ def main():
         if key not in names:
             names.add(key);places.append([name,*p,kind])
             if kind!='Road':tile(p[0],p[1]).setdefault('pois',[]).append([name,*p,kind])
+    def sidewalk_mask(t):
+        # Source way orientation: bit 1 left, bit 2 right; -1 unknown.
+        side=str(t.get('sidewalk','')).lower()
+        known={'no':0,'none':0,'separate':0,'left':1,'right':2,'both':3,'yes':3}
+        mask=known.get(side,-1)
+        for key,bit in (('sidewalk:left',1),('sidewalk:right',2)):
+            val=str(t.get(key,'')).lower()
+            if val in ('yes','paved','unpaved','no','separate'):
+                if mask<0:mask=3
+                if val in ('no','separate'):mask &= ~bit
+                else:mask |= bit
+        return mask
     for way in roads['elements']:
         t=way.get('tags',{});geom=way.get('geometry',[]);nid=way.get('nodes',[])
         if t.get('access') in ('no','private') or t.get('motor_vehicle') in ('no','private') or len(geom)!=len(nid):continue
@@ -115,7 +127,7 @@ def main():
             for k in range(count):
                 f=k/count;h=(k+1)/count
                 p=[x+(u-x)*f,z+(v-z)*f,x+(u-x)*h,z+(v-z)*h,width]
-                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ,str(t.get('name','')),int(t.get('lanes','2')) if str(t.get('lanes','2')).isdigit() else 2])
+                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ,str(t.get('name','')),int(t.get('lanes','2')) if str(t.get('lanes','2')).isdigit() else 2,str(t.get('surface','')),sidewalk_mask(t),str(t.get('maxspeed','')),str(t.get('bridge',''))])
         if t.get('name') and ids2:add_place(t['name'],nodes[ids2[len(ids2)//2]],'Road')
     for obj in places_raw['elements']:
         t=obj.get('tags',{});p=obj.get('center',obj)
@@ -187,7 +199,7 @@ def main():
         if len(ring)>96:
             ring=ring[::math.ceil(len(ring)/96)]
         outline=[[round(a-x,2),round(b-z,2)] for a,b in ring]
-        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2),round(-angle,5),outline,str(t.get("building","yes")),str(t.get("building:material","")),measured])
+        tile(x,z)['b'].append([round(x,2),round(z,2),round(w,2),round(d,2),round(max(3,min(100,h)),2),round(-angle,5),outline,str(t.get("building","yes")),str(t.get("building:material","")),measured,str(t.get("name",""))[:90],str(t.get("roof:shape","")),str(t.get("building:colour",t.get("building:color","")))[:24]])
     if len(edges)<1000:raise ValueError('Insufficient real road data')
     # Keep largest undirected component for reliable navigation snaps, while retaining one-way edges.
     parent=list(range(len(nodes)))
@@ -203,7 +215,7 @@ def main():
     largest=Counter(roots).most_common(1)[0][0]
     routable=[i for i,r in enumerate(roots) if r==largest]
     # Publish derived database in unencrypted form alongside APK.
-    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'street_nodes':sum(len(t['street_nodes']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values())}}
+    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'street_nodes':sum(len(t['street_nodes']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values()),'tagged_road_surfaces':sum(sum(bool(r[9]) for r in t['r']) for t in tiles.values()),'tagged_sidewalks':sum(sum(r[10]>=0 for r in t['r']) for t in tiles.values()),'named_buildings':sum(sum(bool(b[10]) for b in t['b']) for t in tiles.values()),'tagged_building_colours':sum(sum(bool(b[12]) for b in t['b']) for t in tiles.values())}}
     (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
     print('ATLAS VERIFIED SOURCE',out['stats'])
 if __name__=='__main__':
