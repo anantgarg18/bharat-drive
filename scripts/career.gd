@@ -17,7 +17,7 @@ var best_speed := 0.0
 
 func route(index: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	var count := 2 + clampi(index,0,19)/5
+	var count := 2 + int(clampi(index,0,19)/5.0)
 	for i in range(count):
 		out.append(STOPS[posmod(index*3+i*5,STOPS.size())])
 	return out

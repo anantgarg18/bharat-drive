@@ -5,6 +5,25 @@ signal fps_requested
 signal mode_requested
 signal shift_requested(direction: int)
 signal quality_requested
+signal menu_requested
+signal horn_requested
+signal light_requested
+signal map_requested
+var camera_name := "CHASE"
+var cash := 2500
+var fuel := 100.0
+var health := 100.0
+var max_speed := 300.0
+var vehicle_name := "Apex GT"
+var job_title := ""
+var job_progress := ""
+var has_target := false
+var target := Vector2.ZERO
+var weather := 0
+var rain_phase := 0.0
+var lights_on := false
+var notice := ""
+var expanded_map := false
 var automatic := true
 var gear := 1
 var rpm := 900.0
@@ -30,6 +49,7 @@ func layout() -> void:
 	var h := size.y
 	var w := size.x
 	areas = {
+		"menu":Rect2(254,22,125,48),"horn":Rect2(28,h-209,112,52),"lights":Rect2(153,h-209,112,52),
 		"left":Rect2(28,h-144,112,112),"right":Rect2(153,h-144,112,112),
 		"brake":Rect2(w-270,h-142,108,110),"gas":Rect2(w-148,h-181,118,149),
 		"camera":Rect2(w-156,22,130,48),"reset":Rect2(w-156,76,130,45),
@@ -49,8 +69,21 @@ func hit(point: Vector2) -> String:
 	return ""
 
 func start_touch(index: int, point: Vector2) -> void:
+	if not visible: return
+	if expanded_map:
+		map_requested.emit()
+		return
+	if Rect2(24,22,210,188).has_point(point):
+		map_requested.emit()
+		return
 	var key := hit(point)
-	if key == "camera":
+	if key == "menu":
+		menu_requested.emit()
+	elif key == "horn":
+		horn_requested.emit()
+	elif key == "lights":
+		light_requested.emit()
+	elif key == "camera":
 		camera_requested.emit()
 	elif key == "reset":
 		reset_requested.emit()
@@ -68,6 +101,7 @@ func start_touch(index: int, point: Vector2) -> void:
 		fingers[index] = key
 
 func _input(event: InputEvent) -> void:
+	if not visible: return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			start_touch(event.index, event.position)
@@ -104,6 +138,33 @@ func _draw() -> void:
 	var light := Color("c9d8e6")
 	var accent := Color("65c7ff")
 	var gold := Color("ffcc82")
+	if weather==3:
+		for i in range(85):
+			var x := fposmod(float(i)*173.0+rain_phase*330.0,size.x+80.0)-40.0
+			var y := fposmod(float(i)*79.0+rain_phase*780.0,size.y+60.0)-30.0
+			draw_line(Vector2(x,y),Vector2(x-9,y+24),Color(0.72,0.83,0.92,0.24),1.2,true)
+	if expanded_map:
+		draw_rect(Rect2(Vector2.ZERO,size),Color(0.025,0.05,0.08,0.96))
+		var map_center := size*0.5
+		var map_radius := minf(size.y*0.40,size.x*0.35)
+		draw_circle(map_center,map_radius,Color("28413f"))
+		for i in range(-4,5):
+			var dist := float(i)*map_radius/5.0
+			var length := sqrt(map_radius*map_radius-dist*dist)
+			draw_line(map_center+Vector2(dist,-length),map_center+Vector2(dist,length),Color("7f9ba6"),4.0 if i==0 else 2.0,true)
+			draw_line(map_center+Vector2(-length,dist),map_center+Vector2(length,dist),Color("7f9ba6"),2.0,true)
+		text_at(map_center+Vector2(-map_radius*0.83,15),"MARKET",17,light)
+		text_at(map_center+Vector2(map_radius*0.43,15),"CYBER",17,light)
+		text_at(map_center+Vector2(-65,-map_radius*0.74),"PARK",17,light)
+		var player := map_center+location/1000.0*map_radius
+		draw_circle(player,8.0,gold)
+		if has_target:
+			var dest := map_center+target/1000.0*map_radius
+			draw_line(player,dest,accent,2.0,true)
+			draw_circle(dest,9.0,accent)
+		text_at(Vector2(35,48),"NCR  /  WORLD MAP",26,accent)
+		text_at(Vector2(35,80),"Tap anywhere to return",18,light)
+		return
 	if cockpit:
 		var dash_y := size.y*0.79
 		draw_colored_polygon(PackedVector2Array([Vector2(0,size.y),Vector2(0,dash_y+20),Vector2(size.x*0.22,dash_y-18),Vector2(size.x*0.78,dash_y-18),Vector2(size.x,dash_y+20),Vector2(size.x,size.y)]),Color("19222b"))
@@ -127,11 +188,27 @@ func _draw() -> void:
 	var marker := center+location/1000.0*radius
 	var tip := Vector2(-sin(heading),-cos(heading))*9.0
 	draw_colored_polygon(PackedVector2Array([marker+tip,marker-tip*0.5+tip.orthogonal()*0.55,marker-tip*0.5-tip.orthogonal()*0.55]),gold)
-	text_at(Vector2(39,202),"NCR  |  FREE DRIVE",12,light)
+	if has_target:
+		var destination := center+target/1000.0*radius
+		draw_line(marker,destination,accent,1.6,true)
+		draw_circle(destination,4.0,accent)
+	text_at(Vector2(39,202),"NCR  |  MAP +",12,light)
+	panel(Rect2(254,78,330,79),dark)
+	text_at(Vector2(267,101),vehicle_name+"   |   Rs %d"%cash,16,gold)
+	text_at(Vector2(267,123),"FUEL  %d%%     CONDITION  %d%%"%[int(fuel),int(health)],14,light)
+	var weather_names := ["DAY","SUNSET","NIGHT","RAIN","FOG"]
+	text_at(Vector2(267,144),weather_names[weather]+"   |   OFFLINE",13,accent)
+	if has_target:
+		panel(Rect2(size.x/2.0-145,174,290,65),dark)
+		text_at(Vector2(size.x/2.0-132,198),job_title+"   "+job_progress,17,accent)
+		text_at(Vector2(size.x/2.0-132,220),"Waypoint %.0f m"%location.distance_to(target),15,light)
+	if notice!="":
+		panel(Rect2(size.x/2.0-210,size.y*0.34,420,46),dark)
+		text_at(Vector2(size.x/2.0-196,size.y*0.34+28),notice,15,gold)
 	var cx := size.x/2.0
 	var meter := Rect2(cx-140,size.y-132,280,110)
 	panel(meter,dark)
-	var ratio := clampf(speed/300.0,0.0,1.0)
+	var ratio := clampf(speed/max_speed,0.0,1.0)
 	var dial := meter.position+Vector2(55,62)
 	draw_arc(dial,40,PI*0.73,PI*2.27,48,Color("344451"),6,true)
 	draw_arc(dial,40,PI*0.73,PI*0.73+PI*1.54*maxf(ratio,0.001),48,accent if ratio<0.87 else gold,6,true)
@@ -144,7 +221,7 @@ func _draw() -> void:
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145*clampf(rpm/7800.0,0.0,1.0),6)),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
 	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
-	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":"CHASE" if cockpit else "COCKPIT","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+"}
+	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":camera_name,"menu":"MENU","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+"}
 	for key in areas:
 		var r: Rect2 = areas[key]
 		var tint := dark

@@ -10,14 +10,28 @@ var cockpit := false
 var save_elapsed := 0.0
 var quality := 1
 var sun: DirectionalLight3D
-var daylight := true
+const Career = preload("res://scripts/career.gd")
+const Menu = preload("res://scripts/menu.gd")
+const Catalog = preload("res://scripts/catalog.gd")
+var career := Career.new()
+var menu: Menu
+var environment: Environment
+var sky_mat: ProceduralSkyMaterial
+var weather := 0
+var weather_names: Array[String] = ["DAY","SUNSET","NIGHT","RAIN","FOG"]
+var camera_mode := 0
+var toast := ""
+var toast_time := 0.0
+var marker: Node3D
+var lights_on := false
+var save_ready := false
 
 func _ready() -> void:
 	Engine.max_fps = 30
-	var environment := Environment.new()
+	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat = ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color("6398ca")
 	sky_mat.sky_horizon_color = Color("dce6e8")
 	sky_mat.ground_bottom_color = Color("6d7661")
@@ -45,6 +59,8 @@ func _ready() -> void:
 	add_child(car)
 	car.position = Vector3(-5.0, 0.05, 830.0)
 	car.restore()
+	career.restore()
+	car.select_vehicle(career.vehicle,career.paint)
 	add_child(Traffic.new())
 	camera = Camera3D.new()
 	camera.current = true
@@ -62,13 +78,66 @@ func _ready() -> void:
 	hud.mode_requested.connect(_switch_mode)
 	hud.shift_requested.connect(_shift)
 	hud.quality_requested.connect(_switch_quality)
+	hud.menu_requested.connect(_open_menu)
+	hud.horn_requested.connect(car.honk)
+	hud.light_requested.connect(_toggle_lights)
+	hud.map_requested.connect(_toggle_map)
+	menu = Menu.new()
+	menu.career = career
+	menu.selected = career.vehicle
+	menu.paint = career.paint
+	layer.add_child(menu)
+	menu.resume_requested.connect(_resume)
+	menu.vehicle_requested.connect(_select_vehicle)
+	menu.mission_requested.connect(_start_mission)
+	menu.cancel_requested.connect(_cancel_mission)
+	menu.service_requested.connect(_service)
+	menu.weather_requested.connect(_cycle_weather)
+	menu.reset_requested.connect(_reset_car)
+	menu.camera_requested.connect(_switch_camera)
+	menu.quality_requested.connect(_switch_quality)
+	menu.mode_requested.connect(_switch_mode)
+	marker = make_marker()
+	add_child(marker)
 	apply_quality()
 	_update_camera(1.0)
+	_open_menu()
+	save_ready = true
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(hud):
+	if not is_instance_valid(hud) or not is_instance_valid(menu):
 		return
+	if menu.visible:
+		return
+	if hud.expanded_map:
+		return
+	car.fuel_available = career.fuel>0.0 and career.health>0.0
+	car.drive_grip = 0.78 if weather==3 else 1.0
 	car.drive(delta, hud.held("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP), hud.held("brake") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN), hud.held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT), hud.held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))
+	if car.last_impact>0.2:
+		career.impact(car.last_impact)
+		if car.last_impact>2.0:
+			announce("Collision! Condition %d%%"%int(career.health))
+	var position_2d := Vector2(car.position.x,car.position.z)
+	var msg := career.advance(position_2d,car.speed,delta)
+	if msg != "":
+		announce(msg)
+	if career.fuel<=0.0 or career.health<=0.0:
+		if toast_time<=0.0: announce("Vehicle unavailable - use Menu > Settings > Service")
+	update_marker()
+	hud.cash = career.cash
+	hud.fuel = career.fuel
+	hud.health = career.health
+	hud.vehicle_name = Catalog.name_for(career.vehicle)
+	hud.max_speed = Catalog.TOPS[career.vehicle]
+	hud.has_target = career.mission>=0
+	hud.target = career.target()
+	hud.job_title = "" if career.mission<0 else Career.TITLES[career.mission]
+	hud.job_progress = "" if career.mission<0 else "%d/%d"%[career.stage+1,career.route(career.mission).size()]
+	hud.weather = weather
+	hud.rain_phase += delta
+	toast_time = maxf(0.0,toast_time-delta)
+	hud.notice = toast if toast_time>0.0 else ""
 	hud.speed = absf(car.speed) * 3.6
 	hud.reverse = car.speed < -0.1
 	hud.automatic = car.transmission.automatic
@@ -84,12 +153,20 @@ func _physics_process(delta: float) -> void:
 	if save_elapsed >= 5.0:
 		save_elapsed = 0.0
 		car.save_progress()
+		career.save()
 
 func _update_camera(delta: float) -> void:
-	var offset := Vector3(0, 2.8, 6.8) if not cockpit else Vector3(0.32, 1.50, -0.45)
+	var dimensions := Catalog.SIZES[career.vehicle]
+	var offset := Vector3(0,dimensions.y+1.25,dimensions.z+2.3)
+	if camera_mode==1:
+		offset = Vector3(0.32,dimensions.y*0.96,-dimensions.z*0.22)
+	elif camera_mode==2:
+		offset = Vector3(0,dimensions.y*0.67,-dimensions.z*0.50)
+	elif camera_mode==3:
+		offset = Vector3(0,dimensions.y+6.0,dimensions.z+6.0)
 	var desired: Vector3 = car.global_transform * offset
-	var target: Vector3 = car.global_transform * (Vector3(0, 1.0, -7) if not cockpit else Vector3(0.30, 1.45, -30))
-	if cockpit:
+	var target: Vector3 = car.global_transform * (Vector3(0,dimensions.y*0.65,-7) if camera_mode in [0,3] else Vector3(offset.x,offset.y-0.05,-35))
+	if camera_mode in [1,2]:
 		camera.global_position = desired
 	else:
 		var origin: Vector3 = car.global_position + Vector3(0, 1.35, 0)
@@ -102,12 +179,15 @@ func _update_camera(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, 66.0 + minf(absf(car.speed)/83.333,1.0)*13.0, minf(delta*3.0,1.0))
 
 func _switch_camera() -> void:
-	cockpit = not cockpit
+	camera_mode = (camera_mode+1)%4
+	cockpit = camera_mode==1
 	hud.cockpit = cockpit
-	car.set_cockpit(cockpit)
+	hud.camera_name = ["CHASE","COCKPIT","BUMPER","HIGH VIEW"][camera_mode]
+	car.set_cockpit(camera_mode in [1,2])
 
 func _reset_car() -> void:
 	car.reset_car()
+	announce("Recovered to Capital Boulevard")
 
 func _switch_fps() -> void:
 	Engine.max_fps = 60 if Engine.max_fps == 30 else 30
@@ -134,9 +214,127 @@ func _switch_quality() -> void:
 	quality = (quality+1)%3
 	apply_quality()
 
+func _open_menu() -> void:
+	if not is_instance_valid(menu): return
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+	hud.fingers.clear()
+	hud.expanded_map = false
+	hud.visible = false
+	menu.visible = true
+	menu.refresh_status()
+	menu.rebuild()
+	career.save()
+	car.save_progress()
+
+func _resume() -> void:
+	menu.visible = false
+	hud.visible = true
+	hud.fingers.clear()
+	update_marker()
+	_update_camera(1.0)
+
+func _select_vehicle(index: int,paint: int) -> void:
+	career.vehicle = index
+	career.paint = paint
+	car.select_vehicle(index,paint)
+	car.set_cockpit(camera_mode in [1,2])
+	# Spawn on a clear part of the wide boulevard when changing vehicle.
+	car.reset_car()
+	career.save()
+	announce("Driving "+Catalog.name_for(index))
+
+func _start_mission(index: int) -> void:
+	career.start(index)
+	announce(Career.TITLES[index]+" - follow the waypoint")
+	update_marker()
+
+func _cancel_mission() -> void:
+	career.cancel()
+	update_marker()
+
+func _service() -> void:
+	announce(career.service())
+	menu.refresh_status()
+
+func announce(value: String) -> void:
+	toast = value
+	toast_time = 5.0
+
+func _toggle_lights() -> void:
+	lights_on = not lights_on
+	car.set_headlights(lights_on)
+	hud.lights_on = lights_on
+
+func _toggle_map() -> void:
+	hud.expanded_map = not hud.expanded_map
+	hud.queue_redraw()
+	hud.fingers.clear()
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+
+func _cycle_weather() -> void:
+	weather = (weather+1)%weather_names.size()
+	menu.weather_label = weather_names[weather]
+	hud.weather = weather
+	var sky_colors: Array[Color] = [Color("6398ca"),Color("c38379"),Color("111d39"),Color("657b87"),Color("b6c3c6")]
+	var horizon_colors: Array[Color] = [Color("dce6e8"),Color("ffbe83"),Color("3c4964"),Color("a2b4b9"),Color("d0d8d7")]
+	var energy: Array[float] = [1.28,0.95,0.16,0.48,0.66]
+	var ambient: Array[float] = [0.48,0.47,0.26,0.60,0.68]
+	var fog: Array[float] = [0.00085,0.0012,0.0014,0.003,0.010]
+	sky_mat.sky_top_color = sky_colors[weather]
+	sky_mat.sky_horizon_color = horizon_colors[weather]
+	sky_mat.ground_horizon_color = horizon_colors[weather]
+	sun.light_energy = energy[weather]
+	sun.light_color = Color("ffb67e") if weather==1 else (Color("9eb9f0") if weather==2 else Color("fff0d7"))
+	sun.rotation_degrees.x = -14.0 if weather==1 else -42.0
+	environment.ambient_light_energy = ambient[weather]
+	environment.fog_light_color = horizon_colors[weather]
+	environment.fog_density = fog[weather]
+	lights_on = weather in [2,3,4]
+	car.set_headlights(lights_on)
+	hud.lights_on = lights_on
+
+func make_marker() -> Node3D:
+	var root := Node3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.28
+	mesh.bottom_radius = 0.28
+	mesh.height = 9.0
+	mesh.radial_segments = 12
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.18,0.8,1.0,0.52)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	instance.material_override = material
+	instance.position.y = 4.5
+	root.add_child(instance)
+	var sign := Label3D.new()
+	sign.text = "CHECKPOINT"
+	sign.font_size = 48
+	sign.pixel_size = 0.024
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.modulate = Color("8cecff")
+	sign.position.y = 10.0
+	root.add_child(sign)
+	root.visible = false
+	return root
+
+func update_marker() -> void:
+	if not is_instance_valid(marker): return
+	marker.visible = career.mission>=0
+	if marker.visible:
+		var point := career.target()
+		marker.position = Vector3(point.x,0.1,point.y)
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_C:
+		if event.physical_keycode == KEY_ESCAPE:
+			if menu.visible: _resume()
+			else: _open_menu()
+		elif event.physical_keycode == KEY_C:
 			_switch_camera()
 		elif event.physical_keycode == KEY_R:
 			_reset_car()
@@ -149,5 +347,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if is_instance_valid(car):
+		if is_instance_valid(car) and save_ready:
 			car.save_progress()
+			career.save()

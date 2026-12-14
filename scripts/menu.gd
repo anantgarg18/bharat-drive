@@ -113,10 +113,14 @@ func rebuild() -> void:
 	if tab==0:
 		content.add_child(make_label("Your city. Your route.",38))
 		content.add_child(make_label("Explore the open world, choose a vehicle or run a delivery job.",20,Color("b8cbdc")))
-		button(content,"FREE DRIVE  /  resume world",func():cancel_requested.emit();resume_requested.emit(),true)
+		button(content,"FREE DRIVE  /  resume world",func():
+			cancel_requested.emit()
+			resume_requested.emit(),true)
 		button(content,"GARAGE  /  7 vehicle classes",func():open_page(1))
 		button(content,"CAREER  /  20 route jobs",func():open_page(2))
-		button(content,"RECOVERY  /  return to starting point",func():reset_requested.emit();resume_requested.emit())
+		button(content,"RECOVERY  /  return to starting point",func():
+			reset_requested.emit()
+			resume_requested.emit())
 		content.add_child(make_label("No Internet required. Progress is saved locally.",16,Color("b8cbdc")))
 	elif tab==1:
 		content.add_child(make_label("Select vehicle and finish",27))
@@ -132,22 +136,32 @@ func rebuild() -> void:
 		var names := ["BLUE","WHITE","RED","BLACK","GOLD","GREEN"]
 		for i in range(names.size()):
 			button(colors,names[i],func(): choose_paint(i),paint==i)
-		button(content,"DRIVE "+Catalog.NAMES[selected],func(): vehicle_requested.emit(selected,paint);resume_requested.emit(),true)
+		button(content,"DRIVE "+Catalog.NAMES[selected],func():
+			vehicle_requested.emit(selected,paint)
+			resume_requested.emit(),true)
 	elif tab==2:
 		content.add_child(make_label("Route jobs  /  %d of 20 completed"%career.completed.size(),27))
 		if career.mission>=0:
 			button(content,"RESUME ACTIVE JOB",func():resume_requested.emit(),true)
-			button(content,"CANCEL JOB",func():cancel_requested.emit();rebuild())
+			button(content,"CANCEL JOB",func():
+				cancel_requested.emit()
+				rebuild())
 		for i in range(Career.TITLES.size()):
 			var suffix := "  DONE" if career.completed.has(i) else ""
-			button(content,"%02d  %s   |   Rs %d%s"%[i+1,Career.TITLES[i],350+i*65,suffix],func():mission_requested.emit(i);resume_requested.emit())
+			button(content,"%02d  %s   |   Rs %d%s"%[i+1,Career.TITLES[i],350+i*65,suffix],func():
+				mission_requested.emit(i)
+				resume_requested.emit())
 	else:
 		content.add_child(make_label("Driving preferences",27))
-		button(content,"WEATHER  /  "+weather_label,func():weather_requested.emit();rebuild())
+		button(content,"WEATHER  /  "+weather_label,func():
+			weather_requested.emit()
+			rebuild())
 		button(content,"CYCLE CAMERA",func():camera_requested.emit())
 		button(content,"CYCLE GRAPHICS  /  Low, Balanced, High",func():quality_requested.emit())
 		button(content,"TOGGLE MANUAL / AUTOMATIC",func():mode_requested.emit())
-		button(content,"ROADSIDE SERVICE  /  Rs 100",func():service_requested.emit();refresh_status())
+		button(content,"ROADSIDE SERVICE  /  Rs 100",func():
+			service_requested.emit()
+			refresh_status())
 		content.add_child(make_label("Touch arrows to steer. Accelerator and brake on the right. Manual: G-/G+. Tap the map to expand it.",17,Color("b8cbdc")))
 
 func choose(index: int) -> void:

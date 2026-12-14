@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, alpha-v03]
 permissions:
   contents: read
 jobs:
@@ -75,6 +75,12 @@ jobs:
           set -euo pipefail
           godot --headless --path . --script res://scripts/test_transmission.gd 2>&1 | tee drivetrain.log
           grep -F "PASS: automatic 300 km/h" drivetrain.log
+      - name: Verify career and vehicle catalog
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://scripts/test_career.gd 2>&1 | tee career.log
+          grep -F "PASS: 20 jobs and seven vehicles" career.log
       - name: Export debug APK
         shell: bash
         run: |
@@ -87,7 +93,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.2
+          name: BharatDrive-Android-v0.3
           path: build/BharatDrive.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -98,4 +104,5 @@ jobs:
             import.log
             smoke.log
             drivetrain.log
+            career.log
           if-no-files-found: ignore
