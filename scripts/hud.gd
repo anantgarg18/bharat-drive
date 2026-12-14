@@ -61,11 +61,11 @@ func layout() -> void:
 	areas = {
 		"menu":Rect2(254,22,125,48),"photo":Rect2(392,22,125,48),"horn":Rect2(28,h-209,112,52),"lights":Rect2(153,h-209,112,52),
 		"left":Rect2(28,h-144,112,112),"right":Rect2(153,h-144,112,112),
-		"brake":Rect2(w-270,h-142,108,110),"gas":Rect2(w-148,h-181,118,149),
+		"brake":Rect2(w-300,h-182,142,150),"gas":Rect2(w-144,h-222,118,190),
 		"camera":Rect2(w-156,22,130,48),"reset":Rect2(w-156,76,130,45),
 		"fps":Rect2(w-156,127,130,44),"quality":Rect2(w-156,177,130,44),
-		"mode":Rect2(w-310,h-240,142,48),"handbrake":Rect2(w-148,h-240,118,48),
-		"down":Rect2(w-310,h-188,68,42),"up":Rect2(w-236,h-188,68,42)
+		"mode":Rect2(w-300,h-310,142,56),"handbrake":Rect2(w-144,h-286,118,54),
+		"down":Rect2(w-300,h-244,67,54),"up":Rect2(w-225,h-244,67,54)
 	}
 	if wheel_mode:
 		areas.erase("left")
