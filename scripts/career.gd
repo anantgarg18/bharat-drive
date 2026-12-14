@@ -27,7 +27,7 @@ var mission := -1
 var stage := 0
 var elapsed := 0.0
 var best_speed := 0.0
-var wheel_control := false
+var wheel_control := true
 var weather := 0
 var quality := 1
 var fps_cap := 30
@@ -136,7 +136,7 @@ func restore() -> void:
 	mission = clampi(int(data.get("mission",-1)),-1,TITLES.size()-1)
 	stage = 0 if mission<0 else clampi(int(data.get("stage",0)),0,route(mission).size()-1)
 	elapsed = maxf(0.0,float(data.get("elapsed",0.0)))
-	wheel_control = bool(data.get("wheel_control",false))
+	wheel_control = bool(data.get("wheel_control",true))
 	weather = clampi(int(data.get("weather",0)),0,4)
 	quality = clampi(int(data.get("quality",1)),0,2)
 	fps_cap = 60 if int(data.get("fps_cap",30))==60 else 30
