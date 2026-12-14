@@ -178,6 +178,24 @@ func run_test() -> void:
 		push_error("No valid simulated sidewalk paths")
 		quit(1)
 		return
+	var wall:=StaticBody3D.new()
+	wall.collision_layer=1
+	var block:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=Vector3(4,4,0.5)
+	block.shape=box
+	wall.add_child(block)
+	root.add_child(wall)
+	wall.position=Vector3(0,100,2)
+	await physics_frame
+	await physics_frame
+	var clipped: Vector3=game.camera_clearance(Vector3(0,100,0),Vector3(0,100,5))
+	if clipped.z>=2.0:
+		push_error("Camera obstruction test failed")
+		quit(1)
+		return
+	wall.queue_free()
+	print("PASS: camera obstruction avoidance")
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
 	game.queue_free()
