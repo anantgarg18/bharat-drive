@@ -30,6 +30,12 @@ var brick_mesh: BoxMesh
 var plaster_mesh: BoxMesh
 var facade_colors: Array[Material]=[]
 var road_instances: Array[Transform3D]=[]
+var awning_mesh: BoxMesh
+var ac_mesh: BoxMesh
+var sign_mesh: BoxMesh
+var warm_window_mesh: BoxMesh
+var night_materials: Array[StandardMaterial3D]=[]
+var active_weather:=0
 
 func _ready() -> void:
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg","road",4.0)
@@ -39,6 +45,15 @@ func _ready() -> void:
 	sidewalk_mesh = make_mesh(Color("b5afa5"),"res://assets/realism/paving_color.jpg" if ResourceLoader.exists("res://assets/realism/paving_color.jpg") else "res://assets/paving.png","paving",2.0)
 	bark_mesh = make_mesh(Color("675341"),"","",1)
 	glass_mesh = make_mesh(Color("394c55"),"","",1)
+	awning_mesh=make_mesh(Color("824d37"),"","",1)
+	ac_mesh=make_mesh(Color("858986"),"","",1)
+	sign_mesh=make_mesh(Color("284d55"),"","",1)
+	warm_window_mesh=make_mesh(Color("574f41"),"","",1)
+	var wm:=warm_window_mesh.material as StandardMaterial3D
+	wm.emission_enabled=true
+	wm.emission=Color("ffc97d")
+	wm.emission_energy_multiplier=0.0
+	night_materials.append(wm)
 	var gm := glass_mesh.material as StandardMaterial3D
 	gm.roughness=0.18
 	gm.metallic=0.45
@@ -191,6 +206,11 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var shops: Array[Transform3D]=[]
 	var carts: Array[Transform3D]=[]
 	var windows: Array[Transform3D]=[]
+	var warm_windows: Array[Transform3D]=[]
+	var awnings: Array[Transform3D]=[]
+	var conditioners: Array[Transform3D]=[]
+	var named_roads: Dictionary={}
+	var curb_breaks: Array[Transform3D]=[]
 	var frames: Array[Transform3D]=[]
 	var trims: Array[Transform3D]=[]
 	var masses: Array[Transform3D]=[]
@@ -212,11 +232,14 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		if length<0.2:continue
 		var yaw:=atan2(direction.x,direction.z)
 		var width:=float(r[4])
+		var road_type:=String(r[6]) if r.size()>6 else ""
+		var road_name:=String(r[7]) if r.size()>7 else ""
+		var lanes:=clampi(int(r[8]),1,8) if r.size()>8 else 2
 		var center:=(a+b)*0.5
 		var basis:=Basis(Vector3.UP,yaw)
 		roads.append(Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length+0.35)),center))
 		var side_dir:=Vector3(-direction.z,0,direction.x)
-		if width>=5.0:
+		if width>=5.0 and not road_type.contains("motorway") and not road_type.contains("link"):
 			for side in [-1.0,1.0]:
 				var sign_side:=float(side)
 				var p:=center+side_dir*sign_side*(width*0.5+0.8)+Vector3(0,0.07,0)
@@ -248,9 +271,15 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			var count:=maxi(1,int(length/8.0))
 			for i in range(count):
 				var p:=a.lerp(b,(float(i)+0.5)/float(count))
-				lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.12,0.008,minf(3.0,length*0.5))),p+Vector3(0,0.036,0)))
+				for lane in range(1,lanes):
+					var lane_offset:=width*float(lane)/float(lanes)-width*0.5
+					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.12,0.008,minf(3.0,length*0.5))),p+side_dir*lane_offset+Vector3(0,0.036,0)))
 			for side in [-1.0,1.0]:
 				lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,length)),center+side_dir*float(side)*(width*0.5-0.35)+Vector3(0,0.037,0)))
+		if road_name!="" and not named_roads.has(road_name) and named_roads.size()<8 and length>12.0 and center.distance_to(origin)<200.0:
+			named_roads[road_name]=true
+			var sign_pos:=center+side_dir*(width*0.5+1.5)
+			make_road_sign(root,road_name,sign_pos,yaw)
 	var obstacles:=StaticBody3D.new()
 	obstacles.collision_layer=1
 	obstacles.collision_mask=0
@@ -282,8 +311,15 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 						var x:=(float(col)+0.5)*size.x/float(columns)-size.x*0.5
 						var local:=Vector3(x,0,float(side)*(size.z*0.5+0.035))
 						var base:=Vector3(p.x,y,p.z)+basis*local
-						windows.append(Transform3D(basis*Basis.from_scale(Vector3(minf(1.45,size.x/float(columns)*0.65),1.25,0.055)),base))
+						var wt:=Transform3D(basis*Basis.from_scale(Vector3(minf(1.45,size.x/float(columns)*0.65),1.25,0.055)),base)
+						if posmod(int(base.x+base.z)+floor+col,5)==0:warm_windows.append(wt)
+						else:windows.append(wt)
+						if floor>0 and posmod(int(base.x+base.z)+col,4)==0:
+							conditioners.append(Transform3D(basis*Basis.from_scale(Vector3(0.72,0.46,0.32)),base+basis*Vector3(0,-0.42,float(side)*0.25)))
 						trims.append(Transform3D(basis*Basis.from_scale(Vector3(1.65,0.12,0.25)),base+Vector3(0,-0.73,0)))
+				if floor==0 and size.x>5.0 and posmod(int(p.x+p.z),3)==0:
+					var front:=basis*Vector3(0,0,size.z*0.5+0.62)
+					awnings.append(Transform3D(basis*Basis.from_scale(Vector3(size.x*0.75,0.16,1.25)),Vector3(p.x,2.65,p.z)+front))
 				if floor>0 and posmod(int(p.x),3)==0:
 					var offset:=basis*Vector3(0,0,size.z*0.5+0.55)
 					trims.append(Transform3D(basis*Basis.from_scale(Vector3(size.x*0.82,0.18,1.15)),Vector3(p.x,y-0.85,p.z)+offset))
@@ -308,6 +344,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,bark_mesh,trunks,false)
 	batch(root,foliage_mesh,trees,true)
 	batch(root,glass_mesh,windows,false)
+	batch(root,warm_window_mesh,warm_windows,false)
+	batch(root,awning_mesh,awnings,true)
+	batch(root,ac_mesh,conditioners,true)
 	batch(root,trim_mesh,trims,true)
 	batch(root,metal_mesh,frames,true)
 	for t in data.get("trees",[]):
@@ -355,3 +394,35 @@ func land_surfaces(root: Node3D,data: Dictionary) -> void:
 		var mat: Material=grass_mesh.material if int(area[0])==0 else (road_mesh.material if int(area[0])==1 else water_mesh.material)
 		commit_surface(root,st,mat)
 		rendered_land+=1
+
+func make_road_sign(root: Node3D,name: String,point: Vector3,yaw: float) -> void:
+	var pole:=MeshInstance3D.new()
+	var cylinder:=CylinderMesh.new()
+	cylinder.top_radius=0.065
+	cylinder.bottom_radius=0.065
+	cylinder.height=2.6
+	cylinder.radial_segments=8
+	pole.mesh=cylinder
+	pole.material_override=metal_mesh.material
+	pole.position=point+Vector3(0,1.3,0)
+	root.add_child(pole)
+	var board:=MeshInstance3D.new()
+	var mesh:=BoxMesh.new()
+	mesh.size=Vector3(2.2,0.46,0.10)
+	board.mesh=mesh
+	board.material_override=sign_mesh.material
+	board.position=point+Vector3(0,2.56,0)
+	board.rotation.y=yaw
+	root.add_child(board)
+	var label:=Label3D.new()
+	label.text=name.left(35)
+	label.font_size=44
+	label.pixel_size=0.0038
+	label.outline_size=0
+	label.modulate=Color("eaf0e7")
+	label.position=Vector3(0,0,0.056)
+	board.add_child(label)
+
+func apply_weather(index: int) -> void:
+	active_weather=index
+	for mat in night_materials:mat.emission_energy_multiplier=1.25 if index==2 else (0.15 if index==1 else 0.0)

@@ -44,3 +44,5 @@ Build step decodes meshopt and dequantizes optional tevy assets with glTF Transf
 
 ## City realism v0.7
 OSM mapped parks, water, parking areas and tree points (where data exists), varied CC0 wall materials, populated road spawn near the real Malviya Nagar destination, local graph-following traffic up to 24 cars, start-at-place search, auto reroute, day/sunset/night/rain appearance, four cameras, and corrected concept-car material overrides. No actual facade photographs or exact photogrammetric city reconstruction; illustrative street props, approximate weather and simple AI. Existing 50 career jobs, 24 vehicles and independent Free Mode preserved. Compatibility renderer remains default for broad Android compatibility; no GTA-quality claim.
+
+Street detail pass: source road names displayed on generated signboards, lane count used for road markings where tagged, approximate shop awnings, air-conditioning units, warm night windows, weather-linked appearance, rain overlay and orbit photo mode. These are generated artistic details, not proof of actual on-site appearance.

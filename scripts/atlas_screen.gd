@@ -24,12 +24,17 @@ func _ready() -> void:
 func layout() -> void:
 	var h := size.y
 	var w := size.x
-	buttons = {"left":Rect2(24,h-138,108,110),"right":Rect2(144,h-138,108,110),"gas":Rect2(w-141,h-165,112,137),"brake":Rect2(w-264,h-138,110,110),"search":Rect2(24,22,260,54),"garage":Rect2(w-300,22,130,54),"menu":Rect2(w-157,22,130,54),"camera":Rect2(w-157,88,130,46),"reset":Rect2(w-157,146,130,46),"map":Rect2(24,284,180,43),"gearup":Rect2(w-141,h-224,112,46),"geardown":Rect2(w-264,h-224,110,46)}
+	buttons = {"left":Rect2(24,h-138,108,110),"right":Rect2(144,h-138,108,110),"gas":Rect2(w-141,h-165,112,137),"brake":Rect2(w-264,h-138,110,110),"search":Rect2(24,22,260,54),"garage":Rect2(w-300,22,130,54),"menu":Rect2(w-157,22,130,54),"camera":Rect2(w-157,88,130,46),"reset":Rect2(w-157,146,130,46),"photo":Rect2(w-157,204,130,46),"map":Rect2(24,284,180,43),"gearup":Rect2(w-141,h-224,112,46),"geardown":Rect2(w-264,h-224,110,46)}
 	queue_redraw()
 
 func held(key: String) -> bool:return key in fingers.values()
 
 func touch(index: int,pos: Vector2) -> void:
+	if game.photo_mode:
+		if pos.x<size.x*0.30:game.orbit_photo(-PI/9.0)
+		elif pos.x>size.x*0.70:game.orbit_photo(PI/9.0)
+		else:game.toggle_photo()
+		return
 	for k in buttons:
 		if not buttons[k].has_point(pos):continue
 		match k:
@@ -38,6 +43,7 @@ func touch(index: int,pos: Vector2) -> void:
 			"menu":open_settings()
 			"camera":game.toggle_camera()
 			"reset":game.reset_to_road()
+			"photo":game.toggle_photo()
 			"map":
 				if game.route.is_empty():open_search()
 				else:open_route_map()
@@ -74,9 +80,18 @@ func card(r: Rect2,col: Color) -> void:
 
 func _draw() -> void:
 	if not game.loaded or panel_open:return
+	if game.photo_mode:
+		label_at(Vector2(24,32),"PHOTO  /  Tap sides to orbit, centre to exit",17,Color(1,1,1,0.8))
+		return
+	if game.weather==3:
+		for i in range(70):
+			var phase:=float(Time.get_ticks_msec())*0.001
+			var x:=fposmod(float(i)*193.0+phase*145.0,size.x+40.0)
+			var y:=fposmod(float(i)*79.0+phase*620.0,size.y+40.0)
+			draw_line(Vector2(x,y),Vector2(x-8,y+22),Color(0.72,0.81,0.89,0.26),1.1,true)
 	var bg := Color(0.035,0.065,0.09,0.90)
 	var accent := Color("8ed7ff")
-	var text := {"left":"<","right":">","gas":"ACCEL","brake":"BRAKE","search":"Search real places","garage":"GARAGE","menu":"MENU","camera":"CAMERA","reset":"RECOVER","map":"ROUTE MAP","gearup":"G+","geardown":"G-"}
+	var text := {"left":"<","right":">","gas":"ACCEL","brake":"BRAKE","search":"Search real places","garage":"GARAGE","menu":"MENU","camera":"CAMERA","reset":"RECOVER","photo":"PHOTO","map":"ROUTE MAP","gearup":"G+","geardown":"G-"}
 	for key in buttons:
 		if key in ["gearup","geardown"] and game.car.transmission.automatic:continue
 		var r: Rect2=buttons[key]

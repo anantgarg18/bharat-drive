@@ -27,6 +27,9 @@ func run_test() -> void:
 		return
 	for i in range(4):game.cycle_weather()
 	for i in range(4):game.toggle_camera()
+	game.toggle_photo()
+	game.orbit_photo(0.3)
+	game.toggle_photo()
 	print("PASS: real footprint rendering and atlas scene, ",game.world.rendered_buildings," buildings in loaded chunks")
 	print("ASSET CHECK: tree=",game.world.tree_parts.size()," lamp=",game.world.lamp_parts.size()," shop=",game.world.shop_parts.size()," cart=",game.world.cart_parts.size()," car=",ResourceLoader.exists("res://assets/realism/CarConcept.glb"))
 	game.queue_free()

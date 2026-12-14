@@ -84,6 +84,7 @@ def main():
         key=(name.casefold(),round(p[0]/100),round(p[1]/100))
         if key not in names:
             names.add(key);places.append([name,*p,kind])
+            if kind!='Road':tile(p[0],p[1]).setdefault('pois',[]).append([name,*p,kind])
     for way in roads['elements']:
         t=way.get('tags',{});geom=way.get('geometry',[]);nid=way.get('nodes',[])
         if t.get('access') in ('no','private') or t.get('motor_vehicle') in ('no','private') or len(geom)!=len(nid):continue
@@ -110,7 +111,7 @@ def main():
             for k in range(count):
                 f=k/count;h=(k+1)/count
                 p=[x+(u-x)*f,z+(v-z)*f,x+(u-x)*h,z+(v-z)*h,width]
-                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ])
+                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ,str(t.get('name','')),int(t.get('lanes','2')) if str(t.get('lanes','2')).isdigit() else 2])
         if t.get('name') and ids2:add_place(t['name'],nodes[ids2[len(ids2)//2]],'Road')
     for obj in places_raw['elements']:
         t=obj.get('tags',{});p=obj.get('center',obj)

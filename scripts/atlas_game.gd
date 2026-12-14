@@ -12,6 +12,8 @@ var traffic_level:=1
 var route_target:=Vector2.ZERO
 var reroute_elapsed:=0.0
 var cockpit_visible:=false
+var photo_mode:=false
+var photo_angle:=0.0
 var atlas := Atlas.new()
 var car: Driver
 var world: World
@@ -108,7 +110,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
-	if screen.panel_open:return
+	if screen.panel_open or photo_mode:return
 	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"))
 	world.update_around(car.position)
 	traffic.tick(delta)
@@ -165,6 +167,28 @@ func toggle_camera() -> void:
 	car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
 	update_camera(1.0)
 
+func toggle_photo() -> void:
+	photo_mode=not photo_mode
+	screen.fingers.clear()
+	car.speed=0.0
+	car.velocity=Vector3.ZERO
+	if photo_mode:
+		photo_angle=0.0
+		car.set_cockpit(false)
+		orbit_photo(0.0)
+	else:
+		car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
+		update_camera(1.0)
+	screen.queue_redraw()
+
+func orbit_photo(amount: float) -> void:
+	if not photo_mode:return
+	photo_angle+=amount
+	var angle:=car.rotation.y+photo_angle
+	var radius:=maxf(5.0,Catalog.SIZES[car.model].z*1.35)
+	camera.global_position=car.global_position+Vector3(sin(angle)*radius,2.1,cos(angle)*radius)
+	camera.look_at(car.global_position+Vector3(0,0.85,0),Vector3.UP)
+
 func toggle_traffic() -> void:
 	traffic_level=(traffic_level+1)%4
 	traffic.set_density([0,16,24,8][traffic_level])
@@ -183,6 +207,7 @@ func cycle_weather() -> void:
 	light.light_color=Color("ffc28f") if weather==1 else (Color("a3b8e4") if weather==2 else Color("fff0d4"))
 	light.rotation_degrees.x=-13.0 if weather==1 else -36.0
 	car.set_headlights(weather>=2)
+	world.apply_weather(weather)
 	var road:=world.road_mesh.material as StandardMaterial3D
 	road.roughness=0.42 if weather==3 else 0.86
 	road.albedo_color=Color("737b80") if weather==3 else Color("969897")
@@ -250,4 +275,8 @@ func capture() -> void:
 		update_camera(1.0)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-sunset.png")
+		cycle_weather()
+		await get_tree().create_timer(0.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-night.png")
 	get_tree().quit()
