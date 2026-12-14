@@ -102,7 +102,7 @@ def car_model():
         return [str(target)]
     except Exception as e:print("OPTIONAL CAR UNAVAILABLE",e);return []
 channels=[("color",["diff","diffuse"]),("normal",["nor_gl","normal_gl"]),("rough",["rough","roughness"])]
-tasks=[lambda:material("asphalt_02","road",channels[1:]),lambda:material("concrete_wall_001","concrete",channels[1:]),lambda:material("concrete_pavement_02","paving",channels),lambda:material("brown_mud_02","ground",channels[:1]),sky,lambda:tevy("strangler-fig","tree",1),lambda:tevy("street-lamp","lamp",0),lambda:tevy("housing-facade-shop","shopfront",0),lambda:tevy("hot-dog-cart","foodcart",1),car_model]
+tasks=[lambda:material("wall_bricks_plaster","brick",channels[:2]),lambda:material("plaster_brick_pattern","plaster",channels[:2]),lambda:material("asphalt_02","road",channels[1:]),lambda:material("concrete_wall_001","concrete",channels[1:]),lambda:material("concrete_pavement_02","paving",channels),lambda:material("brown_mud_02","ground",channels[:1]),sky,lambda:tevy("strangler-fig","tree",1),lambda:tevy("street-lamp","lamp",0),lambda:tevy("housing-facade-shop","shopfront",0),lambda:tevy("hot-dog-cart","foodcart",1),car_model]
 with ThreadPoolExecutor(max_workers=6) as pool:
     files=[p for group in pool.map(lambda f:f(),tasks) for p in group]
 (root/"manifest.json").write_text(json.dumps({"license":"Poly Haven and tevy assets CC0; CarConcept CC BY 4.0, Eric Chadwick / Darmstadt Graphics Group GmbH; source https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept; Khronos marks subject to separate trademark policy","files":files},indent=2))

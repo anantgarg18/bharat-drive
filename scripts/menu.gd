@@ -278,7 +278,7 @@ func garage_preview(parent: Control) -> void:
 	Art.fleet(car,selected,Catalog.PAINTS[paint])
 	var cam := Camera3D.new()
 	root.add_child(cam)
-	cam.position = Vector3(dimensions.z*1.12,dimensions.y+dimensions.z*0.26,dimensions.z*1.27)
+	cam.position = Vector3(dimensions.z*0.88,dimensions.y+dimensions.z*0.22,-dimensions.z*0.95)
 	cam.look_at(Vector3(0,dimensions.y*0.44,0),Vector3.UP)
-	cam.fov = 42.0
+	cam.fov = 35.0
 	cam.make_current()

@@ -21,6 +21,12 @@ func run_test() -> void:
 	if game.route.is_empty():
 		quit(1)
 		return
+	game.traffic.tick(0.6)
+	if game.traffic.cars.size()!=24:
+		quit(1)
+		return
+	for i in range(4):game.cycle_weather()
+	for i in range(4):game.toggle_camera()
 	print("PASS: real footprint rendering and atlas scene, ",game.world.rendered_buildings," buildings in loaded chunks")
 	print("ASSET CHECK: tree=",game.world.tree_parts.size()," lamp=",game.world.lamp_parts.size()," shop=",game.world.shop_parts.size()," cart=",game.world.cart_parts.size()," car=",ResourceLoader.exists("res://assets/realism/CarConcept.glb"))
 	game.queue_free()

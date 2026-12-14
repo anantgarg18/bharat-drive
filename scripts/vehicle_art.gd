@@ -360,16 +360,28 @@ static func model_bounds(node: Node3D,parent_transform: Transform3D,boxes: Array
 
 static func adapt_meshes(node: Node3D,paint: Color) -> void:
 	if node is MeshInstance3D and node.mesh!=null:
+		var name_lower:=String(node.name).to_lower()
 		for i in range(node.mesh.get_surface_count()):
 			var source: Material=node.mesh.surface_get_material(i)
-			if source is StandardMaterial3D and source.resource_name.to_lower().contains("paint"):
-				var m:=source.duplicate() as StandardMaterial3D
-				m.albedo_color=paint
-				m.metallic=0.55
-				m.roughness=0.19
-				m.clearcoat_enabled=true
-				m.clearcoat=0.85
-				node.set_surface_override_material(i,m)
+			if not source is StandardMaterial3D:continue
+			var material_name:=source.resource_name.to_lower()
+			var is_paint:=material_name.contains("paint") or name_lower.contains("color1") or name_lower.contains("bodyhood") or name_lower.contains("bodyroofpanel") or name_lower.contains("bodypanels") or name_lower.contains("bodyrearpanels") or name_lower.contains("bodypillars")
+			var is_window:=(name_lower.contains("window") or name_lower.contains("windshield")) and not name_lower.contains("gasket") and not name_lower.contains("wiper")
+			if is_window:
+				var glass:=mat(Color(0.12,0.18,0.22,0.36),0.26,0.08)
+				glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+				glass.cull_mode=BaseMaterial3D.CULL_DISABLED
+				node.set_surface_override_material(i,glass)
+			elif is_paint and not name_lower.contains("interior"):
+				# Replace noisy baked normal/metal maps on painted panels, retain original geometry.
+				var finish:=mat(paint,0.32,0.22)
+				finish.clearcoat_enabled=false
+				finish.metallic_specular=0.37
+				node.set_surface_override_material(i,finish)
+			elif name_lower.contains("rim"):
+				node.set_surface_override_material(i,mat(Color("9ca5a9"),0.33,0.55))
+			elif name_lower.contains("tire") or name_lower.contains("tyre"):
+				node.set_surface_override_material(i,mat(Color("1c1e20"),0.92))
 	for child in node.get_children():
 		if child is Node3D:adapt_meshes(child,paint)
 

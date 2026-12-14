@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07]
 permissions:
   contents: read
 jobs:
@@ -146,7 +146,7 @@ jobs:
         shell: bash
         run: |
           export LIBGL_ALWAYS_SOFTWARE=1
-          timeout 180s xvfb-run -a godot --path . --resolution 1280x720 res://atlas.tscn -- --atlas-preview 2>&1 | tee atlas-preview.log
+          timeout 240s xvfb-run -a godot --path . --resolution 1280x720 res://atlas.tscn -- --atlas-preview 2>&1 | tee atlas-preview.log
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -169,7 +169,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.6
+          name: BharatDrive-Android-v0.7
           path: build/BharatDrive.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

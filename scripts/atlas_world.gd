@@ -23,12 +23,19 @@ var shop_parts: Array = []
 var cart_parts: Array = []
 var details := true
 var rendered_buildings := 0
+var rendered_land := 0
+var grass_mesh: BoxMesh
+var water_mesh: BoxMesh
+var brick_mesh: BoxMesh
+var plaster_mesh: BoxMesh
+var facade_colors: Array[Material]=[]
+var road_instances: Array[Transform3D]=[]
 
 func _ready() -> void:
-	road_mesh = make_mesh(Color("a9a9a6"),"res://assets/atlas_asphalt_4k.jpg","road",4.0)
-	wall_mesh = make_mesh(Color("c9c1b1"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
-	alt_wall_mesh = make_mesh(Color("c4b49d"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
-	roof_mesh = make_mesh(Color("8a8275"),"res://assets/stone.png","",5.0)
+	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg","road",4.0)
+	wall_mesh = make_mesh(Color("ada79b"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
+	alt_wall_mesh = make_mesh(Color("a99c87"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
+	roof_mesh = make_mesh(Color("82786e"),"res://assets/stone.png","",5.0)
 	sidewalk_mesh = make_mesh(Color("b5afa5"),"res://assets/realism/paving_color.jpg" if ResourceLoader.exists("res://assets/realism/paving_color.jpg") else "res://assets/paving.png","paving",2.0)
 	bark_mesh = make_mesh(Color("675341"),"","",1)
 	glass_mesh = make_mesh(Color("394c55"),"","",1)
@@ -38,7 +45,13 @@ func _ready() -> void:
 	trim_mesh=make_mesh(Color("d4c7b5"),"","",1)
 	metal_mesh=make_mesh(Color("676967"),"","",1)
 	(metal_mesh.material as StandardMaterial3D).metallic=0.35
-	line_mesh = make_mesh(Color("e1d9bf"),"","",1)
+	line_mesh = make_mesh(Color("d9d4c6"),"","",1)
+	grass_mesh=make_mesh(Color("6d8252"),"res://assets/ground.png","",5.0)
+	water_mesh=make_mesh(Color("466e76"),"","",1)
+	(water_mesh.material as StandardMaterial3D).roughness=0.28
+	brick_mesh=make_mesh(Color("a99783"),"res://assets/realism/brick_color.jpg","brick",3.0)
+	plaster_mesh=make_mesh(Color("b7ad9b"),"res://assets/realism/plaster_color.jpg","plaster",3.0)
+	for m in [wall_mesh.material,alt_wall_mesh.material,brick_mesh.material,plaster_mesh.material]:facade_colors.append(m)
 	foliage_mesh = SphereMesh.new()
 	foliage_mesh.radial_segments=20
 	foliage_mesh.rings=10
@@ -62,7 +75,7 @@ func make_mesh(tint: Color,tex: String,kind: String,metres: float) -> BoxMesh:
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=tint
 	mat.roughness=0.86
-	if kind=="concrete": mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	if kind in ["concrete","brick","plaster"]: mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	if tex!="" and ResourceLoader.exists(tex):
 		mat.albedo_texture=load(tex) as Texture2D
 		mat.uv1_triplanar=true
@@ -74,7 +87,7 @@ func make_mesh(tint: Color,tex: String,kind: String,metres: float) -> BoxMesh:
 		if kind!="" and ResourceLoader.exists(normal):
 			mat.normal_enabled=true
 			mat.normal_texture=load(normal) as Texture2D
-			mat.normal_scale=0.65
+			mat.normal_scale=0.28
 		if kind!="" and ResourceLoader.exists(rough):
 			mat.roughness_texture=load(rough) as Texture2D
 	var m:=BoxMesh.new()
@@ -181,10 +194,15 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var frames: Array[Transform3D]=[]
 	var trims: Array[Transform3D]=[]
 	var masses: Array[Transform3D]=[]
-	var walls:=SurfaceTool.new()
+	var wall_groups: Array[SurfaceTool]=[]
+	var wall_counts: Array[int]=[0,0,0,0]
+	for i in range(4):
+		var surface:=SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		wall_groups.append(surface)
 	var roofs:=SurfaceTool.new()
-	walls.begin(Mesh.PRIMITIVE_TRIANGLES)
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	land_surfaces(root,data)
 	var has_geometry:=false
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
@@ -205,10 +223,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,length+0.2)),p))
 				var kerb:=p-side_dir*sign_side*0.74+Vector3(0,0.065,0)
 				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,length+0.2)),kerb))
-				if length>14.0 and posmod(int(center.x+center.z),7)==0:
+				if length>10.0 and posmod(int(center.x+center.z),4)==0:
 					var tree_pos:=center+side_dir*sign_side*(width*0.5+2.3)
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if not tree_parts.is_empty() and scanned_trees.size()<18 and tree_pos.distance_to(origin)<220.0:
+					if not tree_parts.is_empty() and scanned_trees.size()<32 and tree_pos.distance_to(origin)<330.0:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
 					else:
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
@@ -242,16 +260,19 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var p:=Vector3(float(b[0]),size.y*0.5,float(b[1]))
 		var angle:=float(b[5]) if b.size()>5 else 0.0
 		var basis:=Basis(Vector3.UP,angle)
-		if footprint(walls,roofs,b,p,size.y):
+		var group:=posmod(int(p.x+p.z),4)
+		if b.size()>8 and String(b[8]).contains("brick"):group=2
+		if footprint(wall_groups[group],roofs,b,p,size.y):
 			has_geometry=true
+			wall_counts[group]+=1
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Approximate windows and balconies only on near geometry, not surveyed facade details.
-		if p.distance_to(origin)<180.0 and size.x>4.5 and size.z>4.5:
+		if p.distance_to(origin)<230.0 and size.x>4.5 and size.z>4.5:
 			if size.x>6.0 and size.y>6.0 and shops.size()<12 and posmod(int(p.x+p.z),7)==0:
 				var base:=Vector3(p.x,0,p.z)+basis*Vector3(0,0,size.z*0.5+0.6)
 				shops.append(Transform3D(basis,base))
-			var columns:=clampi(int(size.x/3.0),1,12)
+			var columns:=clampi(int(size.x/2.6),1,12)
 			var floors:=clampi(int(size.y/3.0),1,10)
 			for floor in range(floors):
 				var y:=1.65+float(floor)*3.0
@@ -276,12 +297,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			collider.rotation.y=angle
 			obstacles.add_child(collider)
 	if has_geometry:
-		for pair in [[walls,wall_mesh.material],[roofs,roof_mesh.material]]:
-			var st: SurfaceTool=pair[0]
-			st.set_material(pair[1])
-			var node:=MeshInstance3D.new()
-			node.mesh=st.commit()
-			root.add_child(node)
+		for i in range(4):
+			if wall_counts[i]>0:commit_surface(root,wall_groups[i],facade_colors[i])
+		commit_surface(root,roofs,roof_mesh.material)
 		rendered_buildings+=data["b"].size()
 	batch(root,road_mesh,roads,false)
 	batch(root,line_mesh,lines,false)
@@ -292,6 +310,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,glass_mesh,windows,false)
 	batch(root,trim_mesh,trims,true)
 	batch(root,metal_mesh,frames,true)
+	for t in data.get("trees",[]):
+		var tp:=Vector3(float(t[0]),0,float(t[1]))
+		if not tree_parts.is_empty() and scanned_trees.size()<60:
+			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
 	instance_parts(root,tree_parts,scanned_trees)
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
@@ -310,3 +332,26 @@ func batch(root: Node3D,mesh: Mesh,transforms: Array[Transform3D],shadow: bool,m
 	if material!=null:node.material_override=material
 	if not shadow:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(node)
+
+func commit_surface(root: Node3D,st: SurfaceTool,material: Material) -> void:
+	st.set_material(material)
+	var node:=MeshInstance3D.new()
+	node.mesh=st.commit()
+	root.add_child(node)
+
+func land_surfaces(root: Node3D,data: Dictionary) -> void:
+	for area in data.get("land",[]):
+		var ring:=PackedVector2Array()
+		for p in area[1]:ring.append(Vector2(float(p[0]),float(p[1])))
+		if ring.size()<3:continue
+		if Geometry2D.is_polygon_clockwise(ring):ring.reverse()
+		var idx:=Geometry2D.triangulate_polygon(ring)
+		if idx.is_empty():continue
+		var st:=SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in idx:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(ring[i].x,-0.035,ring[i].y))
+		var mat: Material=grass_mesh.material if int(area[0])==0 else (road_mesh.material if int(area[0])==1 else water_mesh.material)
+		commit_surface(root,st,mat)
+		rendered_land+=1

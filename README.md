@@ -41,3 +41,6 @@ Mobile-friendly CC0 tevy glTF models (https://tevy.dev/models): strangler fig LO
 CI now explicitly instantiates the real-world scene, asserts footprint mesh generation, tests route selection and records imported model availability. Previous smoke tests did not directly instantiate Real NCR.
 
 Build step decodes meshopt and dequantizes optional tevy assets with glTF Transform before Godot import. Conversion failures explicitly remove the affected prop and leave a documented fallback.
+
+## City realism v0.7
+OSM mapped parks, water, parking areas and tree points (where data exists), varied CC0 wall materials, populated road spawn near the real Malviya Nagar destination, local graph-following traffic up to 24 cars, start-at-place search, auto reroute, day/sunset/night/rain appearance, four cameras, and corrected concept-car material overrides. No actual facade photographs or exact photogrammetric city reconstruction; illustrative street props, approximate weather and simple AI. Existing 50 career jobs, 24 vehicles and independent Free Mode preserved. Compatibility renderer remains default for broad Android compatibility; no GTA-quality claim.

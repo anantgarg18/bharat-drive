@@ -6,6 +6,7 @@ var panel_open := false
 var fingers: Dictionary = {}
 var buttons: Dictionary = {}
 var notice := ""
+var spawn_search:=false
 var overlay: PanelContainer
 var body: VBoxContainer
 var query: LineEdit
@@ -220,7 +221,11 @@ func refresh_search(value: String) -> void:
 	if hits.is_empty():
 		results.add_child(make_label("Search a mapped place. Unmapped destinations are not available.",18))
 	for p in hits:
-		add_button(results,str(p[0])+"  /  "+str(p[3]),func():game.set_destination(p))
+		var row:=HBoxContainer.new()
+		results.add_child(row)
+		add_button(row,str(p[0])+"  /  "+str(p[3]),func():game.set_destination(p))
+		var spawn:=add_button(row,"START HERE",func():game.spawn_place(p))
+		spawn.size_flags_horizontal=Control.SIZE_SHRINK_END
 
 func open_route_map() -> void:
 	begin_panel("Your route")
@@ -259,6 +264,12 @@ func open_settings() -> void:
 	add_button(body,"Gear down",func():game.car.transmission.shift(-1,0.0))
 	add_button(body,"Graphics / "+["LOW","BALANCED","HIGH"][game.quality],func():
 		game.toggle_quality()
+		open_settings())
+	add_button(body,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
+		game.toggle_traffic()
+		open_settings())
+	add_button(body,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
+		game.cycle_weather()
 		open_settings())
 	add_button(body,"Clear navigation",func():
 		game.route.clear()

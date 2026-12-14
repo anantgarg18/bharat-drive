@@ -60,3 +60,33 @@ func route(from: Vector2,to: Vector2) -> PackedVector2Array:
 func nearest(point: Vector2) -> Vector2:
 	var id := graph.get_closest_point(point)
 	return graph.get_point_position(id) if id>=0 else Vector2.ZERO
+
+# Select a connected road segment near the real destination with mapped urban density.
+func scenic_spawn(point: Vector2,radius: float) -> Vector2:
+	var best:=point
+	var score:=-1.0
+	var local_buildings: Array=[]
+	var tile:=Vector2i(floori(point.x/400),floori(point.y/400))
+	for x in range(tile.x-2,tile.x+3):
+		for z in range(tile.y-2,tile.y+3):
+			var key:="%d,%d"%[x,z]
+			if tiles.has(key):local_buildings.append_array(tiles[key]["b"])
+	for x in range(tile.x-2,tile.x+3):
+		for z in range(tile.y-2,tile.y+3):
+			var key:="%d,%d"%[x,z]
+			if not tiles.has(key):continue
+			for r in tiles[key]["r"]:
+				var p:=Vector2((float(r[0])+float(r[2]))*0.5,(float(r[1])+float(r[3]))*0.5)
+				if p.distance_to(point)>radius or float(r[4])<5.0:continue
+				if Vector2(float(r[0]),float(r[1])).distance_to(Vector2(float(r[2]),float(r[3])))<9.0:continue
+				var count:=0
+				for b in local_buildings:
+					var bp:=Vector2(float(b[0]),float(b[1]))
+					if bp.distance_squared_to(p)<6400.0:count+=1
+				var value:=float(count)-p.distance_to(point)*0.008
+				if value>score:
+					var id:=graph.get_closest_point(p)
+					if id>=0 and not graph.get_point_connections(id).is_empty():
+						score=value
+						best=graph.get_point_position(id)
+	return best

@@ -4,6 +4,14 @@ const World = preload("res://scripts/atlas_world.gd")
 const Driver = preload("res://scripts/driver.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Screen = preload("res://scripts/atlas_screen.gd")
+const LocalTraffic=preload("res://scripts/atlas_traffic.gd")
+var traffic: LocalTraffic
+var environment: Environment
+var weather:=0
+var traffic_level:=1
+var route_target:=Vector2.ZERO
+var reroute_elapsed:=0.0
+var cockpit_visible:=false
 var atlas := Atlas.new()
 var car: Driver
 var world: World
@@ -25,20 +33,19 @@ func _ready() -> void:
 	if loaded:
 		var env := WorldEnvironment.new()
 		var e := Environment.new()
+		environment=e
 		e.background_mode = Environment.BG_SKY
 		var sky := Sky.new()
 		var material := ProceduralSkyMaterial.new()
-		material.sky_top_color = Color("426eab")
-		material.sky_horizon_color = Color("d9d5bf")
+		material.sky_top_color = Color("5088c2")
+		material.sky_horizon_color = Color("d4e0e6")
 		material.sky_curve=0.14
 		sky.sky_material = material
-		if ResourceLoader.exists("res://assets/realism/sky.hdr"):
-			var panorama:=PanoramaSkyMaterial.new()
-			panorama.panorama=load("res://assets/realism/sky.hdr") as Texture2D
-			sky.sky_material=panorama
+		material.ground_bottom_color=Color("625e55")
+		material.ground_horizon_color=Color("bbc8cc")
 		e.sky = sky
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_energy = 0.58
+		e.ambient_light_energy = 0.48
 		e.ambient_light_color = Color("c4d4ed")
 		e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 		e.adjustment_enabled=true
@@ -46,13 +53,13 @@ func _ready() -> void:
 		e.adjustment_contrast=1.08
 		e.fog_enabled = true
 		e.fog_light_color = Color("c4ced3")
-		e.fog_density = 0.00048
+		e.fog_density = 0.00085
 		env.environment = e
 		add_child(env)
 		light = DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-32,-55,0)
 		light.light_color=Color("fff0d4")
-		light.light_energy = 1.20
+		light.light_energy = 1.05
 		light.shadow_enabled = true
 		light.directional_shadow_max_distance = 145.0
 		light.shadow_bias=0.035
@@ -70,18 +77,25 @@ func _ready() -> void:
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))
 		var near := atlas.nearest(start)
+		# Start on a populated connected road near the named station, not an arbitrary distant road.
+		near=atlas.scenic_spawn(near,650.0)
 		var first_id := atlas.graph.get_closest_point(near)
 		var connected := atlas.graph.get_point_connections(first_id)
 		if not connected.is_empty():
 			var direction := atlas.graph.get_point_position(connected[0])-near
 			car.rotation.y = atan2(-direction.x,-direction.y)
 		car.position = Vector3(near.x,0.05,near.y)
+		traffic=LocalTraffic.new()
+		traffic.atlas=atlas
+		traffic.player=car
+		add_child(traffic)
+		traffic.reset_nearby()
 		camera = Camera3D.new()
 		camera.current = true
 		camera.far = 900.0
 		camera.fov = 62.0
 		get_viewport().scaling_3d_scale=1.0
-		get_viewport().msaa_3d=Viewport.MSAA_4X
+		get_viewport().msaa_3d=Viewport.MSAA_2X
 		add_child(camera)
 		world.update_around(car.position)
 		update_camera(1.0)
@@ -97,12 +111,22 @@ func _physics_process(delta: float) -> void:
 	if screen.panel_open:return
 	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"))
 	world.update_around(car.position)
+	traffic.tick(delta)
 	if cursor<route.size():
 		var pos := Vector2(car.position.x,car.position.z)
 		while cursor<route.size() and pos.distance_to(route[cursor])<25.0:
 			cursor+=1
 		if cursor>=route.size():
 			screen.notice = "Destination reached"
+		else:
+			reroute_elapsed+=delta
+			if reroute_elapsed>3.0:
+				reroute_elapsed=0.0
+				if pos.distance_to(route[cursor])>115.0:
+					var new_path:=atlas.route(pos,route_target)
+					if not new_path.is_empty():
+						route=new_path
+						cursor=0
 	update_camera(delta)
 	screen.queue_redraw()
 
@@ -110,6 +134,7 @@ func set_destination(p: Array) -> void:
 	if not loaded:return
 	var start := Vector2(car.position.x,car.position.z)
 	var target := Vector2(float(p[1]),float(p[2]))
+	route_target=target
 	route = atlas.route(start,target)
 	cursor = 0
 	dest_name = str(p[0])
@@ -125,23 +150,62 @@ func remaining() -> float:
 
 func update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[car.model]
-	var offset := Vector3(0,dimensions.y+1.35,dimensions.z+1.8) if camera_mode==0 else Vector3(0.28,dimensions.y*0.95,-dimensions.z*0.2)
+	var offset := Vector3(0,dimensions.y+1.15,dimensions.z+1.45)
+	if camera_mode==1:offset=Vector3(-0.27,dimensions.y*0.81,dimensions.z*0.04)
+	elif camera_mode==2:offset=Vector3(0,dimensions.y*0.70,-dimensions.z*0.48)
+	elif camera_mode==3:offset=Vector3(dimensions.z*1.1,dimensions.y+1.8,dimensions.z*0.7)
 	camera.global_position = camera.global_position.lerp(car.global_transform*offset,minf(delta*8.0,1.0))
-	camera.look_at(car.global_transform*Vector3(0,dimensions.y*0.55,-9),Vector3.UP)
+	var target:=Vector3(0,dimensions.y*0.60,-9)
+	if camera_mode==1:target=Vector3(-0.27,offset.y,-20)
+	elif camera_mode==3:target=Vector3(0,dimensions.y*0.5,0)
+	camera.look_at(car.global_transform*target,Vector3.UP)
 
 func toggle_camera() -> void:
-	camera_mode = 1-camera_mode
-	car.set_cockpit(camera_mode==1)
+	camera_mode = (camera_mode+1)%4
+	car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
+	update_camera(1.0)
+
+func toggle_traffic() -> void:
+	traffic_level=(traffic_level+1)%4
+	traffic.set_density([0,16,24,8][traffic_level])
+
+func cycle_weather() -> void:
+	weather=(weather+1)%4
+	var sky:=environment.sky.sky_material as ProceduralSkyMaterial
+	var top: Array[Color]=[Color("5088c2"),Color("926c7a"),Color("13263e"),Color("82969f")]
+	var horizon: Array[Color]=[Color("d4e0e6"),Color("f3b37b"),Color("35465b"),Color("abb6bc")]
+	sky.sky_top_color=top[weather]
+	sky.sky_horizon_color=horizon[weather]
+	environment.fog_light_color=horizon[weather]
+	environment.fog_density=[0.00085,0.001,0.0015,0.003][weather]
+	environment.ambient_light_energy=[0.48,0.42,0.24,0.55][weather]
+	light.light_energy=[1.05,0.78,0.16,0.52][weather]
+	light.light_color=Color("ffc28f") if weather==1 else (Color("a3b8e4") if weather==2 else Color("fff0d4"))
+	light.rotation_degrees.x=-13.0 if weather==1 else -36.0
+	car.set_headlights(weather>=2)
+	var road:=world.road_mesh.material as StandardMaterial3D
+	road.roughness=0.42 if weather==3 else 0.86
+	road.albedo_color=Color("737b80") if weather==3 else Color("969897")
+
+func spawn_place(p: Array) -> void:
+	var pos:=atlas.nearest(Vector2(float(p[1]),float(p[2])))
+	car.teleport(pos,car.rotation.y)
+	world.update_around(car.position)
+	traffic.reset_nearby()
+	route.clear()
+	dest_name=""
+	screen.close_panel()
 	update_camera(1.0)
 
 func reset_to_road() -> void:
 	var p := atlas.nearest(Vector2(car.position.x,car.position.z))
 	car.teleport(p,car.rotation.y)
+	traffic.reset_nearby()
 	update_camera(1.0)
 
 func choose_vehicle(index: int,paint: int) -> void:
 	car.select_vehicle(index,paint)
-	car.set_cockpit(camera_mode==1)
+	car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
 	update_camera(1.0)
 
 func toggle_quality() -> void:
@@ -177,4 +241,13 @@ func capture() -> void:
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-supercar.png")
+		camera_mode=3
+		update_camera(1.0)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-cinematic.png")
+		camera_mode=0
+		cycle_weather()
+		update_camera(1.0)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-sunset.png")
 	get_tree().quit()
