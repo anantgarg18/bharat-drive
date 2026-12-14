@@ -15,6 +15,12 @@ var trim_mesh: BoxMesh
 var metal_mesh: BoxMesh
 var ground: MeshInstance3D
 var last_tile := Vector2i(99999,99999)
+var stream_queue: Array[String]=[]
+var stream_needed: Dictionary={}
+var stream_origin:=Vector3.ZERO
+var stream_cooldown:=0.0
+var stream_max_ms:=0.0
+var stream_built:=0
 var tree_scene: PackedScene
 var lamp_scene: PackedScene
 var tree_parts: Array = []
@@ -135,8 +141,8 @@ func _ready() -> void:
 	lamp_mat.emission=Color("39af65")
 	lamp_mat.emission_energy_multiplier=0.7
 	foliage_mesh = SphereMesh.new()
-	foliage_mesh.radial_segments=20
-	foliage_mesh.rings=10
+	foliage_mesh.radial_segments=12
+	foliage_mesh.rings=6
 	var foliage_mat := StandardMaterial3D.new()
 	foliage_mat.albedo_color=Color("486b34")
 	foliage_mat.roughness=0.98
@@ -239,25 +245,59 @@ func load_parts(path: String,height: float) -> Array:
 	print("REALISM IMPORTED MODEL ",path," mesh parts ",out.size())
 	return out
 
-func update_around(pos: Vector3) -> void:
+func update_around(pos: Vector3,heading: Vector3=Vector3.ZERO,immediate: bool=false) -> void:
 	ground.position=Vector3(pos.x,-0.12,pos.z)
+	stream_origin=pos
 	var tile:=Vector2i(floori(pos.x/400),floori(pos.z/400))
-	if tile==last_tile:return
+	if tile==last_tile and not immediate:return
 	last_tile=tile
-	var needed: Dictionary={}
 	var radius:=2 if quality_level==2 else 1
+	stream_needed.clear()
+	stream_queue.clear()
 	for x in range(tile.x-radius,tile.x+radius+1):
 		for z in range(tile.y-radius,tile.y+radius+1):
 			var key:="%d,%d"%[x,z]
 			if not atlas.tiles.has(key):continue
-			needed[key]=true
-			if not chunks.has(key):chunks[key]=create_chunk(atlas.tiles[key],pos)
+			stream_needed[key]=true
+			if not chunks.has(key):stream_queue.append(key)
+	# Sort toward the approaching road. Never synchronously build an entire new strip during driving.
+	var predicted:=pos+heading.normalized()*160.0
+	stream_queue.sort_custom(func(a: String,b: String):return tile_center(a).distance_squared_to(predicted)<tile_center(b).distance_squared_to(predicted))
+	if chunks.is_empty() or immediate:
+		while not stream_queue.is_empty():build_next_chunk()
+		prune_stream()
+	else:
+		# Retain old collision geometry until replacement tiles are ready.
+		stream_cooldown=0.0
+
+func tile_center(key: String) -> Vector3:
+	var coords:=key.split(",")
+	return Vector3((float(coords[0])+0.5)*400.0,0,(float(coords[1])+0.5)*400.0)
+
+func build_next_chunk() -> void:
+	if stream_queue.is_empty():return
+	var key: String=stream_queue.pop_front()
+	if chunks.has(key) or not atlas.tiles.has(key):return
+	var begin:=Time.get_ticks_usec()
+	chunks[key]=create_chunk(atlas.tiles[key],stream_origin)
+	stream_built+=1
+	stream_max_ms=maxf(stream_max_ms,float(Time.get_ticks_usec()-begin)/1000.0)
+
+func pump_stream(dt: float) -> void:
+	if stream_queue.is_empty():return
+	stream_cooldown+=dt
+	if stream_cooldown<0.10:return
+	stream_cooldown=0.0
+	build_next_chunk()
+	if stream_queue.is_empty():prune_stream()
+
+func prune_stream() -> void:
 	for key in chunks.keys():
-		if not needed.has(key):
+		if not stream_needed.has(key):
 			facade_count=maxi(0,facade_count-int(chunks[key].get_meta("facades",0)))
 			chunks[key].queue_free()
 			chunks.erase(key)
-	refresh_night_lights(pos)
+	refresh_night_lights(stream_origin)
 
 func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal: Vector3) -> void:
 	for p in [a,b,c,a,c,d]:
@@ -412,7 +452,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 								var factor:=0.65+float(posmod(int(q.x+q.z)+blade,6))*0.09
 								tufts.append(Transform3D(Basis(Vector3.UP,float(blade)*1.7)*Basis.from_scale(Vector3.ONE*factor),q+Vector3(0,0.06,0)))
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if clear and not tree_parts.is_empty() and scanned_trees.size()<90 and tree_pos.distance_to(origin)<350.0:
+					if clear and not tree_parts.is_empty() and scanned_trees.size()<[8,28,90][quality_level] and tree_pos.distance_to(origin)<350.0:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
 					elif clear and tree_parts.is_empty():
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
@@ -476,9 +516,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
-		if group<4 and p.distance_to(origin)<(165.0 if quality_level==2 else 105.0) and facade_count<18000:
+		if group<4 and quality_level>0 and p.distance_to(origin)<(165.0 if quality_level==2 else 75.0) and facade_count<[0,6500,18000][quality_level]:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
-		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0):
+		if quality_level>0 and p.distance_to(origin)<140.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0):
 			var frontage:=streetfront_transform(b,p,data["r"])
 			if not frontage.is_empty():
 				shops.append(frontage["transform"])
@@ -523,7 +563,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,metal_mesh,frames,true)
 	for t in data.get("trees",[]):
 		var tp:=Vector3(float(t[0]),0,float(t[1]))
-		if not tree_parts.is_empty() and scanned_trees.size()<100:
+		if not tree_parts.is_empty() and scanned_trees.size()<[12,36,100][quality_level]:
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
 	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_parts(root,tree_parts,scanned_trees)
@@ -531,7 +571,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,foliage_mesh,trees,false)
 	batch(root,shrub_mesh,shrubs,false)
 	batch(root,verge_mesh,verges,false)
-	batch(root,grass_tuft_mesh,tufts,false)
+	if quality_level>0:batch(root,grass_tuft_mesh,tufts,false)
 	batch(root,tank_mesh,tanks,true)
 	batch(root,tank_lid_mesh,tank_lids,true)
 	batch(root,utility_mesh,roof_units,true)
@@ -556,7 +596,7 @@ func batch(root: Node3D,mesh: Mesh,transforms: Array[Transform3D],shadow: bool,m
 	var node:=MultiMeshInstance3D.new()
 	node.multimesh=m
 	if material!=null:node.material_override=material
-	if not shadow:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not shadow or quality_level==0:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(node)
 
 func commit_surface(root: Node3D,st: SurfaceTool,material: Material) -> void:
