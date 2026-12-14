@@ -112,3 +112,6 @@ Prefetches one cardinal tile strip up to 105 m ahead of travel; no speculative d
 
 ## v0.26 terrain efficiency and mapped roofs
 Land polygons use up to three material batches per tile rather than one mesh per polygon. Source-tagged gabled, hipped and pyramidal roofs are rendered on compatible near-rectangular footprints, with approximate roof heights and fallback flat roofs for unsupported geometry. Rooftop fixtures remain procedural and their radius is quality-bounded. Façade shader reuses a texture sample and varies window pattern. Prefetched strip remains resident when stopping in the same tile. No location-specific photographic reconstruction or mobile FPS guarantee.
+
+## v0.27 Street-front detail
+Original market-inspired shutter bays, metal slats, blank shop boards and entrance steps on selected road-facing buildings, checked for street clearance and capped per tile; off in Smooth quality. Facade shader adds painted plinths and occasional brick joints without extra texture samples. Road and junction batches are combined by material (up to three fewer draw groups per tile). Generic frontages are not actual businesses or surveyed architecture. Device FPS remains unverified.
