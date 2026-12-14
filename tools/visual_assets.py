@@ -134,6 +134,7 @@ def vinish_car(slug):
         tris=sum(obj["accessors"][p["indices"]]["count"]//3 if "indices" in p else obj["accessors"][p["attributes"]["POSITION"]]["count"]//3 for mesh in obj["meshes"] for p in mesh["primitives"])
         if not 10000<=tris<=220000:raise ValueError("outside player model triangle budget")
         if any(x.get("uri","") and not x["uri"].startswith("data:") for x in obj.get("buffers",[])+obj.get("images",[])):raise ValueError("external dependency")
+        print("VINISH MATERIALS",slug,[m.get("name","") for m in obj.get("materials",[])])
         print("VINISH WHEEL NODES",slug,[n.get("name","") for n in obj.get("nodes",[]) if "wheel" in n.get("name","").lower()][:90])
         path=root/("vinish_"+slug+".glb")
         path.write_bytes(b)
