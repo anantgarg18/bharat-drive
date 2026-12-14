@@ -212,11 +212,31 @@ func run_test() -> void:
 		var wheel_nodes: Array[Node3D]=preload("res://scripts/vehicle_art.gd").fleet(vehicle,index,Color("5c7784"))
 		if vehicle.has_node("ImportedDailyVehicle") and wheel_nodes.size()==4:
 			for pivot in wheel_nodes:
+				var before:=pivot.rotation.x
 				preload("res://scripts/vehicle_art.gd").animate_wheel(pivot,12.0,0.05,0.22)
+				if is_equal_approx(before,pivot.rotation.x):
+					push_error("Daily wheel did not spin")
+					quit(1)
+					return
+				if bool(pivot.get_meta("front",false)) and not is_equal_approx((pivot.get_parent() as Node3D).rotation.y,0.22):
+					push_error("Daily front wheel did not steer")
+					quit(1)
+					return
 			daily_count+=1
 		else:print("DAILY MODEL RIG FALLBACK ",index)
 		vehicle.queue_free()
+	if daily_count!=3:
+		push_error("Not all daily car imports passed")
+		quit(1)
+		return
 	print("DAILY MODEL VALIDATION ",daily_count,"/3")
+	game.traffic.reset_nearby()
+	for i in range(3):game.traffic.tick(0.6)
+	if game.traffic.populated<1 or game.traffic.detailed_count!=3:
+		push_error("Street traffic population or detailed models missing")
+		quit(1)
+		return
+	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
 	game.queue_free()
