@@ -143,10 +143,25 @@ func run_test() -> void:
 		var model_root:=Node3D.new()
 		root.add_child(model_root)
 		var wheels: Array[Node3D]=preload("res://scripts/vehicle_art.gd").fleet(model_root,index,Color("3e6278"))
-		if not model_root.has_node("ImportedCollectVehicle") or wheels.is_empty():
+		if not model_root.has_node("ImportedCollectVehicle") or wheels.size()!=4:
 			push_error("Imported vehicle fell back to old procedural asset")
 			quit(1)
 			return
+		for wheel in wheels:
+			if wheel.get_child_count()<2 or not wheel.has_meta("radius"):
+				push_error("Incomplete wheel rig")
+				quit(1)
+				return
+			var before:=wheel.rotation.x
+			preload("res://scripts/vehicle_art.gd").animate_wheel(wheel,10.0,0.05,0.25)
+			if is_equal_approx(before,wheel.rotation.x):
+				push_error("Wheel did not rotate")
+				quit(1)
+				return
+			if bool(wheel.get_meta("front")) and not is_equal_approx((wheel.get_parent() as Node3D).rotation.y,0.25):
+				push_error("Front wheel steering did not respond")
+				quit(1)
+				return
 		imported_count+=1
 		model_root.queue_free()
 	print("PASS: three imported Collect Cars ",imported_count)
