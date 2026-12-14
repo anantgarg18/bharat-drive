@@ -553,6 +553,7 @@ func capture_preview() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("sandbox-preview.png")
 	menu.open_page(1)
+	menu.choose(19)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("garage-preview.png")

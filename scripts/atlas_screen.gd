@@ -86,7 +86,7 @@ func _draw() -> void:
 		label_at(r.get_center()+Vector2(-width/2,px*0.3),s,px)
 	card(Rect2(size.x/2-125,size.y-116,250,92),bg)
 	label_at(Vector2(size.x/2-105,size.y-67),"%03d km/h"%int(absf(game.car.speed)*3.6),36)
-	label_at(Vector2(size.x/2-105,size.y-39),Catalog.name_for(game.car.model)+"  /  FREE DRIVE",14,accent)
+	label_at(Vector2(size.x/2-105,size.y-39),Catalog.name_for(game.car.model)+"  /  "+("AUTO" if game.car.transmission.automatic else "GEAR "+str(game.car.transmission.gear)),14,accent)
 	var center := Vector2(116,174)
 	var radius := 80.0
 	draw_circle(center,radius,bg)

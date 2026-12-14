@@ -28,3 +28,5 @@ Primary offline data source: BBBike NewDelhi regional PBF (https://download.bbbi
 24 original drivable vehicle designs: 14 additional silhouettes spanning city hatchbacks, crossovers, MPVs, off-roaders, electric sedans, luxury limousines, grand tourers, track and supercars. All fictional names, no claimed licensed manufacturer likenesses. Maximum programmed speed remains 300 km/h.
 
 Map polish: larger building coverage where PBF includes mapped footprints; oriented approximation of buildings, roof details, additional sidewalk/vegetation decoration (not surveyed), actual route overview. 4K optional concrete and asphalt photo materials. No claim of exact streetscape, elevation or 4K device rendering.
+
+4K photo material acquisition now recognizes the official API's alternative diffuse field names and checks JPEG dimensions before including assets. If no verified photo texture is available, the build uses 1K procedural materials and must not be described as 4K.
