@@ -40,11 +40,16 @@ void fragment() {
 		frame *= 0.25;
 		base *= 0.80+0.20*sin(UV2.x*17.0);
 	}
-	float mullion = 1.0-smoothstep(0.010,0.023,abs(bay.x-0.50));
+	float building_variant=hash2(floor(world_pos.xz/31.0));
+	// Low-cost architectural variation without new draw calls.
+	if (architecture < 0.5 && building_variant > 0.70) {
+		opening *= smoothstep(0.23,0.27,bay.x)*(1.0-smoothstep(0.73,0.77,bay.x));
+	}
+	float mullion = (1.0-smoothstep(0.010,0.023,abs(bay.x-0.50)))*step(0.21,building_variant);
 	float sill = (1.0-smoothstep(0.025,0.045,abs(bay.y-0.265))) * edge;
 	float band = 1.0-smoothstep(0.025,0.06,bay.y);
-	float stained = texture(surface_tex,vec2(UV2.x/2.6,UV2.y/7.5)).r;
-	base *= 0.91+stained*0.15;
+	// Reuse the weathering sample rather than fetching a third wall texture.
+	base *= 0.91+weathering*0.15;
 	vec3 glass = glass_tint.rgb * (0.62+0.70*bay.y+random*0.16);
 	glass = mix(glass,vec3(0.035,0.046,0.050),0.23*step(0.65,random));
 	ALBEDO = mix(base,wall_tint.rgb*0.68,frame);
