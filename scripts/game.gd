@@ -14,6 +14,8 @@ const Career = preload("res://scripts/career.gd")
 const Menu = preload("res://scripts/menu.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 var career := Career.new()
+var world: World
+var traffic: Traffic
 var menu: Menu
 var environment: Environment
 var sky_mat: ProceduralSkyMaterial
@@ -54,14 +56,17 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 135.0
 	add_child(sun)
-	add_child(World.new())
+	world = World.new()
+	add_child(world)
 	car = Driver.new()
 	add_child(car)
 	car.position = Vector3(-5.0, 0.05, 830.0)
 	car.restore()
 	career.restore()
 	car.select_vehicle(career.vehicle,career.paint)
-	add_child(Traffic.new())
+	traffic = Traffic.new()
+	traffic.player = car
+	add_child(traffic)
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 70
@@ -103,13 +108,14 @@ func _ready() -> void:
 	_update_camera(1.0)
 	_open_menu()
 	save_ready = true
+	if "--preview-shot" in OS.get_cmdline_user_args():
+		call_deferred("capture_preview")
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(hud) or not is_instance_valid(menu):
 		return
-	if menu.visible:
-		return
-	if hud.expanded_map:
+	traffic.frozen = menu.visible or hud.expanded_map
+	if traffic.frozen:
 		return
 	car.fuel_available = career.fuel>0.0 and career.health>0.0
 	car.drive_grip = 0.78 if weather==3 else 1.0
@@ -125,6 +131,7 @@ func _physics_process(delta: float) -> void:
 	if career.fuel<=0.0 or career.health<=0.0:
 		if toast_time<=0.0: announce("Vehicle unavailable - use Menu > Settings > Service")
 	update_marker()
+	world.update_night_lamps(car.position,weather==2)
 	hud.cash = career.cash
 	hud.fuel = career.fuel
 	hud.health = career.health
@@ -291,6 +298,8 @@ func _cycle_weather() -> void:
 	environment.ambient_light_energy = ambient[weather]
 	environment.fog_light_color = horizon_colors[weather]
 	environment.fog_density = fog[weather]
+	world.set_wet(weather==3)
+	world.update_night_lamps(car.position,weather==2)
 	lights_on = weather in [2,3,4]
 	car.set_headlights(lights_on)
 	hud.lights_on = lights_on
@@ -350,3 +359,13 @@ func _notification(what: int) -> void:
 		if is_instance_valid(car) and save_ready:
 			car.save_progress()
 			career.save()
+
+func capture_preview() -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("menu-preview.png")
+	_resume()
+	await get_tree().create_timer(1.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("drive-preview.png")
+	get_tree().quit()

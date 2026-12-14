@@ -81,6 +81,31 @@ jobs:
           set -euo pipefail
           godot --headless --path . --script res://scripts/test_career.gd 2>&1 | tee career.log
           grep -F "PASS: 20 jobs and seven vehicles" career.log
+      - name: Exercise integrated scene and menus
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/scene-test-data"
+          godot --headless --path . --script res://scripts/test_scene.gd 2>&1 | tee scene.log
+          grep -F "PASS: scene, garage, weather, driving, map and waypoint" scene.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' scene.log; then exit 1; fi
+      - name: Render optional desktop preview screenshots
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/preview-data"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          command -v xvfb-run
+          timeout 60s xvfb-run -a godot --path . --resolution 1280x720 -- --preview-shot 2>&1 | tee preview.log
+          test -s menu-preview.png && test -s drive-preview.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BharatDrive-desktop-previews
+          path: |
+            menu-preview.png
+            drive-preview.png
+          if-no-files-found: ignore
       - name: Export debug APK
         shell: bash
         run: |
@@ -105,4 +130,6 @@ jobs:
             smoke.log
             drivetrain.log
             career.log
+            scene.log
+            preview.log
           if-no-files-found: ignore

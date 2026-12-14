@@ -148,6 +148,7 @@ func _draw() -> void:
 		var map_center := size*0.5
 		var map_radius := minf(size.y*0.40,size.x*0.35)
 		draw_circle(map_center,map_radius,Color("28413f"))
+		draw_arc(map_center,map_radius*0.845,0,TAU,96,Color("a2b3bc"),3.0,true)
 		for i in range(-4,5):
 			var dist := float(i)*map_radius/5.0
 			var length := sqrt(map_radius*map_radius-dist*dist)
@@ -180,6 +181,7 @@ func _draw() -> void:
 	var center := Vector2(128,137)
 	var radius := 62.0
 	draw_circle(center,radius,Color("253e43"),true,-1,true)
+	draw_arc(center,radius*0.845,0,TAU,48,Color("8ca4ae"),1.3,true)
 	for n in range(-4,5):
 		var off := float(n)*radius/5.0
 		var extent := sqrt(radius*radius-off*off)

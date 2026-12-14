@@ -6,6 +6,9 @@ var batches: Dictionary = {}
 var meshes: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var obstacles: StaticBody3D
+var wet_material: StandardMaterial3D
+var lamp_nodes: Array[OmniLight3D] = []
+const RING := 845.0
 
 func _ready() -> void:
 	rng.seed = 20261214
@@ -23,7 +26,8 @@ func _ready() -> void:
 	ground.position.y = -0.17
 	ground.material_override = material(Color.WHITE,"res://assets/ground.png",Vector3(160,160,1))
 	add_child(ground)
-	register_box("road",material(Color.WHITE,"res://assets/asphalt.png",Vector3(4,4,1)))
+	wet_material = material(Color.WHITE,"res://assets/asphalt.png",Vector3(4,4,1))
+	register_box("road",wet_material)
 	register_box("line",material(Color("e9e7d9")))
 	register_box("yellow",material(Color("dfb84b")))
 	register_box("walk",material(Color.WHITE,"res://assets/paving.png",Vector3(8,8,1)))
@@ -61,13 +65,15 @@ func _ready() -> void:
 			for dx in [30,80,130,170]:
 				for dz in [30,80,130,170]:
 					var p := Vector2(x*BLOCK+dx,z*BLOCK+dz)
-					if p.length()>955.0 or (absf(p.x)<75.0 and p.y< -470.0 and p.y> -720.0) or (p.x>15.0 and p.x<90.0 and p.y>680.0 and p.y<765.0):
+					if p.length()>955.0 or absf(p.length()-RING)<33.0 or (absf(p.x)<75.0 and p.y< -470.0 and p.y> -720.0) or (p.x>15.0 and p.x<90.0 and p.y>680.0 and p.y<765.0):
 						continue
 					if rng.randf()<0.20 or (p.y< -300.0 and absf(p.x)<350.0 and rng.randf()<0.55):
 						plant(p)
 					else:
 						building(p)
 	district_details()
+	outer_ring()
+	city_details()
 	for key in batches:
 		flush(key)
 	sign_at(Vector3(-19,4.0,780),"CAPITAL EXPRESSWAY  |  NCR",0.0)
@@ -76,6 +82,17 @@ func _ready() -> void:
 	sign_at(Vector3(420,3.8,15),"CYBER DISTRICT",0.0)
 	sign_at(Vector3(-54,3.5,-590),"HERITAGE PARK",0.0)
 	sign_at(Vector3(52,3.2,720),"FUEL  |  SERVICE AREA",0.0)
+	sign_at(Vector3(16,4.3,-810),"OUTER RING ROAD",PI)
+	sign_at(Vector3(-187,3.6,-210),"CENTRAL PLAZA",PI/2.0)
+	for i in range(6):
+		var lamp := OmniLight3D.new()
+		lamp.omni_range = 32.0
+		lamp.light_color = Color("ffd59b")
+		lamp.light_energy = 1.4
+		lamp.shadow_enabled = false
+		lamp.visible = false
+		add_child(lamp)
+		lamp_nodes.append(lamp)
 
 func material(tint: Color,path := "",uv_scale := Vector3.ONE) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -258,3 +275,76 @@ func sign_at(pos: Vector3,title: String,yaw: float) -> void:
 	label.position.z = 0.08
 	label.outline_size = 2
 	sign.add_child(label)
+
+func angled_item(key: String,pos: Vector3,scale: Vector3,yaw: float) -> void:
+	var b := Basis(Vector3.UP,yaw).scaled_local(scale)
+	batches[key].append(Transform3D(b,pos))
+
+func outer_ring() -> void:
+	var segments := 128
+	for i in range(segments):
+		var a := TAU*float(i)/float(segments)
+		var b := TAU*float(i+1)/float(segments)
+		var p := Vector3(cos(a)*RING,0,sin(a)*RING)
+		var q := Vector3(cos(b)*RING,0,sin(b)*RING)
+		var middle := (p+q)*0.5
+		var dir := (q-p).normalized()
+		var yaw := atan2(-dir.x,-dir.z)
+		var length := p.distance_to(q)+1.0
+		angled_item("road",middle+Vector3(0,-0.025,0),Vector3(22.0,0.05,length),yaw)
+		var side_vec := Vector3(-dir.z,0,dir.x)
+		angled_item("yellow",middle+Vector3(0,0.008,0),Vector3(0.18,0.014,10.0),yaw)
+		for side in [-1.0,1.0]:
+			var edge := middle+side_vec*float(side)*10.6
+			angled_item("line",edge+Vector3(0,0.01,0),Vector3(0.17,0.014,length),yaw)
+			angled_item("kerb",edge+side_vec*float(side)*0.6+Vector3(0,0.07,0),Vector3(0.3,0.14,length),yaw)
+		if i%4==0:
+			lamp_at(middle+side_vec*13.0,false)
+
+func city_details() -> void:
+	# Colonnaded plaza and additional roadside furniture.
+	for n in range(7):
+		var z := -176.0+float(n)*7.0
+		item("white",Vector3(-183.5,2.9,z),Vector3(1.05,5.8,1.05))
+		item("white",Vector3(-183.5,0.3,z),Vector3(1.55,0.6,1.55))
+	item("white",Vector3(-183.5,6.05,-155.0),Vector3(5.5,0.60,51.0))
+	item("walk",Vector3(-181.0,0.04,-154.0),Vector3(10.0,0.14,51.0))
+	for i in range(8):
+		var z := -648.0-float(i%4)*8.0
+		var x := -68.0+floorf(float(i)/4.0)*36.0
+		item("red",Vector3(x,0.48,z),Vector3(2.1,0.18,0.55))
+		item("dark",Vector3(x-0.75,0.26,z),Vector3(0.18,0.52,0.48))
+		item("dark",Vector3(x+0.75,0.26,z),Vector3(0.18,0.52,0.48))
+		item("grass",Vector3(x,0.33,z+2.5),Vector3(2.2,0.6,1.0))
+	var m := Vector3(219,0,-26)
+	item("walk",m,Vector3(10,0.12,22))
+	item("glass",m+Vector3(0,1.45,0),Vector3(6.4,2.9,12))
+	item("sign",m+Vector3(0,3.1,0),Vector3(7.0,0.42,13.0))
+	item("white",m+Vector3(0,3.42,0),Vector3(7.3,0.18,13.2))
+	collider(m+Vector3(0,1.45,0),Vector3(6.4,2.9,12))
+	for i in range(-17,18):
+		var z := float(i)*50.0+25.0
+		if absf(z-roundf(z/200.0)*200.0)<26.0: continue
+		for side in [-1.0,1.0]:
+			var x: float = float(side)*18.6
+			item("dark",Vector3(x,0.45,z),Vector3(0.22,0.90,0.22))
+			item("white",Vector3(x,0.74,z),Vector3(0.25,0.18,0.25))
+			item("sandstone",Vector3(x+float(side)*2.0,0.30,z+3.0),Vector3(2.0,0.60,3.0))
+			item("grass",Vector3(x+float(side)*2.0,0.72,z+3.0),Vector3(1.65,0.58,2.65))
+
+func set_wet(on: bool) -> void:
+	if wet_material!=null:
+		wet_material.albedo_color = Color("a8b8bd") if on else Color.WHITE
+		wet_material.roughness = 0.32 if on else 0.83
+		wet_material.metallic = 0.12 if on else 0.0
+
+func update_night_lamps(at: Vector3,on: bool) -> void:
+	var axis := roundf(at.x/200.0)*200.0
+	var center := roundf(at.z/80.0)*80.0
+	for i in range(lamp_nodes.size()):
+		var lamp := lamp_nodes[i]
+		lamp.visible = on
+		if on:
+			var side := -1.0 if i%2==0 else 1.0
+			var offset := 16.8 if absf(axis)<0.1 else 10.8
+			lamp.position = Vector3(axis+side*offset,7.25,center+(floorf(float(i)/2.0)-1.0)*80.0)

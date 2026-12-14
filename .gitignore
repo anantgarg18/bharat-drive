@@ -6,3 +6,5 @@ build/
 assets/*.png
 assets/engine.wav
 assets/horn.wav
+menu-preview.png
+drive-preview.png

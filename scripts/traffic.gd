@@ -3,6 +3,9 @@ var cars: Array[AnimatableBody3D] = []
 var offsets: Array[float] = []
 var routes: Array[float] = []
 var velocities: Array[float] = []
+var current_velocity: Array[float] = []
+var player: Node3D
+var frozen := false
 const SIDE := 400.0
 const LOOP := SIDE*4.0
 
@@ -33,12 +36,20 @@ func _ready() -> void:
 		var side: float = [200.0,400.0,600.0][i%3]
 		routes.append(side)
 		velocities.append(8.0+float(i%4)*2.0)
+		current_velocity.append(velocities[i])
 		offsets.append(floorf(float(i)/3.0)*side+30.0)
 		place(car,offsets[i],side)
 
 func _physics_process(delta: float) -> void:
+	if frozen: return
 	for i in range(cars.size()):
-		offsets[i] = fposmod(offsets[i]+delta*velocities[i],routes[i]*8.0)
+		var desired := velocities[i]
+		if is_instance_valid(player):
+			var local_player := cars[i].to_local(player.global_position)
+			if absf(local_player.x)<3.1 and local_player.z<0.0 and local_player.z> -21.0:
+				desired = 0.0
+		current_velocity[i] = move_toward(current_velocity[i],desired,delta*7.5)
+		offsets[i] = fposmod(offsets[i]+delta*current_velocity[i],routes[i]*8.0)
 		place(cars[i],offsets[i],routes[i])
 
 func place(car: AnimatableBody3D,distance: float,side: float) -> void:
