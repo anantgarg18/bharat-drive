@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09]
 permissions:
   contents: read
 jobs:
@@ -130,6 +130,7 @@ jobs:
           set -euo pipefail
           godot --headless --path . --script res://scripts/test_realism.gd 2>&1 | tee realism-test.log
           grep -F "PASS: real footprint rendering" realism-test.log
+          grep -F "PASS: signals, parking brake, cockpit mirror lifecycle" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
       - name: Render optional desktop preview screenshots
         continue-on-error: true
@@ -169,7 +170,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.8
+          name: BharatDrive-Android-v0.9
           path: build/BharatDrive.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
