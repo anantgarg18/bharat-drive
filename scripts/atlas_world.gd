@@ -89,8 +89,15 @@ var tank_mesh: CylinderMesh
 var tank_lid_mesh: CylinderMesh
 var grass_tuft_mesh: ArrayMesh
 var utility_mesh: BoxMesh
+var shutter_mesh: BoxMesh
+var shop_sign_mesh: BoxMesh
+var entrance_step_mesh: BoxMesh
+var frontage_count:=0
 
 func _ready() -> void:
+	shutter_mesh=make_mesh(Color("777d79"),"","",1.0)
+	shop_sign_mesh=make_mesh(Color("a38258"),"","",1.0)
+	entrance_step_mesh=make_mesh(Color("b4aca0"),"res://assets/atlas_concrete_4k.jpg","concrete",2.0)
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",7.0)
 	(road_mesh.material as StandardMaterial3D).normal_scale=0.18
 	concrete_road_mesh=make_mesh(Color("b1a99a"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
@@ -418,6 +425,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var fence_rails: Array[Transform3D]=[]
 	var lamps: Array[Transform3D]=[]
 	var shops: Array[Transform3D]=[]
+	var shutter_bays: Array[Transform3D]=[]
+	var shutter_slats: Array[Transform3D]=[]
+	var shop_boards: Array[Transform3D]=[]
+	var entrance_steps: Array[Transform3D]=[]
 	var carts: Array[Transform3D]=[]
 	var windows: Array[Transform3D]=[]
 	var window_frames: Array[Transform3D]=[]
@@ -594,7 +605,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			module_count+=added_modules
 		if group<4 and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
-		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0):
+		if quality_level>0 and valid_footprint and p.distance_to(origin)<[0.0,95.0,165.0][quality_level] and posmod(int(p.x*3+p.z),2)==0 and shutter_bays.size()<[0,16,32][quality_level] and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),11)==0):
+			var front:=streetfront_transform(b,p,data["r"])
+			if not front.is_empty():
+				var placement: Transform3D=front["transform"]
+				if append_shop_bay(placement,shutter_bays,shutter_slats,shop_boards,entrance_steps):
+					frontage_count+=1
+		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0) and not (quality_level>0 and posmod(int(p.x*3+p.z),2)==0):
 			var frontage:=streetfront_transform(b,p,data["r"])
 			if not frontage.is_empty():
 				shops.append(frontage["transform"])
@@ -629,12 +646,12 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			if wall_counts[i]>0:commit_surface(root,wall_groups[i],facade_colors[i])
 		commit_surface(root,roofs,roof_mesh.material)
 		rendered_buildings+=data["b"].size()
+	roads.append_array(joins)
+	concrete_roads.append_array(concrete_joins)
+	earth_roads.append_array(earth_joins)
 	batch(root,road_mesh,roads,false)
-	batch(root,road_mesh,joins,false)
 	batch(root,concrete_road_mesh,concrete_roads,false)
-	batch(root,concrete_road_mesh,concrete_joins,false)
 	batch(root,earth_road_mesh,earth_roads,false)
-	batch(root,earth_road_mesh,earth_joins,false)
 	batch(root,line_mesh,lines,false)
 	batch(root,wall_mesh,masses,true)
 	batch(root,sidewalk_mesh,walks,false)
@@ -664,6 +681,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,utility_mesh,roof_units,true)
 	batch(root,utility_mesh,utility_boxes,true)
 	batch(root,trim_mesh,furniture,true)
+	batch(root,shutter_mesh,shutter_bays,false)
+	batch(root,metal_mesh,shutter_slats,false)
+	batch(root,shop_sign_mesh,shop_boards,false)
+	batch(root,entrance_step_mesh,entrance_steps,false)
 	batch(root,bark_mesh,trunks,false)
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
@@ -1288,3 +1309,20 @@ func build_tagged_roof(st: SurfaceTool,ring: PackedVector2Array,eave: float,peak
 	if ridge_a.distance_to(ridge_b)>0.01:roof_triangle(st,q[2],ridge_a,ridge_b)
 	roof_triangle(st,q[3],q[0],ridge_a)
 	roof_triangle(st,q[1],q[2],ridge_b)
+
+# Original inexpensive Indian-market-inspired shutter fronts. The locations
+# are illustrative for generic buildings, not verified businesses.
+func append_shop_bay(front: Transform3D,bays: Array[Transform3D],slats: Array[Transform3D],boards: Array[Transform3D],steps: Array[Transform3D]) -> bool:
+	var origin:=front.origin
+	var basis:=front.basis.orthonormalized()
+	var width:=2.9*clampf(front.basis.get_scale().x,0.65,1.0)
+	var outward:=basis.z
+	var q:=origin+outward*0.48
+	# Reject decorations extending into the roadway or other buildings.
+	if not atlas.clear_street_point(Vector2(q.x,q.z),0.18):return false
+	bays.append(Transform3D(basis*Basis.from_scale(Vector3(width,2.1,0.055)),origin+Vector3.UP*1.12+outward*0.06))
+	for n in range(9):
+		slats.append(Transform3D(basis*Basis.from_scale(Vector3(width,0.026,0.022)),origin+Vector3.UP*(0.18+float(n)*0.225)+outward*0.10))
+	boards.append(Transform3D(basis*Basis.from_scale(Vector3(width+0.14,0.32,0.09)),origin+Vector3.UP*2.38+outward*0.09))
+	steps.append(Transform3D(basis*Basis.from_scale(Vector3(width+0.12,0.12,0.48)),origin+outward*0.24+Vector3.UP*0.06))
+	return true
