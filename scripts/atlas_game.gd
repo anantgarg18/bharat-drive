@@ -111,7 +111,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
 	if screen.panel_open or photo_mode:return
-	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"))
+	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"),screen.analog_steer)
 	world.update_around(car.position)
 	traffic.tick(delta)
 	if cursor<route.size():
@@ -169,7 +169,7 @@ func toggle_camera() -> void:
 
 func toggle_photo() -> void:
 	photo_mode=not photo_mode
-	screen.fingers.clear()
+	screen.clear_controls()
 	car.speed=0.0
 	car.velocity=Vector3.ZERO
 	if photo_mode:
