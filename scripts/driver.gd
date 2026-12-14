@@ -165,7 +165,10 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		speed = move_toward(speed,0.0,24.0*delta)
 	steer_smoothed = move_toward(steer_smoothed,steer,delta*4.5)
 	var steering_angle := steer_smoothed * lerpf(0.52,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
-	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip * steering_gain
+	var yaw_rate: float=(speed / (Catalog.SIZES[model].z*0.62))*tan(steering_angle)*drive_grip*steering_gain
+	# Avoid extreme yaw at high speed while preserving vehicle top speed.
+	var safe_yaw:=lerpf(1.5,0.48,clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0))
+	rotation.y+=clampf(yaw_rate,-safe_yaw,safe_yaw)*delta
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*(0.30 if model==9 else 0.075),minf(delta*5.0,1.0))
 	shell.rotation.z = body_lean
 	if is_instance_valid(engine_audio):
@@ -175,8 +178,10 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	velocity.y = 0.0
 	move_and_slide()
 	if get_slide_collision_count() > 0:
-		last_impact = maxf(0.0,previous_speed-2.0)*0.45
-		speed *= 0.35
+		var normal:=get_slide_collision(0).get_normal()
+		var incidence:=absf((-global_transform.basis.z).dot(normal))
+		last_impact=maxf(0.0,previous_speed-2.0)*incidence*0.45
+		speed*=lerpf(0.90,0.22,clampf(incidence,0.0,1.0))
 	var flat := Vector2(position.x, position.z)
 	if flat.length() > world_limit:
 		flat = flat.normalized() * world_limit
