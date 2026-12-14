@@ -86,15 +86,10 @@ func _ready() -> void:
 		var hits := atlas.search("Malviya Nagar Metro Station")
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))
-		var near := atlas.nearest(start)
-		# Start on a populated connected road near the named station, not an arbitrary distant road.
-		near=atlas.scenic_spawn(near,650.0)
-		var first_id := atlas.graph.get_closest_point(near)
-		var connected := atlas.graph.get_point_connections(first_id)
-		if not connected.is_empty():
-			var direction := atlas.graph.get_point_position(connected[0])-near
-			car.rotation.y = atan2(-direction.x,-direction.y)
-		car.position = Vector3(near.x,0.05,near.y)
+		var spawn:=atlas.road_spawn(start,650.0,true)
+		var near: Vector2=spawn["position"]
+		car.rotation.y=float(spawn["yaw"])
+		car.position=Vector3(near.x,0.05,near.y)
 		var cfg:=ConfigFile.new()
 		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args()
 		if saved:
@@ -126,7 +121,7 @@ func _ready() -> void:
 			quality=posmod(int(cfg.get_value("drive","quality",1))-1,3)
 			toggle_quality()
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
-			car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
+			car.set_cockpit(camera_mode in [1,2])
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
@@ -214,19 +209,19 @@ func update_mirror() -> void:
 func update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[car.model]
 	var offset := Vector3(0,dimensions.y+1.65,dimensions.z+2.15)
-	if camera_mode==1:offset=Vector3(-0.27,dimensions.y*0.81,dimensions.z*0.04)
+	if camera_mode==1:offset=Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
 	elif camera_mode==2:offset=Vector3(0,dimensions.y*0.70,-dimensions.z*0.48)
 	elif camera_mode==3:offset=Vector3(dimensions.z*1.1,dimensions.y+1.8,dimensions.z*0.7)
 	camera.global_position = camera.global_position.lerp(car.global_transform*offset,minf(delta*8.0,1.0))
 	var target:=Vector3(0,dimensions.y*0.60,-9)
-	if camera_mode==1:target=Vector3(-0.27,offset.y,-20)
+	if camera_mode==1:target=Vector3(offset.x,offset.y,-20)
 	elif camera_mode==3:target=Vector3(0,dimensions.y*0.5,0)
 	camera.look_at(car.global_transform*target,Vector3.UP)
 	update_mirror()
 
 func toggle_camera() -> void:
 	camera_mode = (camera_mode+1)%4
-	car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
+	car.set_cockpit(camera_mode in [1,2])
 	update_camera(1.0)
 
 func toggle_photo() -> void:
@@ -239,7 +234,7 @@ func toggle_photo() -> void:
 		car.set_cockpit(false)
 		orbit_photo(0.0)
 	else:
-		car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
+		car.set_cockpit(camera_mode in [1,2])
 		update_camera(1.0)
 	update_mirror()
 	screen.queue_redraw()
@@ -276,8 +271,8 @@ func cycle_weather() -> void:
 	road.albedo_color=Color("737b80") if weather==3 else Color("969897")
 
 func spawn_place(p: Array) -> void:
-	var pos:=atlas.nearest(Vector2(float(p[1]),float(p[2])))
-	car.teleport(pos,car.rotation.y)
+	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0)
+	car.teleport(spawn["position"],float(spawn["yaw"]))
 	world.update_around(car.position)
 	traffic.reset_nearby()
 	route.clear()
@@ -286,14 +281,14 @@ func spawn_place(p: Array) -> void:
 	update_camera(1.0)
 
 func reset_to_road() -> void:
-	var p := atlas.nearest(Vector2(car.position.x,car.position.z))
-	car.teleport(p,car.rotation.y)
+	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0)
+	car.teleport(spawn["position"],float(spawn["yaw"]))
 	traffic.reset_nearby()
 	update_camera(1.0)
 
 func choose_vehicle(index: int,paint: int) -> void:
 	car.select_vehicle(index,paint)
-	car.set_cockpit(camera_mode==2 or (camera_mode==1 and car.model!=19))
+	car.set_cockpit(camera_mode in [1,2])
 	update_camera(1.0)
 
 func toggle_quality() -> void:
