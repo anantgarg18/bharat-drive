@@ -26,6 +26,11 @@ var speed_cap := 300.0
 var world_limit := 995.0
 var steering_gain := 1.0
 var sound_gain := 1.0
+var indicator_mode := 0
+var signal_phase := 0.0
+var parking_brake := false
+var signal_lamps: Array[MeshInstance3D] = []
+var stop_lamps: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	collision_layer = 2
@@ -62,6 +67,7 @@ func select_vehicle(index: int, paint: int) -> void:
 		shell.remove_child(child)
 		child.queue_free()
 	wheels = Art.fleet(shell,model,Catalog.PAINTS[paint_index])
+	build_signal_lamps()
 	collision_shape.size = Catalog.SIZES[model]
 	collision_node.position.y = Catalog.SIZES[model].y*0.5+0.025
 	for old_light in lights:
@@ -85,6 +91,48 @@ func select_vehicle(index: int, paint: int) -> void:
 	speed = 0.0
 	transmission.gear = 1
 
+func lamp_at(point: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	var mesh:=BoxMesh.new()
+	mesh.size=dimensions
+	node.mesh=mesh
+	var material:=StandardMaterial3D.new()
+	material.albedo_color=tint.darkened(0.55)
+	material.emission_enabled=true
+	material.emission=tint
+	material.emission_energy_multiplier=0.0
+	node.material_override=material
+	node.position=point
+	shell.add_child(node)
+	return node
+
+func build_signal_lamps() -> void:
+	signal_lamps.clear()
+	stop_lamps.clear()
+	var dims:=Catalog.SIZES[model]
+	var y:=dims.y*0.46
+	var width:=minf(0.22,dims.x*0.15)
+	for side in [-1.0,1.0]:
+		for z in [-1.0,1.0]:
+			signal_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.38,y,float(z)*(dims.z*0.5+0.035)),Vector3(width,0.065,0.045),Color("ffae22")))
+		stop_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.23,y+0.085,dims.z*0.5+0.041),Vector3(width,0.055,0.045),Color("ff2535")))
+
+func set_indicator(mode: int) -> void:
+	indicator_mode=0 if indicator_mode==mode else clampi(mode,0,3)
+	signal_phase=0.0
+	update_lamps(0.0,false)
+
+func update_lamps(dt: float,brake: bool) -> void:
+	signal_phase=fposmod(signal_phase+dt,0.9)
+	var flash:=signal_phase<0.45
+	for i in range(signal_lamps.size()):
+		var material:=signal_lamps[i].material_override as StandardMaterial3D
+		var on:=flash and (indicator_mode==3 or indicator_mode==1 and i>=2 or indicator_mode==2 and i<2)
+		material.emission_energy_multiplier=2.5 if on else 0.0
+	for lamp in stop_lamps:
+		var material:=lamp.material_override as StandardMaterial3D
+		material.emission_energy_multiplier=2.0 if brake or parking_brake else (0.3 if headlight_on else 0.0)
+
 func set_headlights(on: bool) -> void:
 	headlight_on = on
 	for light in lights:
@@ -98,7 +146,10 @@ func honk() -> void:
 func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog: float = 0.0, handbrake: bool = false) -> void:
 	last_impact = 0.0
 	var previous_speed := absf(speed)
-	speed = transmission.step(speed,delta,gas and fuel_available,brake)
+	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake)
+	if parking_brake:
+		speed=move_toward(speed,0.0,24.0*delta)
+	update_lamps(delta,brake or handbrake)
 	if speed>speed_cap/3.6: speed = move_toward(speed,speed_cap/3.6,delta*20.0)
 	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
 	if handbrake:
@@ -109,7 +160,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*(0.30 if model==9 else 0.075),minf(delta*5.0,1.0))
 	shell.rotation.z = body_lean
 	if is_instance_valid(engine_audio):
-		engine_audio.pitch_scale = 0.65 + transmission.rpm/7800.0*1.8
+		engine_audio.pitch_scale = (0.65 + transmission.rpm/7800.0*1.8)*([1.05,0.94,0.88,0.82][model%4])
 		engine_audio.volume_db = (-23.0 if not gas else -15.0)+linear_to_db(maxf(sound_gain,0.001))
 	velocity = -global_transform.basis.z * speed
 	velocity.y = 0.0
@@ -137,6 +188,7 @@ func teleport(point: Vector2,yaw: float) -> void:
 	rotation = Vector3(0,yaw,0)
 	velocity = Vector3.ZERO
 	speed = 0.0
+	parking_brake=false
 	transmission.gear = 1
 	save_progress()
 
