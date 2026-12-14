@@ -5,6 +5,9 @@ var points: Array = []
 var places: Array = []
 var tiles: Dictionary = {}
 var ready := false
+const NODE_CELL:=100.0
+var node_bins: Dictionary={}
+var indexed_count:=0
 
 func load_map() -> bool:
 	var f := FileAccess.open("res://assets/atlas.json",FileAccess.READ)
@@ -15,6 +18,8 @@ func load_map() -> bool:
 	points = data["nodes"]
 	places = data["places"]
 	tiles = data["tiles"]
+	graph.clear()
+	clearance_cache.clear()
 	graph.reserve_space(points.size())
 	var usable: Array = data.get("routable",range(points.size()))
 	for raw_id in usable:
@@ -30,6 +35,7 @@ func load_map() -> bool:
 			graph.connect_points(b,a,false)
 		else:
 			graph.connect_points(a,b,direction==0)
+	build_node_index()
 	ready = graph.get_point_count()>1000
 	return ready
 
@@ -52,13 +58,13 @@ func search(query: String) -> Array:
 
 func route(from: Vector2,to: Vector2) -> PackedVector2Array:
 	if not ready or not from.is_finite() or not to.is_finite():return PackedVector2Array()
-	var a := graph.get_closest_point(from)
-	var b := graph.get_closest_point(to)
+	var a := nearest_node(from)
+	var b := nearest_node(to)
 	if a<0 or b<0:return PackedVector2Array()
 	return graph.get_point_path(a,b)
 
 func nearest(point: Vector2) -> Vector2:
-	var id := graph.get_closest_point(point)
+	var id := nearest_node(point)
 	return graph.get_point_position(id) if id>=0 else Vector2.ZERO
 
 # Select a connected road segment near the real destination with mapped urban density.
@@ -85,7 +91,7 @@ func scenic_spawn(point: Vector2,radius: float) -> Vector2:
 					if bp.distance_squared_to(p)<6400.0:count+=1
 				var value:=float(count)-p.distance_to(point)*0.008
 				if value>score:
-					var id:=graph.get_closest_point(p)
+					var id:=nearest_node(p)
 					if id>=0 and not graph.get_point_connections(id).is_empty():
 						score=value
 						best=graph.get_point_position(id)
@@ -136,7 +142,7 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 						position=mid+Vector2(dir.y,-dir.x)*lane_offset
 					value+=minf(80.0,float(ahead))*7.5+minf(100.0,float(district_density(mid,density_bins)))*4.0
 				if value>score:
-					var id:=graph.get_closest_point(mid)
+					var id:=nearest_node(mid)
 					if id<0 or graph.get_point_connections(id).is_empty():continue
 					score=value
 					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width}
@@ -210,3 +216,41 @@ func clear_street_point(p: Vector2,margin: float=0.25) -> bool:
 				var local: Vector2=(p-center).rotated(float(r[5]) if r.size()>5 else 0.0)
 				if absf(local.x)<size.x*0.5+margin and absf(local.y)<size.y*0.5+margin:return false
 	return true
+
+# Exact nearest-node search in an expanding square of 100-metre cells.
+# Stop only when the distance to every unsearched cell exceeds the best
+# candidate distance; outside the mapped area fall back to Godot's graph.
+func build_node_index() -> void:
+	node_bins.clear()
+	for id in graph.get_point_ids():
+		var pos:=graph.get_point_position(id)
+		var cell:=Vector2i(floori(pos.x/NODE_CELL),floori(pos.y/NODE_CELL))
+		if not node_bins.has(cell):node_bins[cell]=[]
+		node_bins[cell].append(id)
+	indexed_count=graph.get_point_count()
+
+func nearest_node(point: Vector2) -> int:
+	if not point.is_finite() or graph.get_point_count()==0:return -1
+	if indexed_count!=graph.get_point_count() or node_bins.is_empty():
+		return graph.get_closest_point(point)
+	# Very remote or malformed coordinates should not overflow cell conversion.
+	if absf(point.x)>1000000.0 or absf(point.y)>1000000.0:return graph.get_closest_point(point)
+	var center:=Vector2i(floori(point.x/NODE_CELL),floori(point.y/NODE_CELL))
+	var best:=-1
+	var best_dist:=INF
+	for ring in range(5):
+		for x in range(-ring,ring+1):
+			for y in range(-ring,ring+1):
+				if maxi(absi(x),absi(y))!=ring:continue
+				for raw_id in node_bins.get(center+Vector2i(x,y),[]):
+					var id:=int(raw_id)
+					if not graph.has_point(id) or graph.is_point_disabled(id):continue
+					var distance:=graph.get_point_position(id).distance_squared_to(point)
+					if distance<best_dist or (distance==best_dist and (best<0 or id<best)):
+						best_dist=distance
+						best=id
+		var low:=Vector2(center-Vector2i.ONE*ring)*NODE_CELL
+		var high:=Vector2(center+Vector2i.ONE*(ring+1))*NODE_CELL
+		var boundary:=minf(minf(point.x-low.x,high.x-point.x),minf(point.y-low.y,high.y-point.y))
+		if best>=0 and best_dist<boundary*boundary:return best
+	return graph.get_closest_point(point)
