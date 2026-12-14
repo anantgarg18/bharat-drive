@@ -3,6 +3,8 @@ const TOP_SPEED := 300.0 / 3.6
 const LIMITS: Array[float] = [65.0, 110.0, 160.0, 210.0, 260.0, 300.0]
 const PULL: Array[float] = [10.5, 10.0, 9.0, 8.2, 7.4, 6.5]
 var automatic := true
+var explicit_direction := false
+var reverse_selected := false
 var speed_factor := 1.0
 var gear := 1
 var rpm := 900.0
@@ -16,7 +18,14 @@ func choose_gear(speed: float) -> int:
 
 func toggle(speed: float) -> void:
 	automatic = not automatic
+	reverse_selected=speed < -0.5
 	gear = -1 if speed < -0.5 else choose_gear(speed)
+
+func select_direction(speed: float) -> bool:
+	if not automatic or not explicit_direction or absf(speed)>0.5:return false
+	reverse_selected=not reverse_selected
+	gear=-1 if reverse_selected else 1
+	return true
 
 func shift(direction: int, speed: float) -> void:
 	if automatic:
@@ -30,12 +39,20 @@ func shift(direction: int, speed: float) -> void:
 
 func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 	var v := speed
-	if automatic:
+	if automatic and explicit_direction and reverse_selected:
+		gear=-1
+		if brake:
+			v=move_toward(v,0.0,18.0*dt)
+		elif gas:
+			v=move_toward(v,-9.0,4.0*dt)
+		else:
+			v=move_toward(v,0.0,1.0*dt)
+	elif automatic:
 		if v < -0.15:
 			gear = -1
 		else:
 			gear = choose_gear(v)
-		if brake and not gas and v <= 0.05:
+		if brake and not gas and v <= 0.05 and not explicit_direction:
 			gear = -1
 			v = move_toward(v, -9.0, 4.0 * dt)
 		elif brake:
