@@ -8,7 +8,7 @@ import { existsSync, renameSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 await MeshoptDecoder.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
-for (const file of ['tree','lamp','shopfront','foodcart']) {
+for (const file of ['tree','lamp','shopfront','foodcart','facade_balcony','facade_cage','facade_services']) {
  const path=resolve('assets/realism',file+'.glb');
  if(!existsSync(path))continue;
  const temp=path+'.decoded.glb';
