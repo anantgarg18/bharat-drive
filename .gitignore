@@ -5,3 +5,4 @@ build/
 *.log
 assets/*.png
 assets/engine.wav
+assets/horn.wav

@@ -43,12 +43,12 @@ static func loft(parent: Node3D, sections: Array, material: Material) -> MeshIns
 		var b: PackedVector3Array = rings[i+1]
 		for j in range(8):
 			var k := (j+1)%8
-			for v in [a[j],a[k],b[k],a[j],b[k],b[j]]:
+			for v in [a[j],b[k],a[k],a[j],b[j],b[k]]:
 				st.add_vertex(v)
 	var front: PackedVector3Array = rings[0]
 	var rear: PackedVector3Array = rings[rings.size()-1]
 	for j in range(1,7):
-		for v in [front[0],front[j+1],front[j],rear[0],rear[j],rear[j+1]]:
+		for v in [front[0],front[j],front[j+1],rear[0],rear[j+1],rear[j]]:
 			st.add_vertex(v)
 	st.generate_normals()
 	var node := MeshInstance3D.new()
@@ -118,4 +118,73 @@ static func build(parent: Node3D, paint: Color) -> Array[Node3D]:
 	plate.outline_size = 0
 	plate.position = Vector3(0,0.63,2.27)
 	parent.add_child(plate)
+	return wheels
+
+static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
+	if index == 0:
+		return build(parent,paint)
+	var body := mat(paint,0.30,0.35)
+	var glass := mat(Color("284653"),0.20,0.22)
+	var trim := mat(Color("222930"),0.72)
+	var rim := mat(Color("b3b9be"),0.28,0.6)
+	var tire := mat(Color("17191b"),0.93)
+	var tail := mat(Color("ea2938"),0.32,0.0,0.9)
+	var lamp := mat(Color("e8f0f1"),0.22,0.0,0.8)
+	var length: float = [4.5,3.6,4.8,4.8,9.0,7.8,2.8][index]
+	var width: float = [2.0,1.75,1.92,2.1,2.5,2.5,1.45][index]
+	var height: float = [1.55,1.55,1.6,1.95,3.25,3.3,1.85][index]
+	var l := length*0.5
+	var w := width*0.5
+	var r := 0.48 if index in [4,5] else (0.25 if index==6 else 0.35)
+	if index in [1,2,3]:
+		var belt := height*0.65
+		loft(parent,[[-l,w*0.78,r,belt*0.70],[-l+0.22,w,r*0.7,belt],[-l*0.48,w,r*0.7,belt],[l*0.53,w,r*0.7,belt],[l-0.14,w*0.93,r*0.7,belt*0.94],[l,w*0.79,r,belt*0.80]],body)
+		loft(parent,[[-l*0.58,w*0.80,belt,belt+0.05],[-l*0.24,w*0.77,belt,height-0.12],[l*0.40,w*0.76,belt,height-0.12],[l*0.69,w*0.82,belt,belt+0.05]],glass)
+		loft(parent,[[-l*0.25,w*0.77,height-0.14,height-0.09],[-l*0.12,w*0.79,height-0.13,height],[l*0.36,w*0.78,height-0.13,height],[l*0.45,w*0.75,height-0.14,height-0.06]],body)
+		for side in [-1.0,1.0]:
+			box(parent,Vector3(side*w*0.8,height*0.77,l*0.08),Vector3(0.05,height*0.23,0.085),trim)
+			box(parent,Vector3(side*w,height*0.68,-l*0.30),Vector3(0.22,0.13,0.21),body)
+			box(parent,Vector3(side*w*0.96,belt-0.11,l*0.21),Vector3(0.04,0.05,0.24),trim)
+	elif index==4:
+		loft(parent,[[-l,w*0.84,0.55,height-0.2],[-l+0.35,w,0.45,height],[l-0.25,w,0.45,height],[l,w*0.86,0.55,height-0.2]],body)
+		box(parent,Vector3(0,2.23,-l-0.012),Vector3(width*0.78,1.34,0.04),glass)
+		for side in [-1.0,1.0]:
+			for n in range(6):
+				box(parent,Vector3(side*(w+0.018),2.20,-l+1.0+float(n)*1.20),Vector3(0.04,1.18,0.99),glass)
+			box(parent,Vector3(side*(w+0.03),1.13,0),Vector3(0.045,0.14,length*0.91),trim)
+		box(parent,Vector3(0,height+0.12,0.4),Vector3(1.6,0.25,2.0),rim)
+	elif index==5:
+		box(parent,Vector3(0,0.75,0),Vector3(width,0.5,length),trim)
+		loft(parent,[[-l,w*0.85,0.8,height-0.15],[-l+0.20,w,0.75,height],[-l+2.10,w,0.75,height],[-l+2.25,w*0.9,0.8,height-0.1]],body)
+		box(parent,Vector3(0,2.4,-l-0.02),Vector3(width*0.76,0.94,0.05),glass)
+		for side in [-1.0,1.0]:
+			box(parent,Vector3(side*(w+0.01),2.38,-l+0.85),Vector3(0.04,0.85,1.05),glass)
+		box(parent,Vector3(0,2.02,1.15),Vector3(width*0.98,2.3,length-2.65),body)
+		for n in range(7):
+			box(parent,Vector3(0,1.20+float(n)*0.28,1.15),Vector3(width+0.04,0.05,length-2.60),trim)
+	else:
+		loft(parent,[[-l,w*0.35,0.24,0.76],[-l+0.34,w*0.65,0.23,1.08],[-0.14,w,0.22,1.1],[l,w,0.24,1.10]],mat(Color("347b4b"),0.42))
+		loft(parent,[[-l+0.28,w*0.57,1.05,1.70],[-0.28,w*0.93,1.08,1.85],[l-0.10,w*0.94,1.08,1.85]],mat(Color("e8b947"),0.76))
+		box(parent,Vector3(0,1.39,-l+0.22),Vector3(width*0.56,0.40,0.055),glass)
+		box(parent,Vector3(0,1.38,l+0.012),Vector3(width*0.71,0.32,0.04),glass)
+	var wheels: Array[Node3D] = []
+	for side in [-1.0,1.0]:
+		box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
+		box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
+		var zs: Array[float] = [-l*0.64,l*0.64]
+		if index==5: zs.append(l*0.27)
+		if index==6: zs = [l*0.60]
+		for z in zs:
+			var p := Node3D.new()
+			p.position = Vector3(side*(w-0.035),r,z)
+			parent.add_child(p)
+			disk(p,r,r*0.72,tire)
+			disk(p,r*0.64,0.035,rim,side*r*0.39)
+			wheels.append(p)
+	if index==6:
+		var p := Node3D.new()
+		p.position = Vector3(0,r,-l*0.69)
+		parent.add_child(p)
+		disk(p,r,r*0.65,tire)
+		wheels.append(p)
 	return wheels

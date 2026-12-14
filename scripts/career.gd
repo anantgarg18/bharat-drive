@@ -1,0 +1,100 @@
+extends RefCounted
+const SAVE := "user://career_v3.json"
+const TITLES: Array[String] = ["First drive","Market delivery","Business express","Park tour","Capital shuttle","Northbound cargo","Evening circuit","City explorer","Heritage visit","West district run","Airport shuttle","Local courier","Metro connection","Expressway challenge","Industrial delivery","City grand tour","Old Delhi loop","Corporate shuttle","Park and return","NCR master route"]
+# Checkpoints are on the road grid, at the left-hand lane near junctions.
+const STOPS: Array[Vector2] = [Vector2(-5,600),Vector2(-5,400),Vector2(-5,200),Vector2(-5,0),Vector2(-5,-200),Vector2(-5,-400),Vector2(-5,-600),Vector2(-205,-400),Vector2(-405,-200),Vector2(-605,0),Vector2(-405,400),Vector2(-205,600),Vector2(195,400),Vector2(395,200),Vector2(595,0),Vector2(395,-400),Vector2(195,-600),Vector2(5,800)]
+var cash := 2500
+var completed: Array[int] = []
+var vehicle := 0
+var paint := 0
+var odometer := 0.0
+var fuel := 100.0
+var health := 100.0
+var mission := -1
+var stage := 0
+var elapsed := 0.0
+var best_speed := 0.0
+
+func route(index: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var count := 2 + clampi(index,0,19)/5
+	for i in range(count):
+		out.append(STOPS[posmod(index*3+i*5,STOPS.size())])
+	return out
+
+func target() -> Vector2:
+	if mission<0:
+		return Vector2.ZERO
+	var r := route(mission)
+	return r[clampi(stage,0,r.size()-1)]
+
+func start(index: int) -> void:
+	mission = clampi(index,0,TITLES.size()-1)
+	stage = 0
+	elapsed = 0.0
+
+func cancel() -> void:
+	mission = -1
+	stage = 0
+
+func advance(pos: Vector2,speed: float,dt: float) -> String:
+	odometer += absf(speed)*dt/1000.0
+	best_speed = maxf(best_speed,absf(speed)*3.6)
+	fuel = maxf(0.0,fuel-absf(speed)*dt/1000.0*1.1)
+	if mission<0:
+		return ""
+	elapsed += dt
+	if pos.distance_to(target())>18.0:
+		return ""
+	stage += 1
+	if stage<route(mission).size():
+		return "Checkpoint cleared"
+	var reward := 350+mission*65
+	cash += reward
+	if not completed.has(mission):
+		completed.append(mission)
+	mission = -1
+	stage = 0
+	save()
+	return "Job complete! + Rs %d"%reward
+
+func impact(amount: float) -> void:
+	health = clampf(health-amount,0.0,100.0)
+
+func service() -> String:
+	if cash<100:
+		return "Need Rs 100 for service"
+	cash -= 100
+	fuel = 100.0
+	health = 100.0
+	save()
+	return "Refuelled and repaired"
+
+func save() -> void:
+	var file := FileAccess.open(SAVE,FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed}))
+
+func restore() -> void:
+	if not FileAccess.file_exists(SAVE):
+		return
+	var file := FileAccess.open(SAVE,FileAccess.READ)
+	if not file:
+		return
+	var data: Variant = JSON.parse_string(file.get_as_text())
+	if not data is Dictionary:
+		return
+	cash = maxi(0,int(data.get("cash",2500)))
+	vehicle = clampi(int(data.get("vehicle",0)),0,6)
+	paint = clampi(int(data.get("paint",0)),0,5)
+	odometer = maxf(0.0,float(data.get("odometer",0)))
+	fuel = clampf(float(data.get("fuel",100)),0.0,100.0)
+	health = clampf(float(data.get("health",100)),0.0,100.0)
+	best_speed = clampf(float(data.get("best_speed",0)),0.0,300.0)
+	completed.clear()
+	var raw: Variant = data.get("completed",[])
+	if raw is Array:
+		for v in raw:
+			var n := int(v)
+			if n>=0 and n<TITLES.size() and not completed.has(n):
+				completed.append(n)

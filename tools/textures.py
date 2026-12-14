@@ -75,3 +75,16 @@ with wave.open(str(out/'engine.wav'),'wb') as wf:
     wf.setsampwidth(2)
     wf.setframerate(rate)
     wf.writeframes(samples.tobytes())
+
+# Short two-tone original horn with a fade-in and fade-out.
+samples=array.array('h')
+for i in range(int(rate*.42)):
+    t=i/rate
+    envelope=min(1,t/.025,(.42-t)/.045)
+    v=.6*math.sin(2*math.pi*430*t)+.32*math.sin(2*math.pi*530*t)
+    samples.append(int(15000*max(0,envelope)*v))
+with wave.open(str(out/'horn.wav'),'wb') as wf:
+    wf.setnchannels(1)
+    wf.setsampwidth(2)
+    wf.setframerate(rate)
+    wf.writeframes(samples.tobytes())

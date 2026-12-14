@@ -2,7 +2,18 @@ extends CharacterBody3D
 
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
+const Catalog = preload("res://scripts/catalog.gd")
 var transmission := Gearbox.new()
+var collision_shape: BoxShape3D
+var collision_node: CollisionShape3D
+var model := 0
+var paint_index := 0
+var last_impact := 0.0
+var drive_grip := 1.0
+var fuel_available := true
+var headlight_on := false
+var lights: Array[SpotLight3D] = []
+var horn_audio: AudioStreamPlayer3D
 var speed := 0.0
 var steer_smoothed := 0.0
 var engine_audio: AudioStreamPlayer3D
@@ -14,15 +25,13 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0, 1.55, 4.5)
-	collision.shape = shape
-	collision.position.y = 0.83
-	add_child(collision)
+	collision_node = CollisionShape3D.new()
+	collision_shape = BoxShape3D.new()
+	collision_node.shape = collision_shape
+	add_child(collision_node)
 	shell = Node3D.new()
 	add_child(shell)
-	wheels = Art.build(shell,Color("285a9a"))
+	select_vehicle(0,0)
 	engine_audio = AudioStreamPlayer3D.new()
 	var sample := load("res://assets/engine.wav") as AudioStreamWAV
 	if sample != null:
@@ -35,12 +44,59 @@ func _ready() -> void:
 		add_child(engine_audio)
 		engine_audio.play()
 
+	horn_audio = AudioStreamPlayer3D.new()
+	horn_audio.stream = load("res://assets/horn.wav") as AudioStream
+	horn_audio.volume_db = -10.0
+	add_child(horn_audio)
+
+func select_vehicle(index: int, paint: int) -> void:
+	model = clampi(index,0,Catalog.NAMES.size()-1)
+	paint_index = clampi(paint,0,Catalog.PAINTS.size()-1)
+	for child in shell.get_children():
+		shell.remove_child(child)
+		child.queue_free()
+	wheels = Art.fleet(shell,model,Catalog.PAINTS[paint_index])
+	collision_shape.size = Catalog.SIZES[model]
+	collision_node.position.y = Catalog.SIZES[model].y*0.5+0.025
+	for old_light in lights:
+		if is_instance_valid(old_light):
+			remove_child(old_light)
+			old_light.queue_free()
+	lights.clear()
+	for side in [-1.0,1.0]:
+		var light := SpotLight3D.new()
+		light.position = Vector3(side*Catalog.SIZES[model].x*0.31,0.9,-Catalog.SIZES[model].z*0.50)
+		light.rotation_degrees.x = -6.0
+		light.light_color = Color("e3efff")
+		light.light_energy = 2.5
+		light.spot_range = 65.0
+		light.spot_angle = 28.0
+		light.shadow_enabled = false
+		add_child(light)
+		light.visible = headlight_on
+		lights.append(light)
+	transmission.speed_factor = Catalog.TOPS[model]/300.0
+	speed = 0.0
+	transmission.gear = 1
+
+func set_headlights(on: bool) -> void:
+	headlight_on = on
+	for light in lights:
+		if is_instance_valid(light):
+			light.visible = on
+
+func honk() -> void:
+	if is_instance_valid(horn_audio):
+		horn_audio.play()
+
 func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool) -> void:
-	speed = transmission.step(speed,delta,gas,brake)
+	last_impact = 0.0
+	var previous_speed := absf(speed)
+	speed = transmission.step(speed,delta,gas and fuel_available,brake)
 	var steer := (1.0 if left else 0.0) - (1.0 if right else 0.0)
 	steer_smoothed = move_toward(steer_smoothed,steer,delta*4.5)
 	var steering_angle := steer_smoothed * lerpf(0.52,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
-	rotation.y += (speed / 2.85) * tan(steering_angle) * delta
+	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip
 	if is_instance_valid(engine_audio):
 		engine_audio.pitch_scale = 0.65 + transmission.rpm/7800.0*1.8
 		engine_audio.volume_db = -23.0 if not gas else -15.0
@@ -48,6 +104,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool) -> voi
 	velocity.y = 0.0
 	move_and_slide()
 	if get_slide_collision_count() > 0:
+		last_impact = maxf(0.0,previous_speed-2.0)*0.45
 		speed *= 0.35
 	var flat := Vector2(position.x, position.z)
 	if flat.length() > 995.0:

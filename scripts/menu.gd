@@ -1,0 +1,163 @@
+extends Control
+const Catalog = preload("res://scripts/catalog.gd")
+const Career = preload("res://scripts/career.gd")
+signal resume_requested
+signal vehicle_requested(index: int,paint: int)
+signal mission_requested(index: int)
+signal cancel_requested
+signal service_requested
+signal weather_requested
+signal reset_requested
+signal camera_requested
+signal quality_requested
+signal mode_requested
+var career: Career
+var selected := 0
+var paint := 0
+var tab := 0
+var weather_label := "DAY"
+var frame: PanelContainer
+var body: VBoxContainer
+var status: Label
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.025,0.04,0.065,0.94)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame = PanelContainer.new()
+	add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.offset_left = 34
+	frame.offset_right = -34
+	frame.offset_top = 24
+	frame.offset_bottom = -24
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("122236")
+	panel_style.set_corner_radius_all(18)
+	panel_style.set_border_width_all(1)
+	panel_style.border_color = Color("34526a")
+	panel_style.content_margin_left = 24
+	panel_style.content_margin_right = 24
+	panel_style.content_margin_top = 18
+	panel_style.content_margin_bottom = 18
+	frame.add_theme_stylebox_override("panel",panel_style)
+	rebuild()
+
+func make_label(value: String,px: int,tint: Color = Color.WHITE) -> Label:
+	var l := Label.new()
+	l.text = value
+	l.add_theme_font_size_override("font_size",px)
+	l.add_theme_color_override("font_color",tint)
+	return l
+
+func button(parent: Control,title: String,callback: Callable,primary: bool = false) -> Button:
+	var b := Button.new()
+	b.text = title
+	b.custom_minimum_size = Vector2(0,52)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size",18)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("276c9d") if primary else Color("233a50")
+	st.set_corner_radius_all(10)
+	st.set_border_width_all(1)
+	st.border_color = Color("43718e")
+	b.add_theme_stylebox_override("normal",st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("347da9")
+	b.add_theme_stylebox_override("hover",hover)
+	b.add_theme_stylebox_override("pressed",hover)
+	b.pressed.connect(callback)
+	parent.add_child(b)
+	return b
+
+func open_page(index: int) -> void:
+	tab = index
+	rebuild()
+
+func rebuild() -> void:
+	if not is_instance_valid(frame):
+		return
+	for n in frame.get_children():
+		frame.remove_child(n)
+		n.queue_free()
+	body = VBoxContainer.new()
+	body.add_theme_constant_override("separation",10)
+	frame.add_child(body)
+	var header := HBoxContainer.new()
+	body.add_child(header)
+	var title := make_label("BHARAT DRIVE  /  NCR",29,Color("9edcff"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	button(header,"DRIVE  >",func(): resume_requested.emit(),true).size_flags_horizontal = Control.SIZE_SHRINK_END
+	status = make_label("",16,Color("e9c986"))
+	body.add_child(status)
+	refresh_status()
+	var nav := HBoxContainer.new()
+	body.add_child(nav)
+	button(nav,"HOME",func():open_page(0),tab==0)
+	button(nav,"GARAGE",func():open_page(1),tab==1)
+	button(nav,"CAREER",func():open_page(2),tab==2)
+	button(nav,"SETTINGS",func():open_page(3),tab==3)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",9)
+	scroll.add_child(content)
+	if tab==0:
+		content.add_child(make_label("Your city. Your route.",38))
+		content.add_child(make_label("Explore the open world, choose a vehicle or run a delivery job.",20,Color("b8cbdc")))
+		button(content,"FREE DRIVE  /  resume world",func():cancel_requested.emit();resume_requested.emit(),true)
+		button(content,"GARAGE  /  7 vehicle classes",func():open_page(1))
+		button(content,"CAREER  /  20 route jobs",func():open_page(2))
+		button(content,"RECOVERY  /  return to starting point",func():reset_requested.emit();resume_requested.emit())
+		content.add_child(make_label("No Internet required. Progress is saved locally.",16,Color("b8cbdc")))
+	elif tab==1:
+		content.add_child(make_label("Select vehicle and finish",27))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation",10)
+		grid.add_theme_constant_override("v_separation",9)
+		content.add_child(grid)
+		for i in range(Catalog.NAMES.size()):
+			button(grid,"%s   |   %d km/h"%[Catalog.NAMES[i],int(Catalog.TOPS[i])],func(): choose(i),selected==i)
+		var colors := HBoxContainer.new()
+		content.add_child(colors)
+		var names := ["BLUE","WHITE","RED","BLACK","GOLD","GREEN"]
+		for i in range(names.size()):
+			button(colors,names[i],func(): choose_paint(i),paint==i)
+		button(content,"DRIVE "+Catalog.NAMES[selected],func(): vehicle_requested.emit(selected,paint);resume_requested.emit(),true)
+	elif tab==2:
+		content.add_child(make_label("Route jobs  /  %d of 20 completed"%career.completed.size(),27))
+		if career.mission>=0:
+			button(content,"RESUME ACTIVE JOB",func():resume_requested.emit(),true)
+			button(content,"CANCEL JOB",func():cancel_requested.emit();rebuild())
+		for i in range(Career.TITLES.size()):
+			var suffix := "  DONE" if career.completed.has(i) else ""
+			button(content,"%02d  %s   |   Rs %d%s"%[i+1,Career.TITLES[i],350+i*65,suffix],func():mission_requested.emit(i);resume_requested.emit())
+	else:
+		content.add_child(make_label("Driving preferences",27))
+		button(content,"WEATHER  /  "+weather_label,func():weather_requested.emit();rebuild())
+		button(content,"CYCLE CAMERA",func():camera_requested.emit())
+		button(content,"CYCLE GRAPHICS  /  Low, Balanced, High",func():quality_requested.emit())
+		button(content,"TOGGLE MANUAL / AUTOMATIC",func():mode_requested.emit())
+		button(content,"ROADSIDE SERVICE  /  Rs 100",func():service_requested.emit();refresh_status())
+		content.add_child(make_label("Touch arrows to steer. Accelerator and brake on the right. Manual: G-/G+. Tap the map to expand it.",17,Color("b8cbdc")))
+
+func choose(index: int) -> void:
+	selected = index
+	rebuild()
+
+func choose_paint(index: int) -> void:
+	paint = index
+	rebuild()
+
+func refresh_status() -> void:
+	if is_instance_valid(status) and career != null:
+		status.text = "Rs %d   |   Fuel %d%%   |   Condition %d%%   |   %.1f km driven   |   Best %.0f km/h"%[career.cash,int(career.fuel),int(career.health),career.odometer,career.best_speed]
