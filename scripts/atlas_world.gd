@@ -91,7 +91,7 @@ func _ready() -> void:
 	metal_mesh=make_mesh(Color("676967"),"","",1)
 	(metal_mesh.material as StandardMaterial3D).metallic=0.35
 	line_mesh = make_mesh(Color("d9d4c6"),"","",1)
-	grass_mesh=make_mesh(Color("6d8252"),"res://assets/ground.png","",5.0)
+	grass_mesh=make_mesh(Color("a0ad85"),"res://assets/realism/grass_color.jpg" if ResourceLoader.exists("res://assets/realism/grass_color.jpg") else "res://assets/ground.png","grass",3.0)
 	water_mesh=make_mesh(Color("466e76"),"","",1)
 	(water_mesh.material as StandardMaterial3D).roughness=0.28
 	brick_mesh=make_mesh(Color("a99783"),"res://assets/realism/brick_color.jpg","brick",3.0)
@@ -142,7 +142,7 @@ func _ready() -> void:
 	shrub_mat.albedo_color=Color("567b36")
 	shrub_mat.roughness=0.98
 	shrub_mesh.material=shrub_mat
-	verge_mesh=make_mesh(Color("687d46"),"res://assets/realism/ground_color.jpg" if ResourceLoader.exists("res://assets/realism/ground_color.jpg") else "res://assets/ground.png","",2.5)
+	verge_mesh=make_mesh(Color("9ba97b"),"res://assets/realism/grass_color.jpg" if ResourceLoader.exists("res://assets/realism/grass_color.jpg") else "res://assets/ground.png","grass",2.5)
 	tree_parts=load_parts("res://assets/realism/tree.glb",5.5)
 	lamp_parts=load_parts("res://assets/realism/lamp.glb",6.8)
 	shop_parts=load_parts("res://assets/realism/shopfront.glb",3.0)
@@ -371,9 +371,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 								shrubs.append(Transform3D(Basis.from_scale(Vector3(0.9,0.72,0.9)),shrub))
 						vegetation_count+=1
 					var s:=0.8+float(posmod(int(tree_pos.x+tree_pos.z),5))*0.1
-					if clear and not tree_parts.is_empty() and scanned_trees.size()<45 and tree_pos.distance_to(origin)<330.0:
+					if clear and not tree_parts.is_empty() and scanned_trees.size()<90 and tree_pos.distance_to(origin)<350.0:
 						scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(center.x),17)))*Basis.from_scale(Vector3.ONE*s),tree_pos))
-					elif clear:
+					elif clear and tree_parts.is_empty():
 						trunks.append(Transform3D(Basis.from_scale(Vector3(0.24,3.0,0.24)*s),tree_pos+Vector3(0,1.5*s,0)))
 						for j in range(7):
 							var angle:=TAU*float(j)/7.0
@@ -474,7 +474,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,metal_mesh,frames,true)
 	for t in data.get("trees",[]):
 		var tp:=Vector3(float(t[0]),0,float(t[1]))
-		if not tree_parts.is_empty() and scanned_trees.size()<60:
+		if not tree_parts.is_empty() and scanned_trees.size()<100:
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
 	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_parts(root,tree_parts,scanned_trees)
@@ -735,9 +735,9 @@ func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transfor
 				if not Geometry2D.is_point_in_polygon(q,ring) or not atlas.clear_street_point(q,0.7):continue
 				var p:=Vector3(q.x,0,q.y)
 				var scale:=0.72+float(posmod(int(q.x+q.y),5))*0.10
-				if not tree_parts.is_empty() and scanned.size()<45 and p.distance_to(origin)<210.0:
+				if not tree_parts.is_empty() and scanned.size()<90 and p.distance_to(origin)<350.0:
 					scanned.append(Transform3D(Basis(Vector3.UP,float(posmod(int(q.x),17)))*Basis.from_scale(Vector3.ONE*scale),p))
-				else:
+				elif tree_parts.is_empty():
 					trunks.append(Transform3D(Basis.from_scale(Vector3(0.25,2.9,0.25)*scale),p+Vector3(0,1.45*scale,0)))
 					for k in range(4):
 						var angle:=TAU*float(k)/4.0
