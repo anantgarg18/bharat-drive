@@ -34,17 +34,20 @@ func _ready() -> void:
 func layout() -> void:
 	var h := size.y
 	var w := size.x
-	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44)}
+	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44),"signalleft":Rect2(26,h-335,48,44),"signalright":Rect2(142,h-335,48,44),"hazard":Rect2(84,h-335,48,44),"parking":Rect2(w-66,h-294,44,42),"handbrake":Rect2(w-120,h-294,44,42)}
 	if use_wheel:
 		buttons.erase("left")
 		buttons.erase("right")
 	else:buttons.erase("wheel")
 	if right_wheel:
-		for key in ["wheel","left","right","gas","brake","gearup","geardown","horn","lights"]:
+		for key in ["wheel","left","right","gas","brake","gearup","geardown","horn","lights","signalleft","signalright","hazard","parking","handbrake"]:
 			if buttons.has(key):
 				var r: Rect2=buttons[key]
 				r.position.x=w-r.end.x
 				buttons[key]=r
+		var left_rect: Rect2=buttons["signalleft"]
+		buttons["signalleft"]=buttons["signalright"]
+		buttons["signalright"]=left_rect
 	queue_redraw()
 
 func held(key: String) -> bool:return key in fingers.values()
@@ -65,6 +68,10 @@ func touch(index: int,pos: Vector2) -> void:
 					wheel_last=(pos-buttons["wheel"].get_center()).angle()
 					wheel_angle=0.0
 					analog_steer=0.0
+			"signalleft":game.car.set_indicator(1)
+			"signalright":game.car.set_indicator(2)
+			"hazard":game.car.set_indicator(3)
+			"parking":game.car.parking_brake=not game.car.parking_brake
 			"horn":game.car.honk()
 			"lights":game.car.set_headlights(not game.car.headlight_on)
 			"search":open_search()
@@ -87,12 +94,14 @@ func load_controls() -> void:
 	use_wheel=bool(cfg.get_value("controls","wheel",true))
 	right_wheel=bool(cfg.get_value("controls","right_wheel",false))
 	steering_response=clampi(int(cfg.get_value("controls","response",1)),0,2)
+	game.mirror_enabled=bool(cfg.get_value("controls","mirror",true))
 
 func save_controls() -> void:
 	var cfg:=ConfigFile.new()
 	cfg.set_value("controls","wheel",use_wheel)
 	cfg.set_value("controls","right_wheel",right_wheel)
 	cfg.set_value("controls","response",steering_response)
+	cfg.set_value("controls","mirror",game.mirror_enabled)
 	cfg.save(PREFS)
 
 func release(index: int) -> void:
@@ -161,9 +170,10 @@ func _draw() -> void:
 			var x:=fposmod(float(i)*193.0+phase*145.0,size.x+40.0)
 			var y:=fposmod(float(i)*79.0+phase*620.0,size.y+40.0)
 			draw_line(Vector2(x,y),Vector2(x-8,y+22),Color(0.72,0.81,0.89,0.26),1.1,true)
+	if game.camera_mode==1:draw_cockpit()
 	var bg := Color(0.045,0.055,0.065,0.73)
 	var accent := Color("80d6fa")
-	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"+","geardown":"-","horn":"H","lights":"L"}
+	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"+","geardown":"-","horn":"H","lights":"L","signalleft":"<","signalright":">","hazard":"!","parking":"P","handbrake":"HB"}
 	for key in buttons:
 		if key=="map":continue
 		if key in ["gearup","geardown"] and game.car.transmission.automatic:continue
@@ -174,7 +184,10 @@ func _draw() -> void:
 		if key in ["gas","brake"]:
 			draw_pedal(r,key=="gas",held(key))
 			continue
-		card(r,Color(0.22,0.48,0.59,0.93) if held(key) else bg)
+		var active:=held(key) or key=="parking" and game.car.parking_brake or key=="lights" and game.car.headlight_on
+		if game.car.signal_phase<0.45:
+			active=active or key=="signalleft" and game.car.indicator_mode in [1,3] or key=="signalright" and game.car.indicator_mode in [2,3] or key=="hazard" and game.car.indicator_mode==3
+		card(r,Color(0.56,0.24,0.12,0.9) if active and key in ["hazard","parking"] else (Color(0.22,0.48,0.59,0.93) if active else bg))
 		var title: String=labels[key]
 		if key in ["menu","camera","garage","photo","reset","horn","lights"]:draw_action_icon(r.get_center(),key)
 		else:center_text(r.get_center(),title,18 if key!="search" else 16,Color.WHITE)
@@ -229,6 +242,32 @@ func _draw() -> void:
 func center_text(p: Vector2,value: String,px: int,tint: Color) -> void:
 	var width:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	label_at(p+Vector2(-width*0.5,float(px)*0.31),value,px,tint)
+
+func draw_cockpit() -> void:
+	# Instrument fascia for all cars; not an exact manufacturer cabin.
+	var w:=size.x
+	var h:=size.y
+	var dash_y:=h*0.78
+	draw_colored_polygon(PackedVector2Array([Vector2(0,dash_y-22),Vector2(w*0.22,dash_y-45),Vector2(w*0.78,dash_y-45),Vector2(w,dash_y-22),Vector2(w,h),Vector2(0,h)]),Color(0.035,0.041,0.047,0.95))
+	draw_line(Vector2(0,dash_y-21),Vector2(w,dash_y-21),Color("62696a"),3,true)
+	draw_line(Vector2(w*0.32,dash_y+8),Vector2(w*0.68,dash_y+8),Color("91999b"),2,true)
+	var rpm_center:=Vector2(w*0.5-103,h-66)
+	draw_circle(rpm_center,43,Color("101719"),true,-1,true)
+	draw_arc(rpm_center,37,PI*0.75,PI*2.25,50,Color("536266"),3,true)
+	var rpm_fraction:=clampf(float(game.car.transmission.rpm)/7800.0,0.0,1.0)
+	draw_arc(rpm_center,37,PI*0.75,PI*0.75+maxf(0.01,rpm_fraction)*PI*1.5,50,Color("e6b165"),4,true)
+	center_text(rpm_center-Vector2(0,3),"%.1f"%(float(game.car.transmission.rpm)/1000.0),22,Color.WHITE)
+	center_text(rpm_center+Vector2(0,18),"RPM x1000",10,Color("c4c9cb"))
+	var info:=Vector2(w*0.5+103,h-66)
+	center_text(info-Vector2(0,10),"%.1f km"%float(game.trip_km),18,Color.WHITE)
+	center_text(info+Vector2(0,13),"TRIP",11,Color("b8c6ca"))
+	if game.mirror_enabled and is_instance_valid(game.mirror):
+		var r:=Rect2(w*0.5-126,81,252,78)
+		card(r.grow(5),Color("181d20"))
+		draw_set_transform(r.get_center(),0.0,Vector2(-1,1))
+		draw_texture_rect(game.mirror.get_texture(),Rect2(-r.size*0.5,r.size),false)
+		draw_set_transform(Vector2.ZERO)
+		draw_rect(r,Color("7c8587"),false,2)
 
 func draw_action_icon(c: Vector2,key: String) -> void:
 	var ink:=Color("edf1f1")
@@ -313,6 +352,7 @@ func begin_panel(title: String) -> void:
 	close_panel()
 	panel_open=true
 	clear_controls()
+	if game.loaded:game.update_mirror()
 	if game.loaded:
 		game.car.speed=0.0
 		game.car.velocity=Vector3.ZERO
@@ -351,6 +391,7 @@ func close_panel() -> void:
 	overlay=null
 	panel_open=false
 	clear_controls()
+	if game.loaded:game.update_mirror()
 	queue_redraw()
 
 func open_unavailable() -> void:
@@ -500,6 +541,11 @@ func open_settings() -> void:
 		open_settings())
 	add_button(grid,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
 		game.cycle_weather()
+		open_settings())
+	add_button(grid,"Rear-view mirror / "+("ON" if game.mirror_enabled else "OFF"),func():
+		game.mirror_enabled=not game.mirror_enabled
+		save_controls()
+		game.update_mirror()
 		open_settings())
 	add_button(grid,"Clear navigation",func():
 		game.route.clear()
