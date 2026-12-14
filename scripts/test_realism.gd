@@ -201,6 +201,67 @@ func run_test() -> void:
 		return
 	print("PASS: camera-only vegetation mask and surface materials")
 	print("PASS: camera obstruction avoidance")
+	# Isolated physical collision, without moving the saved player or world stream.
+	var driver:=preload("res://scripts/driver.gd").new()
+	root.add_child(driver)
+	driver.position=Vector3(100000.0,0.05,100000.0)
+	driver.world_limit=200000.0
+	driver.rotation.y=0.0
+	var collider_body:=StaticBody3D.new()
+	collider_body.collision_layer=4
+	var collision_node:=CollisionShape3D.new()
+	var collision_box:=BoxShape3D.new()
+	collision_box.size=Vector3(4,2,1)
+	collision_node.shape=collision_box
+	collider_body.add_child(collision_node)
+	root.add_child(collider_body)
+	collider_body.position=Vector3(100000.0,0.8,99996.0)
+	await physics_frame
+	await physics_frame
+	driver.speed=15.0
+	var before_events: int=driver.collision_events
+	for i in range(20):driver.drive(0.016,true,false,false,false)
+	if absf(driver.position.y-0.05)>0.001 or driver.collision_events<=before_events:
+		push_error("Planar collision regression")
+		quit(1)
+		return
+	collider_body.queue_free()
+	driver.queue_free()
+	var nav:=preload("res://scripts/atlas_route_map.gd").new()
+	nav.game=game
+	root.add_child(nav)
+	nav.size=Vector2(800,400)
+	var old_yaw: float=game.car.rotation.y
+	game.car.rotation.y=PI*0.5
+	if nav.vehicle_heading().distance_to(Vector2(-1,0))>0.01:
+		push_error("Map heading incorrect")
+		quit(1)
+		return
+	game.car.rotation.y=old_yaw
+	var initial_span: float=nav.span
+	nav.zoom(0.5)
+	if nav.span>=initial_span:
+		quit(1)
+		return
+	nav.recenter()
+	nav.pan(Vector2(20,0))
+	if nav.follow:
+		quit(1)
+		return
+	nav.queue_free()
+	game.screen.large_controls=true
+	game.screen.layout()
+	var gas_rect: Rect2=game.screen.buttons["gas"]
+	var brake_rect: Rect2=game.screen.buttons["brake"]
+	if gas_rect.size.x<115.0 or gas_rect.intersects(brake_rect):
+		push_error("Large pedal layout regression")
+		quit(1)
+		return
+	if not game.traffic.rectangles_overlap(Vector3.ZERO,0.0,Vector3(2,1,4),Vector3(0,0,2),0.0,Vector3(2,1,4)):
+		push_error("Traffic overlap regression")
+		quit(1)
+		return
+	print("PASS: planar collisions, accurate heading, map zoom and large pedals")
 	var daily_count:=0
 	for index in [2,11,22]:
 		var source: String=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
