@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23]
 permissions:
   contents: read
 jobs:
@@ -144,6 +144,7 @@ jobs:
           grep -F "DAILY MODEL VALIDATION 6/6" realism-test.log
           grep -F "PASS: authored facade assets" realism-test.log
           grep -F "PASS: source surface tags and frame statistics" realism-test.log
+          grep -F "PASS: vegetation LOD and stream statistics" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
       - name: Export debug APK
         shell: bash
@@ -157,7 +158,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.22
+          name: BharatDrive-Android-v0.23
           path: build/BharatDrive.apk
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
@@ -206,7 +207,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-Mobile.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Mobile-Vulkan-v0.22
+          name: BharatDrive-Mobile-Vulkan-v0.23
           path: build/BharatDrive-Mobile.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
