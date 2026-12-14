@@ -13,3 +13,5 @@ After CI passes, download BharatDrive-Android-v0.4 from GitHub Actions, extract 
 Separate sandbox profile and vehicle position, no currency restrictions, no career changes. Defaults to unlimited fuel and condition; optionally enable consumption and damage (repair and refuel remain free). Select traffic density, vehicle collisions with traffic, steering response, voluntary speed limiter, sound level, weather, starting location and photo view. Terrain/building collisions remain enabled. All existing vehicles and finishes are free. Career keeps its own progress and restrictions.
 
 Added a procedural motorcycle with simplified arcade lean, a pickup and a passenger van; all retain model-specific speed limits up to 300 km/h. Career now has 50 jobs; original 20 routes are retained for existing saves.
+
+New city additions: driving academy with parking/slalom markings, bus shelters, cycling traffic signals and mixed scripted traffic (up to 36 vehicles, with following and central-junction stops), orbit photo view and live 3D garage preview. No realistic pedestrian system or full traffic routing.

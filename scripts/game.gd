@@ -16,8 +16,8 @@ const Catalog = preload("res://scripts/catalog.gd")
 var career := Career.new()
 var career_profile: Career
 var free_profile := Career.new()
-const SPAWNS: Array[Vector2] = [Vector2(-5,830),Vector2(-205,15),Vector2(395,15),Vector2(-5,-570),Vector2(-5,720),Vector2(840,0)]
-const SPAWN_YAWS: Array[float] = [0.0,0.0,0.0,0.0,0.0,PI/2.0]
+const SPAWNS: Array[Vector2] = [Vector2(-5,830),Vector2(-205,15),Vector2(395,15),Vector2(-5,-570),Vector2(-5,720),Vector2(840,0),Vector2(32,500)]
+const SPAWN_YAWS: Array[float] = [0.0,0.0,0.0,0.0,0.0,-PI/2.0,-PI/2.0]
 var world: World
 var traffic: Traffic
 var menu: Menu
@@ -31,6 +31,7 @@ var toast_time := 0.0
 var marker: Node3D
 var lights_on := false
 var save_ready := false
+var photo_yaw := 0.0
 
 func _ready() -> void:
 	Engine.max_fps = 30
@@ -97,6 +98,7 @@ func _ready() -> void:
 	hud.light_requested.connect(_toggle_lights)
 	hud.map_requested.connect(_toggle_map)
 	hud.photo_requested.connect(_photo_mode)
+	hud.orbit_requested.connect(_orbit_photo)
 	menu = Menu.new()
 	menu.career = career
 	menu.selected = career.vehicle
@@ -136,6 +138,7 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(hud) or not is_instance_valid(menu):
 		return
 	traffic.frozen = menu.visible or hud.expanded_map or hud.photo_mode
+	world.update_signals(traffic.signal_time)
 	if traffic.frozen:
 		return
 	car.fuel_available = (career.sandbox and not career.fuel_sim or career.fuel>0.0) and (career.sandbox and not career.damage_sim or career.health>0.0)
@@ -348,10 +351,24 @@ func _spawn_at(index: int) -> void:
 func _photo_mode() -> void:
 	if not career.sandbox or menu.visible: return
 	hud.photo_mode = not hud.photo_mode
+	car.set_cockpit(false if hud.photo_mode else camera_mode in [1,2])
+	photo_yaw = 0.0
+	if hud.photo_mode: _orbit_photo(0.0)
+	else: _update_camera(1.0)
 	hud.fingers.clear()
 	hud.analog_steer = 0.0
 	hud.wheel_finger = -100
 	hud.queue_redraw()
+
+func _orbit_photo(amount: float) -> void:
+	if not hud.photo_mode: return
+	photo_yaw += amount
+	var extent := Catalog.SIZES[career.vehicle].z
+	var radius := maxf(5.5,extent*1.25)
+	var heading := car.rotation.y+photo_yaw
+	camera.global_position = car.global_position+Vector3(sin(heading)*radius,2.7+extent*0.15,cos(heading)*radius)
+	camera.look_at(car.global_position+Vector3(0,0.9,0),Vector3.UP)
+	camera.fov = 58.0
 
 func _select_vehicle(index: int,paint: int) -> void:
 	career.vehicle = index

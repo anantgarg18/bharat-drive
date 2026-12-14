@@ -7,6 +7,7 @@ var meshes: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var obstacles: StaticBody3D
 var wet_material: StandardMaterial3D
+var signal_materials: Array[StandardMaterial3D] = []
 var lamp_nodes: Array[OmniLight3D] = []
 const RING := 845.0
 
@@ -41,8 +42,14 @@ func _ready() -> void:
 	register_box("lamp",material(Color("a0b1b9")))
 	register_box("sign",material(Color("214f61")))
 	register_box("grass",material(Color("708e52")))
-	register_box("signalred",material(Color("f83b3e")))
-	register_box("signalgreen",material(Color("48c272")))
+	for group in ["ns","ew"]:
+		for color in [Color("ff3038"),Color("ffc33d"),Color("3cf080")]:
+			var mat := material(color)
+			mat.emission_enabled = true
+			mat.emission = color
+			mat.emission_energy_multiplier = 0.0
+			signal_materials.append(mat)
+			register_box(group+str((signal_materials.size()-1)%3),mat)
 	register_box("kerb",material(Color("aaa89a")))
 	register_box("building0",material(Color.WHITE,"res://assets/facade.png",Vector3(3,3,1)))
 	register_box("building1",material(Color("c6b195"),"res://assets/facade.png",Vector3(3,3,1)))
@@ -65,7 +72,7 @@ func _ready() -> void:
 			for dx in [30,80,130,170]:
 				for dz in [30,80,130,170]:
 					var p := Vector2(x*BLOCK+dx,z*BLOCK+dz)
-					if p.length()>955.0 or absf(p.length()-RING)<33.0 or (absf(p.x)<75.0 and p.y< -470.0 and p.y> -720.0) or (p.x>15.0 and p.x<90.0 and p.y>680.0 and p.y<765.0):
+					if p.length()>955.0 or absf(p.length()-RING)<33.0 or (absf(p.x)<75.0 and p.y< -470.0 and p.y> -720.0) or (p.x>15.0 and p.x<90.0 and p.y>680.0 and p.y<765.0) or (p.x>25.0 and p.x<175.0 and p.y>420.0 and p.y<580.0):
 						continue
 					if rng.randf()<0.20 or (p.y< -300.0 and absf(p.x)<350.0 and rng.randf()<0.55):
 						plant(p)
@@ -74,6 +81,8 @@ func _ready() -> void:
 	district_details()
 	outer_ring()
 	city_details()
+	training_area()
+	bus_stops()
 	for key in batches:
 		flush(key)
 	sign_at(Vector3(-19,4.0,780),"CAPITAL EXPRESSWAY  |  NCR",0.0)
@@ -237,10 +246,13 @@ func district_details() -> void:
 			var q := Vector3(side*17.5,0,z+side*16.0)
 			item("dark",q+Vector3(0,2.7,0),Vector3(0.18,5.4,0.18))
 			item("dark",q+Vector3(0,5.0,0),Vector3(0.46,1.1,0.32))
-			if side < 0.0:
-				item("signalgreen",q+Vector3(0,4.7,0.18),Vector3(0.20,0.20,0.06))
-			else:
-				item("signalred",q+Vector3(0,5.3,0.18),Vector3(0.20,0.20,0.06))
+			for i in range(3):
+				item("ns"+str(i),q+Vector3(0,5.30-float(i)*0.29,-float(side)*0.18),Vector3(0.20,0.20,0.06))
+			var cross := Vector3(float(side)*23.0,0,z-float(side)*12.0)
+			item("dark",cross+Vector3(0,2.7,0),Vector3(0.18,5.4,0.18))
+			item("dark",cross+Vector3(0,5.0,0),Vector3(0.32,1.1,0.46))
+			for i in range(3):
+				item("ew"+str(i),cross+Vector3(float(side)*0.18,5.30-float(i)*0.29,0),Vector3(0.06,0.20,0.20))
 
 func plant(p: Vector2) -> void:
 	item("trunk",Vector3(p.x,1.7,p.y),Vector3(0.50,3.4,0.50))
@@ -348,3 +360,40 @@ func update_night_lamps(at: Vector3,on: bool) -> void:
 			var side := -1.0 if i%2==0 else 1.0
 			var offset := 16.8 if absf(axis)<0.1 else 10.8
 			lamp.position = Vector3(axis+side*offset,7.25,center+(floorf(float(i)/2.0)-1.0)*80.0)
+
+func update_signals(phase: float) -> void:
+	var ns := 2 if phase<15.0 else (1 if phase<18.0 else 0)
+	var ew := 0 if phase<18.0 else (2 if phase<33.0 else 1)
+	for i in range(signal_materials.size()):
+		var on := i%3==(ns if i<3 else ew)
+		signal_materials[i].emission_energy_multiplier = 1.8 if on else 0.0
+		var color := signal_materials[i].emission
+		signal_materials[i].albedo_color = color if on else color.darkened(0.82)
+
+func training_area() -> void:
+	# Open test ground beside the central boulevard; painted parking and slalom.
+	var p := Vector3(96,0,500)
+	item("road",p+Vector3(0,-0.03,0),Vector3(136,0.08,145))
+	item("road",Vector3(24,-0.03,500),Vector3(45,0.08,15))
+	for i in range(10):
+		var x := 40.0+float(i)*11.0
+		item("line",Vector3(x,0.025,440),Vector3(0.16,0.015,10))
+		item("line",Vector3(x,0.025,560),Vector3(0.16,0.015,10))
+	item("line",Vector3(90,0.025,435),Vector3(110,0.015,0.16))
+	item("line",Vector3(90,0.025,565),Vector3(110,0.015,0.16))
+	for i in range(8):
+		var pos := Vector3(77+float(i%2)*8,0.28,458+float(i)*11.0)
+		item("red",pos,Vector3(0.34,0.56,0.34))
+		item("white",pos+Vector3(0,0.06,0),Vector3(0.36,0.12,0.36))
+	sign_at(Vector3(43,3.4,482),"DRIVING ACADEMY  |  PRACTICE",PI/2.0)
+
+func bus_stops() -> void:
+	for z in [-720.0,-320.0,320.0,680.0]:
+		for side in [-1.0,1.0]:
+			var p := Vector3(float(side)*20.5,0,float(z))
+			item("walk",p,Vector3(5.6,0.14,16))
+			item("glass",p+Vector3(float(side)*1.65,1.45,0),Vector3(0.14,2.75,8))
+			item("sign",p+Vector3(0,2.95,0),Vector3(4.5,0.22,9))
+			item("dark",p+Vector3(float(side)*1.25,0.5,0),Vector3(0.50,0.16,5.5))
+			for offset in [-4.0,4.0]:
+				item("dark",p+Vector3(-float(side)*1.65,1.48,float(offset)),Vector3(0.15,2.96,0.15))

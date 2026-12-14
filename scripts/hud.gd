@@ -10,6 +10,7 @@ signal horn_requested
 signal light_requested
 signal map_requested
 signal photo_requested
+signal orbit_requested(amount: float)
 var free_mode := false
 var photo_mode := false
 var camera_name := "CHASE"
@@ -83,7 +84,9 @@ func hit(point: Vector2) -> String:
 func start_touch(index: int, point: Vector2) -> void:
 	if not visible: return
 	if photo_mode:
-		photo_requested.emit()
+		if point.x<size.x*0.30: orbit_requested.emit(-PI/8.0)
+		elif point.x>size.x*0.70: orbit_requested.emit(PI/8.0)
+		else: photo_requested.emit()
 		return
 	if expanded_map:
 		map_requested.emit()
@@ -163,7 +166,7 @@ func _draw() -> void:
 	if areas.is_empty():
 		return
 	if photo_mode:
-		text_at(Vector2(30,40),"PHOTO VIEW  /  Tap to exit",18,Color(1,1,1,0.5))
+		text_at(Vector2(30,40),"PHOTO VIEW  |  Tap left/right to orbit; middle to exit",18,Color(1,1,1,0.65))
 		return
 	var dark := Color(0.035,0.065,0.10,0.84)
 	var light := Color("c9d8e6")

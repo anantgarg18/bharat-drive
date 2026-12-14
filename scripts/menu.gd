@@ -1,6 +1,7 @@
 extends Control
 const Catalog = preload("res://scripts/catalog.gd")
 const Career = preload("res://scripts/career.gd")
+const Art = preload("res://scripts/vehicle_art.gd")
 signal resume_requested
 signal vehicle_requested(index: int,paint: int)
 signal mission_requested(index: int)
@@ -137,6 +138,7 @@ func rebuild() -> void:
 		content.add_child(make_label("No Internet required. Progress is saved locally.",16,Color("b8cbdc")))
 	elif tab==1:
 		content.add_child(make_label("Select vehicle and finish  /  10 models, 12 colours",27))
+		garage_preview(content)
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation",10)
@@ -191,7 +193,7 @@ func rebuild() -> void:
 		var locations := GridContainer.new()
 		locations.columns = 2
 		content.add_child(locations)
-		var names := ["CAPITAL BOULEVARD","OLD CITY","CYBER DISTRICT","HERITAGE PARK","SERVICE AREA","OUTER RING"]
+		var names := ["CAPITAL BOULEVARD","OLD CITY","CYBER DISTRICT","HERITAGE PARK","SERVICE AREA","OUTER RING","DRIVING ACADEMY"]
 		for i in range(names.size()):
 			button(locations,names[i],func():
 				spawn_requested.emit(i)
@@ -228,3 +230,51 @@ func choose_paint(index: int) -> void:
 func refresh_status() -> void:
 	if is_instance_valid(status) and career != null:
 		status.text = ("FREE MODE  |  UNLIMITED" if career.sandbox else "CAREER  |  Rs %d"%career.cash)+"   |   Fuel %d%%   |   Condition %d%%   |   %.1f km   |   Best %.0f km/h"%[int(career.fuel),int(career.health),career.odometer,career.best_speed]
+
+func garage_preview(parent: Control) -> void:
+	var container := SubViewportContainer.new()
+	container.custom_minimum_size = Vector2(0,230)
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(container)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(900,230)
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	vp.msaa_3d = Viewport.MSAA_2X
+	container.add_child(vp)
+	var root := Node3D.new()
+	vp.add_child(root)
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("1a2c3e")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("dbeaff")
+	environment.ambient_light_energy = 0.75
+	var env_node := WorldEnvironment.new()
+	env_node.environment = environment
+	root.add_child(env_node)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-45,-38,0)
+	light.light_energy = 1.4
+	root.add_child(light)
+	var dimensions := Catalog.SIZES[selected]
+	var platform := CylinderMesh.new()
+	platform.top_radius = maxf(2.4,dimensions.z*0.65)
+	platform.bottom_radius = platform.top_radius
+	platform.height = 0.12
+	var pl := MeshInstance3D.new()
+	pl.mesh = platform
+	pl.material_override = Art.mat(Color("364b5c"),0.65)
+	pl.position.y = -0.07
+	root.add_child(pl)
+	var car := Node3D.new()
+	root.add_child(car)
+	Art.fleet(car,selected,Catalog.PAINTS[paint])
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.position = Vector3(dimensions.z*1.12,dimensions.y+dimensions.z*0.26,dimensions.z*1.27)
+	cam.look_at(Vector3(0,dimensions.y*0.44,0),Vector3.UP)
+	cam.fov = 37.0
+	cam.current = true
