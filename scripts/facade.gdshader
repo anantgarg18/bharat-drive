@@ -1,0 +1,34 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+uniform sampler2D surface_tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec4 wall_tint : source_color = vec4(0.72,0.68,0.61,1.0);
+uniform vec4 glass_tint : source_color = vec4(0.14,0.21,0.25,1.0);
+uniform float night_amount : hint_range(0.0,1.0) = 0.0;
+
+float hash2(vec2 v) {
+	return fract(sin(dot(v, vec2(127.1,311.7))) * 43758.5453);
+}
+void fragment() {
+	vec2 bay = fract(UV);
+	vec2 cell = floor(UV);
+	float random = hash2(cell + UV2 * 0.031);
+	vec3 base = texture(surface_tex,UV2 / 3.2).rgb * wall_tint.rgb;
+	base *= 0.88 + 0.12 * sin(UV2.x * 0.7 + UV2.y * 0.2);
+	float edge = smoothstep(0.0,0.08,bay.x) * smoothstep(0.0,0.08,1.0-bay.x);
+	float opening = smoothstep(0.19,0.22,bay.x) * (1.0-smoothstep(0.78,0.81,bay.x))
+		* smoothstep(0.30,0.34,bay.y) * (1.0-smoothstep(0.79,0.82,bay.y));
+	float frame = smoothstep(0.16,0.19,bay.x) * (1.0-smoothstep(0.81,0.84,bay.x))
+		* smoothstep(0.27,0.30,bay.y) * (1.0-smoothstep(0.82,0.85,bay.y));
+	float mullion = 1.0-smoothstep(0.010,0.023,abs(bay.x-0.50));
+	float sill = (1.0-smoothstep(0.025,0.045,abs(bay.y-0.265))) * edge;
+	float band = 1.0-smoothstep(0.025,0.06,bay.y);
+	vec3 glass = glass_tint.rgb * (0.62+0.70*bay.y+random*0.16);
+	glass = mix(glass,vec3(0.035,0.046,0.050),0.23*step(0.65,random));
+	ALBEDO = mix(base,wall_tint.rgb*0.80,frame);
+	ALBEDO = mix(ALBEDO,glass,opening*(1.0-mullion));
+	ALBEDO = mix(ALBEDO,wall_tint.rgb*1.08,max(sill,band*0.35));
+	ALBEDO *= mix(0.67,1.0,smoothstep(0.0,1.4,UV2.y));
+	ROUGHNESS = mix(0.87,0.34,opening);
+	METALLIC = 0.08 * opening;
+	EMISSION = vec3(1.0,0.57,0.20)*opening*step(0.78,random)*night_amount*0.60;
+}
