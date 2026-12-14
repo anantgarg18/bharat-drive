@@ -148,3 +148,63 @@ func district_density(point: Vector2,bins: Dictionary) -> int:
 	for x in range(-1,2):
 		for z in range(-1,2):count+=int(bins.get(key+Vector2i(x,z),0))
 	return count
+
+# Spatial clearance index for decorative greenery and simulated sidewalk pedestrians.
+# Cached per tile; capped to bound mobile memory during long journeys.
+var clearance_cache: Dictionary={}
+
+func clearance_tile(tile: Vector2i) -> Dictionary:
+	if clearance_cache.has(tile):return clearance_cache[tile]
+	if clearance_cache.size()>=30:clearance_cache.erase(clearance_cache.keys()[0])
+	var bins: Dictionary={}
+	for x in range(tile.x-1,tile.x+2):
+		for z in range(tile.y-1,tile.y+2):
+			var key:="%d,%d"%[x,z]
+			if not tiles.has(key):continue
+			for b in tiles[key]["b"]:
+				var pos:=Vector2(float(b[0]),float(b[1]))
+				var extent:=Vector2(float(b[2]),float(b[3])).length()*0.5+2.0
+				index_clearance(bins,pos-Vector2.ONE*extent,pos+Vector2.ONE*extent,[0,b],tile)
+			for r in tiles[key]["r"]:
+				var a:=Vector2(float(r[0]),float(r[1]))
+				var c:=Vector2(float(r[2]),float(r[3]))
+				var pad:=Vector2.ONE*(float(r[4])*0.5+1.0)
+				index_clearance(bins,a.min(c)-pad,a.max(c)+pad,[1,r],tile)
+	clearance_cache[tile]=bins
+	return bins
+
+func index_clearance(bins: Dictionary,low: Vector2,high: Vector2,record: Array,tile: Vector2i) -> void:
+	var x0:=maxi(tile.x*20,floori(low.x/20.0))
+	var x1:=mini(tile.x*20+19,floori(high.x/20.0))
+	var z0:=maxi(tile.y*20,floori(low.y/20.0))
+	var z1:=mini(tile.y*20+19,floori(high.y/20.0))
+	for x in range(x0,x1+1):
+		for z in range(z0,z1+1):
+			var key:=Vector2i(x,z)
+			if not bins.has(key):bins[key]=[]
+			bins[key].append(record)
+
+func clear_street_point(p: Vector2,margin: float=0.25) -> bool:
+	var tile:=Vector2i(floori(p.x/400.0),floori(p.y/400.0))
+	var cell:=Vector2i(floori(p.x/20.0),floori(p.y/20.0))
+	var bins:=clearance_tile(tile)
+	for entry in bins.get(cell,[]):
+		var r: Array=entry[1]
+		if int(entry[0])==1:
+			var a:=Vector2(float(r[0]),float(r[1]))
+			var b:=Vector2(float(r[2]),float(r[3]))
+			if Geometry2D.get_closest_point_to_segment(p,a,b).distance_to(p)<float(r[4])*0.5+margin:return false
+		else:
+			var center:=Vector2(float(r[0]),float(r[1]))
+			var size:=Vector2(float(r[2]),float(r[3]))
+			if center.distance_to(p)>size.length()*0.5+margin:continue
+			if r.size()>6 and r[6].size()>=3:
+				var polygon:=PackedVector2Array()
+				for v in r[6]:polygon.append(center+Vector2(float(v[0]),float(v[1])))
+				if Geometry2D.is_point_in_polygon(p,polygon):return false
+				for i in range(polygon.size()):
+					if Geometry2D.get_closest_point_to_segment(p,polygon[i],polygon[(i+1)%polygon.size()]).distance_to(p)<margin:return false
+			else:
+				var local: Vector2=(p-center).rotated(float(r[5]) if r.size()>5 else 0.0)
+				if absf(local.x)<size.x*0.5+margin and absf(local.y)<size.y*0.5+margin:return false
+	return true
