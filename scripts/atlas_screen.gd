@@ -23,6 +23,7 @@ var use_wheel := true
 var right_wheel := false
 var steering_response := 1
 var minimap: RouteMap
+var active_route_map: RouteMap
 var map_heading_up:=false
 var large_controls:=true
 var fps_elapsed:=0.0
@@ -260,6 +261,9 @@ func _draw() -> void:
 		card(r,bg)
 		center_text(r.get_center()-Vector2(0,9),game.dest_name.left(34),17,Color.WHITE)
 		center_text(r.get_center()+Vector2(0,12),"%.1f km"% (game.remaining()/1000.0),16,accent)
+		if game.maneuver_text!="":
+			card(Rect2(size.x*0.5-160,76,320,34),bg)
+			center_text(Vector2(size.x*0.5,93),game.maneuver_text,19,Color.WHITE)
 	# Small feedback line, not a full dashboard.
 	if notice!="" and game.dest_name=="":
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
@@ -472,6 +476,7 @@ func open_route_map() -> void:
 	begin_panel("Navigation map")
 	body.add_child(make_label(("No destination selected" if game.dest_name=="" else game.dest_name+"  /  %.1f km"%(game.remaining()/1000.0)),20))
 	var map_view:=RouteMap.new()
+	active_route_map=map_view
 	map_view.game=game
 	map_view.custom_minimum_size=Vector2(0,300)
 	map_view.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -604,7 +609,10 @@ func open_settings() -> void:
 		open_settings())
 	add_button(grid,"Clear navigation",func():
 		game.route.clear()
+		game.cursor=0
+		game.prepare_route()
 		game.dest_name=""
 		close_panel())
 	add_button(grid,"Back to pause menu",open_pause)
+	body.add_child(make_label("Performance: %d FPS · Render scale %.0f%% · %d draw calls · %d primitives"%[cached_fps,game.live_scale*100.0,game.last_draw_calls,game.last_triangles],14))
 	body.add_child(make_label("Automatic: tap D/R at rest; accelerator drives in selected direction. P holds the parking brake.\nOpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. Collect Cars by drcollect, CC BY 4.0 (adapted), github.com/drcollect/collect-cars. Daily-use car models by vinish.dev, CC BY 4.0 (adapted), vinish.dev/free-3d-models/realistic-cars. No affiliation with GTA or vehicle manufacturers.",14))
