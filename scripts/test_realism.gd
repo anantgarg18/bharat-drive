@@ -133,6 +133,23 @@ func run_test() -> void:
 	print("PASS: edge-aligned facades and road joins ",game.world.facade_count," / ",game.world.road_join_count)
 	print("PASS: real footprint rendering and atlas scene, ",game.world.rendered_buildings," buildings in loaded chunks")
 	print("ASSET CHECK: tree=",game.world.tree_parts.size()," lamp=",game.world.lamp_parts.size()," shop=",game.world.shop_parts.size()," cart=",game.world.cart_parts.size()," car=",ResourceLoader.exists("res://assets/realism/CarConcept.glb"))
+	var imported_count:=0
+	for index in [0,15,21]:
+		var path: String=preload("res://scripts/vehicle_art.gd").external_car_path(index)
+		if not ResourceLoader.exists(path):
+			push_error("Required new car missing: "+path)
+			quit(1)
+			return
+		var model_root:=Node3D.new()
+		root.add_child(model_root)
+		var wheels: Array[Node3D]=preload("res://scripts/vehicle_art.gd").fleet(model_root,index,Color("3e6278"))
+		if not model_root.has_node("ImportedCollectVehicle") or wheels.is_empty():
+			push_error("Imported vehicle fell back to old procedural asset")
+			quit(1)
+			return
+		imported_count+=1
+		model_root.queue_free()
+	print("PASS: three imported Collect Cars ",imported_count)
 	game.queue_free()
 	await process_frame
 	quit(0)
