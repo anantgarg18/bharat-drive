@@ -117,6 +117,7 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 				var width:=float(r[4])
 				var length:=a.distance_to(b)
 				if length<6.5 or width<3.6:continue
+				if prefer_wide and width<7.5:continue
 				var mid:=(a+b)*0.5
 				var distance:=mid.distance_to(point)
 				if distance>radius:continue
@@ -139,6 +140,7 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 					if id<0 or graph.get_point_connections(id).is_empty():continue
 					score=value
 					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width}
+	if best.is_empty() and prefer_wide:return road_spawn(point,radius,false)
 	if best.is_empty():return {"position":nearest(point),"yaw":0.0,"width":0.0}
 	return best
 
