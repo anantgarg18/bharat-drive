@@ -20,6 +20,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Install Android SDK command-line tools
+        uses: android-actions/setup-android@v3
       - name: Generate original 1K textures
         run: python3 tools/textures.py
       - name: Download Godot and Android templates
@@ -40,7 +42,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          command -v sdkmanager
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
           if [ ! -f "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" ]; then
             keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
@@ -69,6 +73,8 @@ jobs:
           mkdir -p build
           godot --headless --path . --export-debug Android build/BharatDrive.apk
           test -s build/BharatDrive.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/BharatDrive.apk | head -n 15
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-Android
