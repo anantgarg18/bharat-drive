@@ -140,8 +140,8 @@ func _draw() -> void:
 	var gear_text := "R" if gear < 0 else ("N" if gear == 0 else str(gear))
 	text_at(meter.position+Vector2(115,29),("AUTO" if automatic else "MANUAL")+"  /  "+gear_text,17,gold)
 	text_at(meter.position+Vector2(115,52),"%04d RPM"%int(rpm),14,light)
-	draw_rect(Rect2(meter.position+Vector2(115,60),145,6),Color("344451"))
-	draw_rect(Rect2(meter.position+Vector2(115,60),145*clampf(rpm/7800.0,0.0,1.0),6),accent)
+	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145,6)),Color("344451"))
+	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145*clampf(rpm/7800.0,0.0,1.0),6)),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
 	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
 	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":"CHASE" if cockpit else "COCKPIT","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+"}
