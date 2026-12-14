@@ -224,9 +224,15 @@ func update_camera(delta: float) -> void:
 		var anchor:=car.global_position+Vector3(0,dimensions.y*0.8,0)
 		if camera_mode==3:
 			var best:=camera_clearance(anchor,desired)
-			for candidate in [Vector3(-offset.x,offset.y,offset.z),Vector3(offset.x*0.65,offset.y+1.2,offset.z+1.8),Vector3(-offset.x*0.65,offset.y+1.2,offset.z+1.8)]:
-				var alternate:=camera_clearance(anchor,car.global_transform*candidate)
-				if alternate.distance_squared_to(anchor)>best.distance_squared_to(anchor)+0.25:best=alternate
+			var best_fraction:=best.distance_to(anchor)/maxf(0.01,desired.distance_to(anchor))
+			if best_fraction<0.94:
+				for candidate in [Vector3(-offset.x,offset.y,offset.z),Vector3(offset.x*0.65,offset.y+1.2,offset.z+1.8),Vector3(-offset.x*0.65,offset.y+1.2,offset.z+1.8)]:
+					var wanted: Vector3=car.global_transform*candidate
+					var alternate:=camera_clearance(anchor,wanted)
+					var fraction:=alternate.distance_to(anchor)/maxf(0.01,wanted.distance_to(anchor))
+					if fraction>best_fraction+0.04:
+						best=alternate
+						best_fraction=fraction
 			desired=best
 		else:desired=camera_clearance(anchor,desired)
 		camera.global_position=camera_clearance(anchor,camera.global_position.lerp(desired,minf(delta*8.0,1.0)))
@@ -273,7 +279,8 @@ func orbit_photo(amount: float) -> void:
 	photo_angle+=amount
 	var angle:=car.rotation.y+photo_angle
 	var radius:=maxf(5.0,Catalog.SIZES[car.model].z*1.35)
-	camera.global_position=car.global_position+Vector3(sin(angle)*radius,2.1,cos(angle)*radius)
+	var anchor:=car.global_position+Vector3(0,0.85,0)
+	camera.global_position=camera_clearance(anchor,car.global_position+Vector3(sin(angle)*radius,2.1,cos(angle)*radius))
 	camera.look_at(car.global_position+Vector3(0,0.85,0),Vector3.UP)
 
 func toggle_traffic() -> void:
@@ -307,6 +314,7 @@ func spawn_place(p: Array) -> void:
 	car.teleport(spawn["position"],float(spawn["yaw"]))
 	world.update_around(car.position)
 	traffic.reset_nearby()
+	pedestrians.reset_nearby()
 	route.clear()
 	dest_name=""
 	screen.close_panel()
