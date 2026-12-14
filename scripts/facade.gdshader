@@ -9,12 +9,17 @@ uniform float night_amount : hint_range(0.0,1.0) = 0.0;
 float hash2(vec2 v) {
 	return fract(sin(dot(v, vec2(127.1,311.7))) * 43758.5453);
 }
+varying vec3 world_pos;
+void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 void fragment() {
 	vec2 bay = fract(UV);
 	vec2 cell = floor(UV);
-	float random = hash2(cell + UV2 * 0.031);
+	float random = hash2(cell + floor(world_pos.xz/7.0));
 	vec3 base = texture(surface_tex,UV2 / 3.2).rgb * wall_tint.rgb;
-	base *= 0.88 + 0.12 * sin(UV2.x * 0.7 + UV2.y * 0.2);
+	base *= 0.84 + 0.16 * sin(world_pos.x * 0.09 + world_pos.z * 0.13);
+	float weathering=texture(surface_tex,world_pos.xz/18.0+vec2(UV2.y/7.0,0.0)).r;
+	base *= 0.89+0.20*weathering;
+	base = mix(base,base*vec3(0.78,0.81,0.75),0.45*(1.0-smoothstep(0.0,1.4,UV2.y)));
 	float edge = smoothstep(0.0,0.08,bay.x) * smoothstep(0.0,0.08,1.0-bay.x);
 	float opening = smoothstep(0.19,0.22,bay.x) * (1.0-smoothstep(0.78,0.81,bay.x))
 		* smoothstep(0.30,0.34,bay.y) * (1.0-smoothstep(0.79,0.82,bay.y));
@@ -36,9 +41,9 @@ void fragment() {
 	float band = 1.0-smoothstep(0.025,0.06,bay.y);
 	vec3 glass = glass_tint.rgb * (0.62+0.70*bay.y+random*0.16);
 	glass = mix(glass,vec3(0.035,0.046,0.050),0.23*step(0.65,random));
-	ALBEDO = mix(base,wall_tint.rgb*0.80,frame);
+	ALBEDO = mix(base,wall_tint.rgb*0.68,frame);
 	ALBEDO = mix(ALBEDO,glass,opening*(1.0-mullion));
-	ALBEDO = mix(ALBEDO,wall_tint.rgb*1.08,max(sill,band*0.35));
+	ALBEDO = mix(ALBEDO,wall_tint.rgb*0.92,max(sill,band*0.35));
 	ALBEDO *= mix(0.67,1.0,smoothstep(0.0,1.4,UV2.y));
 	ROUGHNESS = mix(0.87,0.34,opening);
 	METALLIC = (architecture > 0.5 && architecture < 1.5 ? 0.28 : 0.08) * opening;
