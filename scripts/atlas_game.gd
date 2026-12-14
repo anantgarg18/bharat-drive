@@ -35,9 +35,18 @@ var save_elapsed:=0.0
 var trip_km:=0.0
 const PROFILE:="user://real_ncr_profile.cfg"
 var profile_ready:=false
+var ai_elapsed:=0.0
+var people_elapsed:=0.0
+var ui_elapsed:=0.0
+var fps_average:=30.0
+var fps_elapsed:=0.0
+var adaptive_enabled:=true
+var poor_seconds:=0.0
+var adaptive_changed:=false
 
 func _ready() -> void:
 	Engine.max_fps = 30
+	if OS.has_feature("android"):quality=0
 	loaded = atlas.load_map()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -74,6 +83,7 @@ func _ready() -> void:
 		add_child(light)
 		world = World.new()
 		world.atlas = atlas
+		world.quality_level=quality
 		add_child(world)
 		car = Driver.new()
 		car.world_limit = 20000.0
@@ -111,8 +121,9 @@ func _ready() -> void:
 		camera.current = true
 		camera.far = 900.0
 		camera.fov = 62.0
-		get_viewport().scaling_3d_scale=0.85
-		get_viewport().msaa_3d=Viewport.MSAA_2X
+		get_viewport().scaling_3d_scale=[0.70,0.85,1.0][quality]
+		get_viewport().msaa_3d=Viewport.MSAA_DISABLED if quality==0 else Viewport.MSAA_2X
+		light.shadow_enabled=quality>0
 		add_child(camera)
 		setup_mirror()
 		world.update_around(car.position)
@@ -121,7 +132,10 @@ func _ready() -> void:
 			cycle_weather()
 			traffic_level=clampi(int(cfg.get_value("drive","traffic",1)),0,3)
 			traffic.set_density([0,16,24,8][traffic_level])
-			quality=posmod(int(cfg.get_value("drive","quality",1))-1,3)
+			adaptive_enabled=bool(cfg.get_value("drive","adaptive",true))
+			var stored_quality:=clampi(int(cfg.get_value("drive","quality",quality)),0,2)
+			if OS.has_feature("android") and not cfg.has_section_key("drive","adaptive"):stored_quality=0
+			quality=posmod(stored_quality-1,3)
 			toggle_quality()
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
 			car.set_cockpit(camera_mode in [1,2])
@@ -130,6 +144,11 @@ func _ready() -> void:
 				route_target=saved_dest
 				route=atlas.route(Vector2(car.position.x,car.position.z),route_target)
 				if not route.is_empty():dest_name=str(cfg.get_value("drive","name","Saved destination"))
+		if get_tree().has_meta("atlas_vehicle"):
+			var requested: Array=get_tree().get_meta("atlas_vehicle")
+			get_tree().remove_meta("atlas_vehicle")
+			car.select_vehicle(int(requested[0]),int(requested[1]))
+			car.set_cockpit(camera_mode in [1,2])
 		update_camera(1.0)
 	screen = Screen.new()
 	screen.game = self
@@ -151,10 +170,19 @@ func _physics_process(delta: float) -> void:
 	if save_elapsed>10.0:
 		save_elapsed=0.0
 		save_profile()
-	world.update_around(car.position)
-	traffic.tick(delta)
-	pedestrians.density=[8,22,32][quality]
-	pedestrians.tick(delta)
+	world.update_around(car.position,-car.global_transform.basis.z)
+	world.pump_stream(delta)
+	ai_elapsed+=delta
+	people_elapsed+=delta
+	var requested_density: int=[0,16,24,8][traffic_level]
+	traffic.set_density(mini(requested_density,[6,12,24][quality]))
+	if ai_elapsed>=0.05:
+		traffic.tick(ai_elapsed)
+		ai_elapsed=0.0
+	pedestrians.density=[4,12,32][quality]
+	if people_elapsed>=0.10:
+		pedestrians.tick(people_elapsed)
+		people_elapsed=0.0
 	if cursor<route.size():
 		var pos := Vector2(car.position.x,car.position.z)
 		while cursor<route.size() and pos.distance_to(route[cursor])<25.0:
@@ -171,7 +199,32 @@ func _physics_process(delta: float) -> void:
 						route=new_path
 						cursor=0
 	update_camera(delta)
-	screen.queue_redraw()
+	ui_elapsed+=delta
+	if ui_elapsed>=0.05:
+		ui_elapsed=0.0
+		screen.queue_redraw()
+
+func _process(delta: float) -> void:
+	if not loaded or not is_instance_valid(screen) or screen.panel_open or photo_mode:return
+	fps_elapsed+=delta
+	if fps_elapsed<1.0:return
+	fps_elapsed=0.0
+	fps_average=lerpf(fps_average,float(Engine.get_frames_per_second()),0.35)
+	if OS.has_feature("android") and adaptive_enabled and quality>0 and fps_average<24.0:
+		poor_seconds+=1.0
+		if poor_seconds>=4.0:
+			poor_seconds=0.0
+			# Lower render cost immediately; avoid rebuilding map chunks during motion.
+			quality-=1
+			world.quality_level=quality
+			get_viewport().scaling_3d_scale=[0.70,0.85,1.0][quality]
+			get_viewport().msaa_3d=Viewport.MSAA_DISABLED if quality==0 else Viewport.MSAA_2X
+			light.shadow_enabled=quality>0
+			camera.far=[450.0,650.0,900.0][quality]
+			apply_renderer_features()
+			adaptive_changed=true
+			screen.notice="Graphics adjusted for smoother driving"
+	else:poor_seconds=0.0
 
 func set_destination(p: Array) -> void:
 	if not loaded:return
@@ -206,7 +259,7 @@ func setup_mirror() -> void:
 
 func update_mirror() -> void:
 	if not is_instance_valid(mirror):return
-	var on:=mirror_enabled and camera_mode==1 and not photo_mode and (not is_instance_valid(screen) or not screen.panel_open)
+	var on:=mirror_enabled and quality>0 and camera_mode==1 and not photo_mode and (not is_instance_valid(screen) or not screen.panel_open)
 	mirror.render_target_update_mode=SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if on:
 		var dimensions:=Catalog.SIZES[car.model]
@@ -312,7 +365,7 @@ func cycle_weather() -> void:
 func spawn_place(p: Array) -> void:
 	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0)
 	car.teleport(spawn["position"],float(spawn["yaw"]))
-	world.update_around(car.position)
+	world.update_around(car.position,Vector3.ZERO,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
 	route.clear()
@@ -334,7 +387,8 @@ func choose_vehicle(index: int,paint: int) -> void:
 
 func toggle_quality() -> void:
 	quality = (quality+1)%3
-	get_viewport().scaling_3d_scale = [0.65,0.85,1.0][quality]
+	get_viewport().scaling_3d_scale = [0.70,0.85,1.0][quality]
+	camera.far=[450.0,650.0,900.0][quality]
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if quality==0 else (Viewport.MSAA_4X if quality==2 else Viewport.MSAA_2X)
 	light.shadow_enabled = quality!=0
 	light.directional_shadow_max_distance=[70.0,115.0,180.0][quality]
@@ -367,6 +421,7 @@ func save_profile() -> void:
 	cfg.set_value("drive","weather",weather)
 	cfg.set_value("drive","traffic",traffic_level)
 	cfg.set_value("drive","quality",quality)
+	cfg.set_value("drive","adaptive",adaptive_enabled)
 	cfg.set_value("drive","camera",camera_mode)
 	cfg.set_value("drive","destination",route_target)
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
