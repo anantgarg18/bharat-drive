@@ -121,9 +121,30 @@ def collect_car(slug):
     except Exception as e:
         print("OPTIONAL COLLECT CAR UNAVAILABLE",slug,e)
         return []
+def vinish_car(slug):
+    import struct
+    try:
+        # Explicit author-published GLB downloads, CC BY 4.0.
+        url="https://models.vinish.dev/realistic-cars/"+slug+".glb"
+        b=read(url,12_000_000)
+        if b[:4]!=b"glTF" or struct.unpack_from("<I",b,4)[0]!=2:raise ValueError("not GLB 2")
+        n,kind=struct.unpack_from("<II",b,12)
+        obj=json.loads(b[20:20+n])
+        if obj.get("extensionsRequired",[]):raise ValueError("unsupported required extensions")
+        tris=sum(obj["accessors"][p["indices"]]["count"]//3 if "indices" in p else obj["accessors"][p["attributes"]["POSITION"]]["count"]//3 for mesh in obj["meshes"] for p in mesh["primitives"])
+        if not 10000<=tris<=220000:raise ValueError("outside player model triangle budget")
+        if any(x.get("uri","") and not x["uri"].startswith("data:") for x in obj.get("buffers",[])+obj.get("images",[])):raise ValueError("external dependency")
+        print("VINISH WHEEL NODES",slug,[n.get("name","") for n in obj.get("nodes",[]) if "wheel" in n.get("name","").lower()][:90])
+        path=root/("vinish_"+slug+".glb")
+        path.write_bytes(b)
+        print("VERIFIED VINISH ASSET",slug,tris,len(b))
+        return [str(path)]
+    except Exception as e:
+        print("OPTIONAL VINISH ASSET UNAVAILABLE",slug,e)
+        return []
 channels=[("color",["diff","diffuse"]),("normal",["nor_gl","normal_gl"]),("rough",["rough","roughness"])]
-tasks=[lambda:material("sparse_grass","grass",channels[:2]),lambda:material("wall_bricks_plaster","brick",channels[:2]),lambda:material("plaster_brick_pattern","plaster",channels[:2]),lambda:material("asphalt_02","road",channels[1:]),lambda:material("concrete_wall_001","concrete",channels[1:]),lambda:material("concrete_pavement_02","paving",channels),lambda:material("brown_mud_02","ground",channels[:1]),sky,lambda:tevy("strangler-fig","tree",1),lambda:tevy("street-lamp","lamp",0),lambda:tevy("housing-facade-shop","shopfront",0),lambda:tevy("hot-dog-cart","foodcart",1),car_model,lambda:collect_car("hypercar"),lambda:collect_car("wedge"),lambda:collect_car("rally")]
+tasks=[lambda:material("sparse_grass","grass",channels[:2]),lambda:material("wall_bricks_plaster","brick",channels[:2]),lambda:material("plaster_brick_pattern","plaster",channels[:2]),lambda:material("asphalt_02","road",channels[1:]),lambda:material("concrete_wall_001","concrete",channels[1:]),lambda:material("concrete_pavement_02","paving",channels),lambda:material("brown_mud_02","ground",channels[:1]),sky,lambda:tevy("strangler-fig","tree",1),lambda:tevy("street-lamp","lamp",0),lambda:tevy("housing-facade-shop","shopfront",0),lambda:tevy("hot-dog-cart","foodcart",1),car_model,lambda:collect_car("hypercar"),lambda:collect_car("wedge"),lambda:collect_car("rally"),lambda:vinish_car("executive-sedan"),lambda:vinish_car("luxury-suv"),lambda:vinish_car("hot-hatchback")]
 with ThreadPoolExecutor(max_workers=6) as pool:
     files=[p for group in pool.map(lambda f:f(),tasks) for p in group]
-(root/"manifest.json").write_text(json.dumps({"license":"Poly Haven and tevy assets CC0; CarConcept CC BY 4.0, Eric Chadwick / Darmstadt Graphics Group GmbH; source https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept; Khronos marks subject to separate trademark policy; Collect Cars by drcollect CC BY 4.0 https://github.com/drcollect/collect-cars (adapted)","files":files},indent=2))
+(root/"manifest.json").write_text(json.dumps({"license":"Poly Haven and tevy assets CC0; CarConcept CC BY 4.0, Eric Chadwick / Darmstadt Graphics Group GmbH; source https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept; Khronos marks subject to separate trademark policy; Collect Cars by drcollect CC BY 4.0 https://github.com/drcollect/collect-cars (adapted); Executive Sedan, Luxury SUV, Hot Hatchback by vinish.dev CC BY 4.0 https://vinish.dev/free-3d-models/realistic-cars (adapted)","files":files},indent=2))
 print("VISUAL ASSETS VERIFIED",len(files))
