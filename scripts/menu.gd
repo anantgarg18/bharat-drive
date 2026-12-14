@@ -129,14 +129,14 @@ func rebuild() -> void:
 		button(content,"CAREER MODE  /  Earn rewards and progress",func():
 			play_mode_requested.emit(false)
 			open_page(2))
-		button(content,"GARAGE  /  7 vehicle classes",func():open_page(1))
+		button(content,"GARAGE  /  10 vehicle classes",func():open_page(1))
 		button(content,"CONTINUE CURRENT MODE",func():resume_requested.emit())
 		button(content,"RECOVERY  /  return to starting point",func():
 			reset_requested.emit()
 			resume_requested.emit())
 		content.add_child(make_label("No Internet required. Progress is saved locally.",16,Color("b8cbdc")))
 	elif tab==1:
-		content.add_child(make_label("Select vehicle and finish",27))
+		content.add_child(make_label("Select vehicle and finish  /  10 models, 12 colours",27))
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation",10)
@@ -144,16 +144,17 @@ func rebuild() -> void:
 		content.add_child(grid)
 		for i in range(Catalog.NAMES.size()):
 			button(grid,"%s   |   %d km/h"%[Catalog.NAMES[i],int(Catalog.TOPS[i])],func(): choose(i),selected==i)
-		var colors := HBoxContainer.new()
+		var colors := GridContainer.new()
+		colors.columns = 6
 		content.add_child(colors)
-		var names := ["BLUE","WHITE","RED","BLACK","GOLD","GREEN"]
+		var names := ["BLUE","WHITE","RED","BLACK","GOLD","GREEN","COPPER","VIOLET","SKY","SILVER","ORANGE","BROWN"]
 		for i in range(names.size()):
 			button(colors,names[i],func(): choose_paint(i),paint==i)
 		button(content,"DRIVE "+Catalog.NAMES[selected],func():
 			vehicle_requested.emit(selected,paint)
 			resume_requested.emit(),true)
 	elif tab==2:
-		content.add_child(make_label("Route jobs  /  %d of 20 completed"%career.completed.size(),27))
+		content.add_child(make_label("Route jobs  /  %d of %d completed"%[career.completed.size(),Career.TITLES.size()],27))
 		if career.mission>=0:
 			button(content,"RESUME ACTIVE JOB",func():resume_requested.emit(),true)
 			button(content,"CANCEL JOB",func():

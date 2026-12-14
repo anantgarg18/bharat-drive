@@ -14,7 +14,7 @@ func _initialize() -> void:
 			push_error("Career progression failed")
 			quit(1)
 			return
-	if c.completed.size()!=20 or c.cash<=2500:
+	if c.completed.size()!=50 or c.cash<=2500:
 		quit(1)
 		return
 	c.impact(80)
@@ -35,5 +35,5 @@ func _initialize() -> void:
 			push_error("Vehicle speed test failed")
 			quit(1)
 			return
-	print("PASS: 20 jobs and seven vehicles")
+	print("PASS: 50 jobs and ten vehicles")
 	quit(0)

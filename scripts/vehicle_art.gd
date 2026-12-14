@@ -123,6 +123,8 @@ static func build(parent: Node3D, paint: Color) -> Array[Node3D]:
 static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
 	if index == 0:
 		return build(parent,paint)
+	if index==9:
+		return motorcycle(parent,paint)
 	var body := mat(paint,0.30,0.35)
 	var glass := mat(Color("284653"),0.20,0.22)
 	var trim := mat(Color("222930"),0.72)
@@ -130,9 +132,9 @@ static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
 	var tire := mat(Color("17191b"),0.93)
 	var tail := mat(Color("ea2938"),0.32,0.0,0.9)
 	var lamp := mat(Color("e8f0f1"),0.22,0.0,0.8)
-	var length: float = [4.5,3.6,4.8,4.8,9.0,7.8,2.8][index]
-	var width: float = [2.0,1.75,1.92,2.1,2.5,2.5,1.45][index]
-	var height: float = [1.55,1.55,1.6,1.95,3.25,3.3,1.85][index]
+	var length: float = [4.5,3.6,4.8,4.8,9.0,7.8,2.8,5.25,5.0][index]
+	var width: float = [2.0,1.75,1.92,2.1,2.5,2.5,1.45,2.05,1.95][index]
+	var height: float = [1.55,1.55,1.6,1.95,3.25,3.3,1.85,1.9,2.35][index]
 	var l := length*0.5
 	var w := width*0.5
 	var r := 0.48 if index in [4,5] else (0.25 if index==6 else 0.35)
@@ -162,6 +164,25 @@ static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
 		box(parent,Vector3(0,2.02,1.15),Vector3(width*0.98,2.3,length-2.65),body)
 		for n in range(7):
 			box(parent,Vector3(0,1.20+float(n)*0.28,1.15),Vector3(width+0.04,0.05,length-2.60),trim)
+	elif index==7:
+		# Open cargo bed, distinct double cab and side rails.
+		loft(parent,[[-l,w*0.82,0.38,0.84],[-l+0.25,w,0.30,1.12],[-0.75,w,0.30,1.13],[l-0.12,w,0.30,1.03],[l,w*0.92,0.38,1.03]],body)
+		loft(parent,[[-1.65,w*0.82,1.09,1.18],[-0.90,w*0.79,1.09,1.82],[0.50,w*0.79,1.09,1.82],[0.72,w*0.81,1.09,1.18]],glass)
+		box(parent,Vector3(0,1.86,-0.15),Vector3(width*0.81,0.12,1.55),body)
+		box(parent,Vector3(0,1.10,1.55),Vector3(width*0.80,0.08,1.8),trim)
+		for side in [-1.0,1.0]:
+			box(parent,Vector3(side*w*0.92,1.31,1.54),Vector3(0.15,0.42,1.95),body)
+			box(parent,Vector3(side*w,1.51,-1.04),Vector3(0.28,0.15,0.24),body)
+		box(parent,Vector3(0,1.29,l-0.15),Vector3(width*0.94,0.42,0.13),body)
+	elif index==8:
+		loft(parent,[[-l,w*0.75,0.42,1.22],[-l+0.48,w,0.36,1.55],[-l+1.12,w,0.36,height-0.08],[l-0.20,w,0.36,height],[l,w*0.86,0.45,height-0.12]],body)
+		var windshield := box(parent,Vector3(0,1.79,-l+0.80),Vector3(width*0.81,0.75,0.065),glass)
+		windshield.rotation.x = -0.56
+		for side in [-1.0,1.0]:
+			for z in [-0.75,0.44,1.52]:
+				box(parent,Vector3(side*(w+0.02),1.72,z),Vector3(0.04,0.70,0.97),glass)
+			box(parent,Vector3(side*(w+0.02),1.15,0.55),Vector3(0.04,0.055,0.28),trim)
+		box(parent,Vector3(0,1.73,l+0.01),Vector3(width*0.73,0.70,0.05),glass)
 	else:
 		loft(parent,[[-l,w*0.35,0.24,0.76],[-l+0.34,w*0.65,0.23,1.08],[-0.14,w,0.22,1.1],[l,w,0.24,1.10]],mat(Color("347b4b"),0.42))
 		loft(parent,[[-l+0.28,w*0.57,1.05,1.70],[-0.28,w*0.93,1.08,1.85],[l-0.10,w*0.94,1.08,1.85]],mat(Color("e8b947"),0.76))
@@ -187,4 +208,54 @@ static func fleet(parent: Node3D, index: int, paint: Color) -> Array[Node3D]:
 		parent.add_child(p)
 		disk(p,r,r*0.65,tire)
 		wheels.append(p)
+	return wheels
+
+static func motorcycle(parent: Node3D,paint: Color) -> Array[Node3D]:
+	var black := mat(Color("171d22"),0.76)
+	var metal := mat(Color("aab3ba"),0.27,0.70)
+	var body := mat(paint,0.23,0.42)
+	var lamp := mat(Color("e0f0ff"),0.25,0.0,1.0)
+	var red := mat(Color("df3148"),0.26,0.0,1.0)
+	var wheels: Array[Node3D] = []
+	for z in [-0.74,0.72]:
+		var hub := Node3D.new()
+		hub.position = Vector3(0,0.33,z)
+		parent.add_child(hub)
+		disk(hub,0.33,0.17,black)
+		disk(hub,0.245,0.18,metal)
+		disk(hub,0.18,0.20,black)
+		disk(hub,0.07,0.22,metal)
+		wheels.append(hub)
+	loft(parent,[[-0.42,0.17,0.64,0.85],[-0.15,0.25,0.61,1.05],[0.20,0.21,0.59,0.96],[0.37,0.12,0.60,0.83]],body)
+	box(parent,Vector3(0,0.48,0.02),Vector3(0.43,0.39,0.44),metal)
+	box(parent,Vector3(0,0.89,0.48),Vector3(0.30,0.13,0.66),black)
+	box(parent,Vector3(0,0.74,0.78),Vector3(0.28,0.12,0.35),body)
+	for side in [-1.0,1.0]:
+		var fork := box(parent,Vector3(side*0.12,0.64,-0.61),Vector3(0.065,0.69,0.065),metal)
+		fork.rotation.x = 0.31
+		box(parent,Vector3(side*0.21,0.31,0.35),Vector3(0.10,0.10,0.73),metal)
+		box(parent,Vector3(side*0.29,1.05,-0.49),Vector3(0.20,0.05,0.08),black)
+	box(parent,Vector3(0,1.06,-0.49),Vector3(0.54,0.05,0.06),metal)
+	box(parent,Vector3(0,0.91,-0.78),Vector3(0.27,0.20,0.10),lamp)
+	box(parent,Vector3(0,0.78,0.98),Vector3(0.22,0.10,0.07),red)
+	# Stylized helmeted rider, intentionally simple to keep mobile geometry low.
+	var jacket := mat(Color("303940"),0.86)
+	var helmet := mat(Color("d6dce1"),0.32)
+	var torso := box(parent,Vector3(0,1.22,0.22),Vector3(0.37,0.49,0.27),jacket)
+	torso.rotation.x = -0.27
+	var head := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.16
+	sphere.height = 0.32
+	sphere.radial_segments = 16
+	sphere.rings = 8
+	head.mesh = sphere
+	head.material_override = helmet
+	head.position = Vector3(0,1.58,0.10)
+	parent.add_child(head)
+	box(parent,Vector3(0,1.59,-0.035),Vector3(0.24,0.12,0.05),black)
+	for side in [-1.0,1.0]:
+		var arm := box(parent,Vector3(side*0.20,1.13,-0.16),Vector3(0.10,0.14,0.49),jacket)
+		arm.rotation.y = -side*0.33
+		box(parent,Vector3(side*0.23,0.70,0.22),Vector3(0.12,0.36,0.43),jacket)
 	return wheels

@@ -1,8 +1,9 @@
 extends RefCounted
+const Catalog = preload("res://scripts/catalog.gd")
 const SAVE := "user://career_v3.json"
-const TITLES: Array[String] = ["First drive","Market delivery","Business express","Park tour","Capital shuttle","Northbound cargo","Evening circuit","City explorer","Heritage visit","West district run","Airport shuttle","Local courier","Metro connection","Expressway challenge","Industrial delivery","City grand tour","Old Delhi loop","Corporate shuttle","Park and return","NCR master route"]
+const TITLES: Array[String] = ["First drive","Market delivery","Business express","Park tour","Capital shuttle","Northbound cargo","Evening circuit","City explorer","Heritage visit","West district run","Airport shuttle","Local courier","Metro connection","Expressway challenge","Industrial delivery","City grand tour","Old Delhi loop","Corporate shuttle","Park and return","NCR master route","Market morning","Metro feeder","Ring road express","Office park commute","Residential rounds","North plaza run","Sunset courier","Heritage circuit","West side delivery","City connections","Outer loop tour","Warehouse transfer","City night run","Garden district","Cross-city express","Service station run","Business district rounds","Eastern corridor","Long haul city","Capital delivery","Plaza parking","Boulevard sprint","NCR perimeter","Morning shuttle","Old town express","Urban marathon","Metro district tour","City logistics","Grand capital drive","Final NCR circuit"]
 # Checkpoints are on the road grid, at the left-hand lane near junctions.
-const STOPS: Array[Vector2] = [Vector2(-5,600),Vector2(-5,400),Vector2(-5,200),Vector2(-5,0),Vector2(-5,-200),Vector2(-5,-400),Vector2(-5,-600),Vector2(-205,-400),Vector2(-405,-200),Vector2(-605,0),Vector2(-405,400),Vector2(-205,600),Vector2(195,400),Vector2(395,200),Vector2(595,0),Vector2(395,-400),Vector2(195,-600),Vector2(5,800)]
+const STOPS: Array[Vector2] = [Vector2(-5,600),Vector2(-5,400),Vector2(-5,200),Vector2(-5,0),Vector2(-5,-200),Vector2(-5,-400),Vector2(-5,-600),Vector2(-205,-400),Vector2(-405,-200),Vector2(-605,0),Vector2(-405,400),Vector2(-205,600),Vector2(195,400),Vector2(395,200),Vector2(595,0),Vector2(395,-400),Vector2(195,-600),Vector2(5,800),Vector2(840,0),Vector2(0,-840),Vector2(-840,0),Vector2(0,840),Vector2(400,600),Vector2(-400,-600),Vector2(600,200),Vector2(-600,200)]
 var sandbox := false
 var fuel_sim := false
 var damage_sim := false
@@ -31,9 +32,12 @@ var timed_bonus := 0
 
 func route(index: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	var count := 2 + int(clampi(index,0,19)/5.0)
+	var count := 2 + int(clampi(index,0,49)/7.0)
+	if index<20:
+		count = 2 + int(index/5.0)
 	for i in range(count):
-		out.append(STOPS[posmod(index*3+i*5,STOPS.size())])
+		var pool := 18 if index<20 else STOPS.size()
+		out.append(STOPS[posmod(index*3+i*5,pool)])
 	return out
 
 func job_type(index: int) -> String:
@@ -120,13 +124,13 @@ func restore() -> void:
 	if not data is Dictionary:
 		return
 	cash = maxi(0,int(data.get("cash",2500)))
-	vehicle = clampi(int(data.get("vehicle",0)),0,6)
-	paint = clampi(int(data.get("paint",0)),0,5)
+	vehicle = clampi(int(data.get("vehicle",0)),0,Catalog.NAMES.size()-1)
+	paint = clampi(int(data.get("paint",0)),0,Catalog.PAINTS.size()-1)
 	odometer = maxf(0.0,float(data.get("odometer",0)))
 	fuel = clampf(float(data.get("fuel",100)),0.0,100.0)
 	health = clampf(float(data.get("health",100)),0.0,100.0)
 	best_speed = clampf(float(data.get("best_speed",0)),0.0,300.0)
-	mission = clampi(int(data.get("mission",-1)),-1,19)
+	mission = clampi(int(data.get("mission",-1)),-1,TITLES.size()-1)
 	stage = 0 if mission<0 else clampi(int(data.get("stage",0)),0,route(mission).size()-1)
 	elapsed = maxf(0.0,float(data.get("elapsed",0.0)))
 	wheel_control = bool(data.get("wheel_control",false))

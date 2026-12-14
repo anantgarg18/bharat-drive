@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	car.drive(delta, hud.held("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP), hud.held("brake") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN), hud.held("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT), hud.held("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT),hud.analog_steer,hud.held("handbrake") or Input.is_physical_key_pressed(KEY_SPACE))
 	if car.last_impact>0.2:
 		career.impact(car.last_impact)
-		if car.last_impact>2.0:
+		if car.last_impact>2.0 and (not career.sandbox or career.damage_sim):
 			announce("Collision! Condition %d%%"%int(career.health))
 	var position_2d := Vector2(car.position.x,car.position.z)
 	var msg := career.advance(position_2d,car.speed,delta)
@@ -195,7 +195,7 @@ func _update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[career.vehicle]
 	var offset := Vector3(0,dimensions.y+1.25,dimensions.z+2.3)
 	if camera_mode==1:
-		offset = Vector3(0.32,dimensions.y*0.96,-dimensions.z*0.22)
+		offset = Vector3(0.0 if career.vehicle==9 else 0.32,dimensions.y*0.96,-dimensions.z*0.22)
 	elif camera_mode==2:
 		offset = Vector3(0,dimensions.y*0.67,-dimensions.z*0.50)
 	elif camera_mode==3:
@@ -296,6 +296,7 @@ func _set_play_mode(free: bool) -> void:
 	if FileAccess.file_exists(car.save_path):
 		car.restore()
 	else:
+		car.transmission.automatic = true
 		car.reset_car()
 	car.set_cockpit(camera_mode in [1,2])
 	quality = career.quality
@@ -315,7 +316,7 @@ func _set_play_mode(free: bool) -> void:
 
 func apply_sandbox() -> void:
 	var free := career.sandbox
-	car.collision_mask = 1 if free and career.ghost else 1|4
+	car.collision_mask = 1 if free and career.ghost else 5
 	car.speed_cap = [300.0,60.0,120.0,180.0][career.cruise_limit] if free else 300.0
 	car.steering_gain = [0.75,1.0,1.25][career.handling] if free else 1.0
 	car.sound_gain = [0.0,0.4,1.0,1.5][career.engine_volume] if free else 1.0
