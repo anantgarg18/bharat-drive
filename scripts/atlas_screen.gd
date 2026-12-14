@@ -188,7 +188,7 @@ func _draw() -> void:
 		if key in ["gas","brake"]:
 			draw_pedal(r,key=="gas",held(key))
 			continue
-		var active:=held(key) or key=="parking" and game.car.parking_brake or key=="lights" and game.car.headlight_on
+		var active: bool=held(key) or key=="parking" and game.car.parking_brake or key=="lights" and game.car.headlight_on
 		if game.car.signal_phase<0.45:
 			active=active or key=="signalleft" and game.car.indicator_mode in [1,3] or key=="signalright" and game.car.indicator_mode in [2,3] or key=="hazard" and game.car.indicator_mode==3
 		card(r,Color(0.56,0.24,0.12,0.9) if active and key in ["hazard","parking"] else (Color(0.22,0.48,0.59,0.93) if active else bg))
