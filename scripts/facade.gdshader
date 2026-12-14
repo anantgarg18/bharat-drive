@@ -16,7 +16,10 @@ void fragment() {
 	vec2 cell = floor(UV);
 	float random = hash2(cell + floor(world_pos.xz/7.0));
 	vec3 base = texture(surface_tex,UV2 / 3.2).rgb * wall_tint.rgb;
-	base *= 0.84 + 0.16 * sin(world_pos.x * 0.09 + world_pos.z * 0.13);
+	base *= 0.86 + 0.14 * sin(world_pos.x * 0.09 + world_pos.z * 0.13);
+	float variation=hash2(floor(world_pos.xz/14.0));
+	base=mix(base,base*vec3(1.17,0.92,0.76),smoothstep(0.65,0.98,variation)*0.36);
+	base=mix(base,base*vec3(0.83,1.05,1.10),(1.0-smoothstep(0.0,0.15,variation))*0.27);
 	float weathering=texture(surface_tex,world_pos.xz/18.0+vec2(UV2.y/7.0,0.0)).r;
 	base *= 0.89+0.20*weathering;
 	base = mix(base,base*vec3(0.78,0.81,0.75),0.45*(1.0-smoothstep(0.0,1.4,UV2.y)));
@@ -39,6 +42,8 @@ void fragment() {
 	float mullion = 1.0-smoothstep(0.010,0.023,abs(bay.x-0.50));
 	float sill = (1.0-smoothstep(0.025,0.045,abs(bay.y-0.265))) * edge;
 	float band = 1.0-smoothstep(0.025,0.06,bay.y);
+	float stained = texture(surface_tex,vec2(UV2.x/2.6,UV2.y/7.5)).r;
+	base *= 0.91+stained*0.15;
 	vec3 glass = glass_tint.rgb * (0.62+0.70*bay.y+random*0.16);
 	glass = mix(glass,vec3(0.035,0.046,0.050),0.23*step(0.65,random));
 	ALBEDO = mix(base,wall_tint.rgb*0.68,frame);
