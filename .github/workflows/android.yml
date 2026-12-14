@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35, chatgpt-v35]
 permissions:
   contents: read
 jobs:
@@ -123,6 +123,7 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --path . --script res://scripts/test_atlas.gd 2>&1 | tee atlas-test.log
+          grep -F "PASS: indexed nearest-road queries match exhaustive graph search" atlas-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' atlas-test.log; then exit 1; fi
       - name: Validate real-world visual scene
         shell: bash
@@ -148,13 +149,14 @@ jobs:
           grep -F "PASS: reverse recovery after collision" realism-test.log
           grep -F "PASS: bounded traffic travel" realism-test.log
           grep -F "PASS: map viewport segment clipping" realism-test.log
+          grep -F "PASS: route fit aspect ratios and invalid zoom guard" realism-test.log
           grep -F "PASS: batched terrain and tagged roof geometry" realism-test.log
           grep -F "PASS: bounded street frontage materials" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
       - name: Strict isolated regression suite
         run: python3 tools/validate.py --godot godot --logs validation-logs --timeout 300
       - name: Isolate autonomous development installation
-        if: github.ref_name == 'autonomous-v35'
+        if: github.ref_name == 'autonomous-v35' || github.ref_name == 'chatgpt-v35'
         shell: bash
         run: |
           python3 - <<'PYTHON'
