@@ -22,6 +22,9 @@ func run_test() -> void:
 		quit(1)
 		return
 	game.screen.close_panel()
+	game.screen.use_wheel=true
+	game.screen.right_wheel=false
+	game.screen.steering_response=1
 	game.screen.layout()
 	var wheel: Rect2=game.screen.buttons["wheel"]
 	var center:=wheel.get_center()
@@ -42,6 +45,20 @@ func run_test() -> void:
 	if game.screen.analog_steer!=0.0 or game.screen.held("gas"):
 		quit(1)
 		return
+	game.screen.right_wheel=true
+	game.screen.layout()
+	var mirrored: Rect2=game.screen.buttons["wheel"]
+	if mirrored.position.x<=wheel.position.x:
+		push_error("Mirrored steering failed")
+		quit(1)
+		return
+	game.screen.right_wheel=false
+	game.screen.layout()
+	game.screen.open_pause()
+	if not game.screen.panel_open:
+		quit(1)
+		return
+	game.screen.open_settings()
 	game.screen.open_garage()
 	await process_frame
 	game.screen.close_panel()
