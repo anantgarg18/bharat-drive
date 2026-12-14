@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13]
 permissions:
   contents: read
 jobs:
@@ -135,6 +135,7 @@ jobs:
           grep -F "PASS: edge-aligned facades and road joins" realism-test.log
           grep -F "PASS: facade shaders and footprint collision" realism-test.log
           grep -F "PASS: three imported Collect Cars 3" realism-test.log
+          grep -F "PASS: mapped crossings and sky shader" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
       - name: Export debug APK
         shell: bash
@@ -148,7 +149,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.12
+          name: BharatDrive-Android-v0.13
           path: build/BharatDrive.apk
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
@@ -196,7 +197,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-HighEnd.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Experimental-Vulkan-v0.12
+          name: BharatDrive-Experimental-Vulkan-v0.13
           path: build/BharatDrive-HighEnd.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
