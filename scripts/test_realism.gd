@@ -202,7 +202,7 @@ func run_test() -> void:
 	print("PASS: camera-only vegetation mask and surface materials")
 	print("PASS: camera obstruction avoidance")
 	var daily_count:=0
-	for index in [2,11,22]:
+	for index in [2,11,22,13,16,18]:
 		var source: String=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
 		if not ResourceLoader.exists(source):
 			print("DAILY MODEL NOT AVAILABLE ",index)
@@ -225,17 +225,26 @@ func run_test() -> void:
 			daily_count+=1
 		else:print("DAILY MODEL RIG FALLBACK ",index)
 		vehicle.queue_free()
-	if daily_count!=3:
+	if daily_count!=6:
 		push_error("Not all daily car imports passed")
 		quit(1)
 		return
-	print("DAILY MODEL VALIDATION ",daily_count,"/3")
+	print("DAILY MODEL VALIDATION ",daily_count,"/6")
 	game.traffic.reset_nearby()
 	for i in range(3):game.traffic.tick(0.6)
 	if game.traffic.populated<1 or game.traffic.detailed_count!=3:
 		push_error("Street traffic population or detailed models missing")
 		quit(1)
 		return
+	if game.world.balcony_parts.is_empty() or game.world.cage_parts.is_empty() or game.world.service_parts.is_empty():
+		push_error("Authored facade module import failed")
+		quit(1)
+		return
+	if game.world.module_count<1:
+		push_error("No mapped facade module placements")
+		quit(1)
+		return
+	print("PASS: authored facade modules ",game.world.module_count)
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
