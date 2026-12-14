@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16]
 permissions:
   contents: read
 jobs:
@@ -150,7 +150,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.15
+          name: BharatDrive-Android-v0.16
           path: build/BharatDrive.apk
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
@@ -198,7 +198,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-HighEnd.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Experimental-Vulkan-v0.15
+          name: BharatDrive-Experimental-Vulkan-v0.16
           path: build/BharatDrive-HighEnd.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
