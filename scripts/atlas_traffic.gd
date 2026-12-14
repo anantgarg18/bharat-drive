@@ -2,6 +2,7 @@ extends Node3D
 const Art=preload("res://scripts/vehicle_art.gd")
 const Catalog=preload("res://scripts/catalog.gd")
 const Atlas=preload("res://scripts/atlas_data.gd")
+const Proxy=preload("res://scripts/traffic_proxy.gd")
 var atlas: Atlas
 var player: Node3D
 var cars: Array[Node3D]=[]
@@ -14,6 +15,11 @@ var detailed_count:=0
 var active_budget:=16
 var wheel_tick:=0.0
 var avoidance_blocks:=0
+var detail_budget:=3
+var detail_distance:=52.0
+var lod_elapsed:=0.0
+var visible_detail_count:=0
+var proxy_count:=0
 var lanes: Dictionary={}
 var lane_tile:=Vector2i(99999,99999)
 
@@ -27,9 +33,18 @@ func _ready() -> void:
 		add_child(body)
 		var color: Color=[Color("c8c9c9"),Color("354456"),Color("9a3732"),Color("837b70"),Color("d3d9d5")][i%5]
 		var model: int=[2,11,22,6,1,8,3,10,7,4,5,12][i%12]
-		var high_detail:=i<3
-		var wheel_nodes:=Art.fleet(body,model,color,high_detail)
-		if body.has_node("ImportedDailyVehicle"):detailed_count+=1
+		var low:=Proxy.make(model,color)
+		body.add_child(low)
+		proxy_count+=1
+		var detail: Node3D
+		var wheel_nodes: Array[Node3D]=[]
+		if i<6:
+			detail=Node3D.new()
+			detail.name="NearDetail"
+			body.add_child(detail)
+			wheel_nodes=Art.fleet(detail,model,color,i<3)
+			if detail.has_node("ImportedDailyVehicle"):detailed_count+=1
+			detail.visible=false
 		preload("res://scripts/contact_shadow.gd").make(body,Catalog.SIZES[model])
 		var shape:=BoxShape3D.new()
 		shape.size=Catalog.SIZES[model]
@@ -38,7 +53,7 @@ func _ready() -> void:
 		col.position.y=Catalog.SIZES[model].y*0.5
 		body.add_child(col)
 		cars.append(body)
-		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":wheel_nodes,"size":Catalog.SIZES[model]})
+		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":wheel_nodes,"size":Catalog.SIZES[model],"proxy":low,"detail":detail})
 		body.visible=false
 		body.collision_layer=0
 
@@ -205,8 +220,12 @@ func tick(dt: float) -> void:
 			car.position=old_position
 			car.rotation=old_rotation
 			avoidance_blocks+=1
-		if animate and car.position.distance_squared_to(player.position)<110.0*110.0:
+		if animate and is_instance_valid(r["detail"]) and r["detail"].visible:
 			for wheel in r["wheels"]:Art.animate_wheel(wheel,float(r["speed"]),spin_dt,0.0)
+	lod_elapsed+=dt
+	if lod_elapsed>=0.25:
+		lod_elapsed=0.0
+		update_lod()
 	if animate:wheel_tick=0.0
 	if respawn_timer>0.5:respawn_timer=0.0
 
@@ -248,3 +267,21 @@ func place(i: int) -> void:
 	p+=Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
 	cars[i].position=Vector3(p.x,0.05,p.y)
 	cars[i].rotation.y=atan2(-dir.x,-dir.y)
+
+func update_lod() -> void:
+	var candidates: Array[int]=[]
+	for i in range(cars.size()):
+		var r:=records[i]
+		var detail: Node3D=r["detail"]
+		if not is_instance_valid(detail):continue
+		var proxy: MeshInstance3D=r["proxy"]
+		detail.visible=false
+		proxy.visible=true
+		if cars[i].visible and cars[i].position.distance_to(player.position)<detail_distance:
+			candidates.append(i)
+	candidates.sort_custom(func(a: int,b: int):return cars[a].position.distance_squared_to(player.position)<cars[b].position.distance_squared_to(player.position))
+	visible_detail_count=mini(detail_budget,candidates.size())
+	for n in range(visible_detail_count):
+		var r:=records[candidates[n]]
+		r["detail"].visible=true
+		r["proxy"].visible=false
