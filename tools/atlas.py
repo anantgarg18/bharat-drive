@@ -24,7 +24,7 @@ def from_pbf(path):
     south,west,north,east=map(float,BBOX.split(","))
     local_boxes=[tuple(map(float,b.split(","))) for b in LOCAL]
     highway=set("motorway trunk primary secondary tertiary motorway_link trunk_link primary_link secondary_link tertiary_link residential unclassified living_street service".split())
-    roads=[];buildings=[];places=[];land=[];trees=[];rail=[]
+    roads=[];buildings=[];places=[];land=[];trees=[];rail=[];street_nodes=[]
     def inside(lat,lon,box):return box[0]<=lat<=box[2] and box[1]<=lon<=box[3]
     def poi(t):return t.get("name") and (t.get("railway") in ("station","halt","subway_entrance") or t.get("place") in ("suburb","neighbourhood","quarter","locality") or t.get("amenity") in ("hospital","school","college","university","fuel","marketplace"))
     class Handler(osmium.SimpleHandler):
@@ -32,6 +32,8 @@ def from_pbf(path):
             if not n.location.valid():return
             lat,lon=n.location.lat,n.location.lon
             if inside(lat,lon,(south,west,north,east)) and n.tags.get("natural")=="tree":trees.append([lat,lon])
+            if inside(lat,lon,(south,west,north,east)) and n.tags.get("highway") in ("crossing","traffic_signals"):
+                street_nodes.append([lat,lon,n.tags.get("highway"),n.tags.get("crossing",""),n.tags.get("crossing:markings","")])
             if inside(lat,lon,(south,west,north,east)) and poi(n.tags):
                 places.append({"lat":lat,"lon":lon,"tags":dict(n.tags)})
         def way(self,w):
@@ -52,7 +54,7 @@ def from_pbf(path):
             if israil:rail.append({"tags":t,"geometry":pts})
     Handler().apply_file(path,locations=True,idx="flex_mem")
     print("PBF source records",len(roads),len(buildings),len(places))
-    return {"elements":roads},{"elements":buildings},{"elements":places},land,trees,rail
+    return {"elements":roads},{"elements":buildings},{"elements":places},land,trees,rail,street_nodes
 
 def main():
     major='motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link'
@@ -64,7 +66,7 @@ def main():
     pbf=os.environ.get('ATLAS_PBF','')
     land=[];trees=[]
     if pbf and Path(pbf).exists():
-        roads,buildings_raw,places_raw,land,trees,rail=from_pbf(pbf)
+        roads,buildings_raw,places_raw,land,trees,rail,street_nodes=from_pbf(pbf)
     else:
         roads=fetch(q)
     if not (pbf and Path(pbf).exists()):
@@ -81,7 +83,7 @@ def main():
     nodes=[];ids={};edges=[];segments=[];places=[];tiles={};names=set()
     def tile(x,z):
         key=f'{math.floor(x/400)},{math.floor(z/400)}'
-        return tiles.setdefault(key,{'r':[],'b':[],'land':[],'trees':[],'rail':[]})
+        return tiles.setdefault(key,{'r':[],'b':[],'land':[],'trees':[],'rail':[],'street_nodes':[]})
     def add_place(name,p,kind):
         key=(name.casefold(),round(p[0]/100),round(p[1]/100))
         if key not in names:
@@ -147,6 +149,9 @@ def main():
                 x,z=a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f
                 u,v=a[0]+(b[0]-a[0])*g,a[1]+(b[1]-a[1])*g
                 tile((x+u)/2,(z+v)/2)['rail'].append([round(x,2),round(z,2),round(u,2),round(v,2),str(tag.get('railway','rail'))])
+    for lat,lon,kind,crossing,markings in street_nodes:
+        x,z=xy(lat,lon)
+        tile(x,z)["street_nodes"].append([x,z,kind,crossing,markings])
     for lat,lon in trees:
         x,z=xy(lat,lon);tile(x,z)['trees'].append([x,z])
     for way in buildings_raw['elements']:
@@ -198,7 +203,7 @@ def main():
     largest=Counter(roots).most_common(1)[0][0]
     routable=[i for i,r in enumerate(roots) if r==largest]
     # Publish derived database in unencrypted form alongside APK.
-    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values())}}
+    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'street_nodes':sum(len(t['street_nodes']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values())}}
     (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
     print('ATLAS VERIFIED SOURCE',out['stats'])
 if __name__=='__main__':
