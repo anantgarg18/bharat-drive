@@ -136,6 +136,8 @@ func _ready() -> void:
 	if loaded:apply_renderer_features()
 	if "--atlas-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture")
+	elif "--graphics-preview" in OS.get_cmdline_user_args():
+		call_deferred("capture_graphics")
 
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
@@ -392,4 +394,25 @@ func capture() -> void:
 		await get_tree().create_timer(0.5).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-night.png")
+	get_tree().quit()
+
+func capture_graphics() -> void:
+	if not loaded:
+		get_tree().quit(1)
+		return
+	# Captures a consistent 3D scene with real data, no mockup or postprocessing.
+	screen.close_panel()
+	traffic.tick(0.6)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("atlas-graphics-day.png")
+	camera_mode=3
+	update_camera(1.0)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("atlas-graphics-car.png")
+	camera_mode=0
+	cycle_weather()
+	update_camera(1.0)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("atlas-graphics-sunset.png")
 	get_tree().quit()
