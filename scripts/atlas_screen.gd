@@ -22,7 +22,7 @@ var wheel_angle := 0.0
 var use_wheel := true
 var right_wheel := false
 var steering_response := 1
-var minimap: Control
+var minimap: RouteMap
 var map_heading_up:=false
 var large_controls:=true
 var fps_elapsed:=0.0
