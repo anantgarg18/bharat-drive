@@ -196,6 +196,22 @@ func run_test() -> void:
 		return
 	wall.queue_free()
 	print("PASS: camera obstruction avoidance")
+	var daily_count:=0
+	for index in [2,11,22]:
+		var source: String=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
+		if not ResourceLoader.exists(source):
+			print("DAILY MODEL NOT AVAILABLE ",index)
+			continue
+		var vehicle:=Node3D.new()
+		root.add_child(vehicle)
+		var wheel_nodes: Array[Node3D]=preload("res://scripts/vehicle_art.gd").fleet(vehicle,index,Color("5c7784"))
+		if vehicle.has_node("ImportedDailyVehicle") and wheel_nodes.size()==4:
+			for pivot in wheel_nodes:
+				preload("res://scripts/vehicle_art.gd").animate_wheel(pivot,12.0,0.05,0.22)
+			daily_count+=1
+		else:print("DAILY MODEL RIG FALLBACK ",index)
+		vehicle.queue_free()
+	print("DAILY MODEL VALIDATION ",daily_count,"/3")
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
 	game.queue_free()
