@@ -269,6 +269,38 @@ func run_test() -> void:
 		return
 	game.screen.release(98)
 	print("PASS: large touch controls, mirrored layout and pedal tolerance")
+	# Deterministic correctness and CPU-time comparison for spatial graph lookup.
+	var test_points: Array[Vector2]=[]
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=20
+	for i in range(256):
+		var id:=rng.randi_range(0,game.atlas.points.size()-1)
+		var p: Array=game.atlas.points[id]
+		test_points.append(Vector2(float(p[0]),float(p[1]))+Vector2(rng.randf_range(-100,100),rng.randf_range(-100,100)))
+	var baseline: Array[int]=[]
+	var started:=Time.get_ticks_usec()
+	for p in test_points:baseline.append(game.atlas.graph.get_closest_point(p))
+	var brute_us:=Time.get_ticks_usec()-started
+	var fast: Array[int]=[]
+	started=Time.get_ticks_usec()
+	for p in test_points:fast.append(game.atlas.closest_node(p))
+	var fast_us:=Time.get_ticks_usec()-started
+	for i in range(test_points.size()):
+		var expected: Vector2=game.atlas.graph.get_point_position(baseline[i])
+		var found: Vector2=game.atlas.graph.get_point_position(fast[i])
+		if absf(test_points[i].distance_to(expected)-test_points[i].distance_to(found))>0.01:
+			push_error("Spatial graph lookup mismatch")
+			quit(1)
+			return
+	print("PASS: spatial lookup 256/256; baseline us=",brute_us," indexed us=",fast_us)
+	game.screen.touch(99,game.screen.buttons["wheel"].get_center())
+	game.screen.drag(99,game.screen.buttons["wheel"].get_center()+Vector2(75,0))
+	if absf(game.screen.analog_steer)<0.7:
+		push_error("Wheel center-grab failed")
+		quit(1)
+		return
+	game.screen.release(99)
+	print("PASS: center-grab steering")
 	var before_pos: Vector3=game.car.position
 	var before_world: Node3D=game.world
 	game.choose_vehicle(6,0)
