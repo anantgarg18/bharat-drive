@@ -223,10 +223,11 @@ func update_camera(delta: float) -> void:
 	if camera_mode in [0,3]:
 		var anchor:=car.global_position+Vector3(0,dimensions.y*0.8,0)
 		if camera_mode==3:
-			var other:=car.global_transform*Vector3(-offset.x,offset.y,offset.z)
-			var checked:=camera_clearance(anchor,desired)
-			var alternate:=camera_clearance(anchor,other)
-			desired=alternate if alternate.distance_squared_to(anchor)>checked.distance_squared_to(anchor) else checked
+			var best:=camera_clearance(anchor,desired)
+			for candidate in [Vector3(-offset.x,offset.y,offset.z),Vector3(offset.x*0.65,offset.y+1.2,offset.z+1.8),Vector3(-offset.x*0.65,offset.y+1.2,offset.z+1.8)]:
+				var alternate:=camera_clearance(anchor,car.global_transform*candidate)
+				if alternate.distance_squared_to(anchor)>best.distance_squared_to(anchor)+0.25:best=alternate
+			desired=best
 		else:desired=camera_clearance(anchor,desired)
 		camera.global_position=camera_clearance(anchor,camera.global_position.lerp(desired,minf(delta*8.0,1.0)))
 	else:camera.global_position=desired
@@ -239,7 +240,7 @@ func update_camera(delta: float) -> void:
 func camera_clearance(anchor: Vector3,desired: Vector3) -> Vector3:
 	if anchor.distance_squared_to(desired)<0.01:return desired
 	var space:=get_world_3d().direct_space_state
-	var query:=PhysicsRayQueryParameters3D.create(anchor,desired,1)
+	var query:=PhysicsRayQueryParameters3D.create(anchor,desired,1|8)
 	query.hit_back_faces=true
 	var hit:=space.intersect_ray(query)
 	if hit.is_empty():return desired
