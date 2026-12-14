@@ -326,6 +326,22 @@ func run_test() -> void:
 		push_error("Frame statistics regression")
 		quit(1)
 		return
+	if game.world.stream_count<=0 or game.world.stream_peak_ms<0.0:
+		push_error("Streaming statistics missing")
+		quit(1)
+		return
+	if not game.world.tree_low_parts.is_empty():
+		if game.world.tree_lod_groups.is_empty():
+			push_error("Tree LOD asset loaded but no spatial groups")
+			quit(1)
+			return
+		for cell in game.world.tree_lod_groups:
+			if not is_instance_valid(cell) or cell.is_queued_for_deletion():continue
+			if cell.get_child(0).visible==cell.get_child(1).visible:
+				push_error("Tree LOD renders both levels or neither")
+				quit(1)
+				return
+	print("PASS: vegetation LOD and stream statistics ",game.world.tree_low_parts.size()," parts; ",game.world.stream_count," chunks")
 	print("PASS: source surface tags and frame statistics ",game.atlas.data["stats"].get("tagged_road_surfaces",0)," / ",game.world.source_surface_count)
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
