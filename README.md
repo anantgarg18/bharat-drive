@@ -88,3 +88,6 @@ Visual QA from Build 41: camera collision ray avoids building walls; side camera
 
 ## v0.16 daily-use fleet
 Executive Sedan, Luxury SUV and Hot Hatchback by vinish.dev (CC BY 4.0, https://vinish.dev/free-3d-models/realistic-cars), adapted for scale, paint and individual wheel motion. Existing fictional cars are retained as fallback. Imported cars are not authentic manufacturer designs. CI logs the number of successful four-wheel rigs and produces actual previews where available. No paid assets or services.
+
+## v0.17 rendering polish
+Soft procedural contact shadows beneath player and traffic cars, blended photographic soil/grass world-space material, camera-only vegetation blockers and additional cinematic candidate viewpoints. Vegetation positions and unclassified ground cover are illustrative. No added real-world terrain elevation or location-specific photographs. GPU rendering and mobile performance still need verification.
