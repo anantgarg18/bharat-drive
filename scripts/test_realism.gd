@@ -179,7 +179,7 @@ func run_test() -> void:
 		quit(1)
 		return
 	var wall:=StaticBody3D.new()
-	wall.collision_layer=1
+	wall.collision_layer=8
 	var block:=CollisionShape3D.new()
 	var box:=BoxShape3D.new()
 	box.size=Vector3(4,4,0.5)
@@ -195,6 +195,11 @@ func run_test() -> void:
 		quit(1)
 		return
 	wall.queue_free()
+	if not is_instance_valid(game.car.contact_shadow) or not game.world.ground.material_override is ShaderMaterial:
+		push_error("Contact shadow or ground material missing")
+		quit(1)
+		return
+	print("PASS: camera-only vegetation mask and surface materials")
 	print("PASS: camera obstruction avoidance")
 	var daily_count:=0
 	for index in [2,11,22]:
