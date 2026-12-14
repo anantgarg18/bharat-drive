@@ -239,6 +239,27 @@ func run_test() -> void:
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
+	var before_pos: Vector3=game.car.position
+	var before_world: Node3D=game.world
+	game.choose_vehicle(6,0)
+	if game.car.wheels.size()!=3 or game.world!=before_world or game.car.position.distance_to(before_pos)>0.1:
+		push_error("Auto-rickshaw rig or uniform map failed")
+		quit(1)
+		return
+	var front: Node3D=game.car.wheels[0]
+	preload("res://scripts/vehicle_art.gd").animate_wheel(front,12.0,0.05,0.20)
+	if not is_equal_approx((front.get_parent() as Node3D).rotation.y,0.20):
+		quit(1)
+		return
+	game.world.update_around(game.car.position+Vector3(401,0,0),Vector3.RIGHT)
+	var built: int=game.world.stream_built
+	var queued: int=game.world.stream_queue.size()
+	game.world.pump_stream(0.11)
+	if game.world.stream_built-built>1:
+		push_error("Streaming built more than one tile per pump")
+		quit(1)
+		return
+	print("PASS: shared NCR map, three-wheel auto and bounded tile streaming; queued ",queued)
 	game.queue_free()
 	await process_frame
 	quit(0)
