@@ -91,3 +91,6 @@ Executive Sedan, Luxury SUV and Hot Hatchback by vinish.dev (CC BY 4.0, https://
 
 ## v0.17 rendering polish
 Soft procedural contact shadows beneath player and traffic cars, blended photographic soil/grass world-space material, camera-only vegetation blockers and additional cinematic candidate viewpoints. Vegetation positions and unclassified ground cover are illustrative. No added real-world terrain elevation or location-specific photographs. GPU rendering and mobile performance still need verification.
+
+## v0.18 urban population and detail
+Three detailed licensed daily-use cars also appear in bounded nearby AI traffic, with forward-biased spawning, lane offsets inferred from mapped widths, and collision spacing at spawn. Remaining traffic retains lightweight meshes. Added illustrative rooftop water tanks, utility boxes, grass tufts, facade colour variation and neutral daylight. Daily-car paint overrides preserve glass/trim/interiors; mandatory tests check wheel spin and front steering. Props and traffic are simulated, not a survey. Earlier releases preserved. No GTA V-quality or device FPS claim.
