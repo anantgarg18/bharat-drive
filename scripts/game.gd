@@ -259,11 +259,11 @@ func _shift(direction: int) -> void:
 func apply_quality() -> void:
 	# Native-resolution UI; scale the 3D buffer independently.
 	var vp := get_viewport()
-	vp.scaling_3d_scale = [0.68,0.85,1.0][quality]
-	vp.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else Viewport.MSAA_2X
+	vp.scaling_3d_scale = [0.58,0.72,1.0][quality]
+	vp.msaa_3d = Viewport.MSAA_DISABLED if quality < 2 else Viewport.MSAA_2X
 	sun.shadow_enabled = quality != 0
-	sun.directional_shadow_max_distance = 85.0 if quality == 1 else 160.0
-	camera.far = [550.0,800.0,1100.0][quality]
+	sun.directional_shadow_max_distance = 65.0 if quality == 1 else 125.0
+	camera.far = [420.0,650.0,900.0][quality]
 	hud.quality = quality
 
 func _switch_quality() -> void:
