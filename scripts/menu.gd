@@ -147,6 +147,7 @@ func rebuild() -> void:
 			open_page(2))
 		button(actions,"GARAGE",func():open_page(1))
 		button(actions,"CONTINUE",func():resume_requested.emit())
+		button(actions,"SETTINGS",func():open_page(3))
 		button(actions,"RECOVER VEHICLE",func():
 			reset_requested.emit()
 			resume_requested.emit())
