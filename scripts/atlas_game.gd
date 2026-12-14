@@ -205,7 +205,7 @@ func _process(_delta: float) -> void:
 	if benchmark_elapsed>=15.0:
 		benchmark_active=false
 		benchmark_result=summarize_frames(benchmark_frames)
-		benchmark_result["profile"]=["Smooth","Balanced","Ultra"][quality]
+		benchmark_result["profile"]=["Smooth","Balanced","High"][quality]
 		benchmark_result["renderer"]=RenderingServer.get_current_rendering_method()
 		benchmark_result["target_fps"]=target_fps
 		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
@@ -598,7 +598,10 @@ func close_game() -> void:
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit()
 
+var changing_scene := false
 func leave() -> void:
+	if changing_scene or closing:return
+	changing_scene = true
 	if loaded:
 		save_profile()
 		car.stop_audio()

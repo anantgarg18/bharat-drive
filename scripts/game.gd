@@ -273,7 +273,10 @@ func _switch_quality() -> void:
 	apply_quality()
 	career.save()
 
+var changing_scene := false
 func _open_atlas() -> void:
+	if changing_scene or closing:return
+	changing_scene = true
 	career.save()
 	car.save_progress()
 	car.stop_audio()

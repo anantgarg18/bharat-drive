@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
 
 ERROR = re.compile(r'SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR|Shader compilation failed|^ERROR:', re.M)
 
@@ -18,8 +19,11 @@ def main():
     root = Path(__file__).resolve().parents[1]
     args.logs.mkdir(parents=True, exist_ok=True)
     checks = [('import', ['--editor', '--import'])]
+    python_result = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', str(root / 'tools'), '-p', 'test_*.py'], capture_output=True, text=True)
+    (args.logs / 'python-tests.log').write_text(python_result.stdout + python_result.stderr)
     checks += [(p.stem, ['--script', 'res://scripts/' + p.name]) for p in sorted((root / 'scripts').glob('test_*.gd'))]
-    failures = []
+    failures = [] if python_result.returncode == 0 else ['python-tests']
+    print(('PASS' if python_result.returncode == 0 else 'FAIL') + ': python-tests', flush=True)
     for name, flags in checks:
         with tempfile.TemporaryDirectory(prefix='bharat-test-') as state:
             env = dict(os.environ, XDG_DATA_HOME=state, XDG_CONFIG_HOME=state, XDG_CACHE_HOME=state)

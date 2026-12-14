@@ -1,0 +1,20 @@
+import unittest
+from road_rules import road_direction
+
+class RoadDirectionTests(unittest.TestCase):
+    def test_explicit_two_way_overrides_default(self):
+        for default in ({'highway': 'motorway'}, {'junction': 'roundabout'}):
+            for value in ('no', '0', 'false'):
+                self.assertEqual(road_direction(dict(default, oneway=value)), 0)
+
+    def test_forward_reverse_and_defaults(self):
+        for value in ('yes', '1', 'true'):
+            self.assertEqual(road_direction({'oneway': value}), 1)
+        for value in ('-1', 'reverse'):
+            self.assertEqual(road_direction({'oneway': value}), -1)
+        self.assertEqual(road_direction({'highway': 'motorway'}), 1)
+        self.assertEqual(road_direction({'junction': 'roundabout'}), 1)
+        self.assertEqual(road_direction({'highway': 'residential'}), 0)
+
+if __name__ == '__main__':
+    unittest.main()

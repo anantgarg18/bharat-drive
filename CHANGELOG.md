@@ -8,3 +8,9 @@
 - Explicit audio shutdown before scene transitions/window close; four-cycle engine/horn regression and owned audio node on failed loading.
 - Reject missing atlas data in regression; exercise clean smoke teardown.
 - Enable autonomous branch CI, graphical asset import, strict isolated tests, unique artifact names.
+
+- Correct explicit OSM two-way overrides on motorways and roundabouts; reject nonfinite route endpoints.
+- Add 36-case collision matrix and directed/disconnected navigation regressions.
+- Assert lightweight Smooth budgets; use Smooth/Balanced/High labels and readable FPS background.
+- Prevent repeated scene-transition requests while audio shutdown is pending.
+- Isolate development Android package and save data from stable installations; use development build suffix without claiming a new milestone.

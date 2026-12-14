@@ -153,6 +153,20 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
       - name: Strict isolated regression suite
         run: python3 tools/validate.py --godot godot --logs validation-logs --timeout 300
+      - name: Isolate autonomous development installation
+        if: github.ref_name == 'autonomous-v35'
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          p = Path('export_presets.cfg')
+          text = p.read_text().replace('org.bharatdrive.prototype', 'org.bharatdrive.candidate')
+          text = text.replace('package/name="Bharat Drive"', 'package/name="Bharat Drive Dev"')
+          text = text.replace('version/code=27', 'version/code=' + str(1000 + int(os.environ['GITHUB_RUN_NUMBER'])))
+          text = text.replace('version/name="0.27.0"', 'version/name="0.27-dev.' + os.environ['GITHUB_RUN_NUMBER'] + '"')
+          p.write_text(text)
+          PYTHON
       - name: Export debug APK
         shell: bash
         run: |
@@ -208,7 +222,7 @@ jobs:
           cp export_presets.cfg /tmp/bd-original-export.cfg
           trap 'cp /tmp/bd-original-project.godot project.godot; cp /tmp/bd-original-export.cfg export_presets.cfg' EXIT
           sed -i 's/GL Compatibility/Mobile/g; s/="gl_compatibility"/="mobile"/g' project.godot
-          sed -i 's/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
+          sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
           godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
           test -s build/BharatDrive-Mobile.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-Mobile.apk

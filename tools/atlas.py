@@ -1,6 +1,7 @@
 """Build the offline NCR map from OSM vector data. No Google tiles or fabricated geography."""
 import json, math, urllib.request, urllib.parse, time
 from pathlib import Path
+from road_rules import road_direction
 P=Path('assets');P.mkdir(exist_ok=True)
 ORIGIN=(28.49,77.115)
 BBOX="28.435,77.005,28.55,77.23"
@@ -115,7 +116,7 @@ def main():
         width=12 if typ in ('motorway','trunk','primary') else (8 if typ in ('secondary','tertiary') else 5.5)
         try:width=max(3,min(24,float(t.get('width',width))))
         except (ValueError,TypeError):pass
-        direction=-1 if t.get('oneway')=='-1' else (1 if t.get('oneway') in ('yes','1','true') or t.get('junction')=='roundabout' or typ=='motorway' else 0)
+        direction=road_direction(t)
         for a,b in zip(ids2,ids2[1:]):
             if a==b:continue
             edges.append([a,b,direction])

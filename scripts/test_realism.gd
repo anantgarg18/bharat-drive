@@ -400,6 +400,20 @@ func run_test() -> void:
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
+	var saved_quality: int = game.quality
+	game.quality = 0
+	game.apply_quality()
+	if game.light.shadow_enabled or game.traffic.detail_budget != 0 or game.traffic.active_budget > 6 or game.pedestrian_budget > 6 or game.live_scale > 0.58:
+		push_error("Smooth preset exceeded lightweight budgets")
+		quit(1)
+		return
+	if game.get_viewport().msaa_3d != Viewport.MSAA_DISABLED:
+		push_error("Smooth preset enabled multisample anti-aliasing")
+		quit(1)
+		return
+	game.quality = saved_quality
+	game.apply_quality()
+	print("PASS: Smooth disables shadows, MSAA and detailed traffic with bounded population")
 	game.car.stop_audio()
 	await create_timer(0.15).timeout
 	game.queue_free()

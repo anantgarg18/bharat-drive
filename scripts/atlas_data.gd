@@ -51,7 +51,7 @@ func search(query: String) -> Array:
 	return result
 
 func route(from: Vector2,to: Vector2) -> PackedVector2Array:
-	if not ready:return PackedVector2Array()
+	if not ready or not from.is_finite() or not to.is_finite():return PackedVector2Array()
 	var a := graph.get_closest_point(from)
 	var b := graph.get_closest_point(to)
 	if a<0 or b<0:return PackedVector2Array()

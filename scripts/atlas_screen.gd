@@ -255,6 +255,7 @@ func _draw() -> void:
 	var gear: int=game.car.transmission.gear
 	center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
 	label_at(Vector2(20,274),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
+	draw_rect(Rect2(size.x-188,169,92,29),Color(0.04,0.08,0.10,0.78))
 	label_at(Vector2(size.x-180,190),"%d FPS"%cached_fps,14,Color("d2e1e7"))
 	if game.dest_name!="":
 		var r:=Rect2(size.x*0.5-177,18,354,50)
@@ -580,7 +581,7 @@ func open_settings() -> void:
 		steering_response=(steering_response+1)%3
 		save_controls()
 		open_settings())
-	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","ULTRA"][game.quality],func():
+	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","HIGH"][game.quality],func():
 		game.toggle_quality()
 		open_settings())
 	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
