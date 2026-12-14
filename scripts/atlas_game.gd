@@ -35,6 +35,13 @@ var high_fps_samples:=0
 var live_scale:=0.72
 var hud_elapsed:=0.0
 var cached_remaining:=0.0
+var route_suffix:=PackedFloat32Array()
+var maneuver_text:=""
+var maneuver_distance:=10000.0
+var nav_elapsed:=0.0
+var frame_stats_elapsed:=0.0
+var last_draw_calls:=0
+var last_triangles:=0
 var light: DirectionalLight3D
 var mirror: SubViewport
 var mirror_camera: Camera3D
@@ -140,7 +147,9 @@ func _ready() -> void:
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
 				route=atlas.route(Vector2(car.position.x,car.position.z),route_target)
-				if not route.is_empty():dest_name=str(cfg.get_value("drive","name","Saved destination"))
+				if not route.is_empty():
+						dest_name=str(cfg.get_value("drive","name","Saved destination"))
+						prepare_route()
 		update_camera(1.0)
 	screen = Screen.new()
 	screen.game = self
@@ -181,6 +190,16 @@ func _physics_process(delta: float) -> void:
 					if not new_path.is_empty():
 						route=new_path
 						cursor=0
+						prepare_route()
+	nav_elapsed+=delta
+	if nav_elapsed>=0.25:
+		nav_elapsed=0.0
+		update_maneuver()
+	frame_stats_elapsed+=delta
+	if frame_stats_elapsed>=1.0:
+		frame_stats_elapsed=0.0
+		last_draw_calls=int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		last_triangles=int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	update_camera(delta)
 	hud_elapsed+=delta
 	if hud_elapsed>=0.033:
@@ -211,16 +230,45 @@ func set_destination(p: Array) -> void:
 	route_target=target
 	route = atlas.route(start,target)
 	cursor = 0
+	prepare_route()
 	dest_name = str(p[0])
 	screen.notice = "No connected road route in this extract" if route.is_empty() else "Route set: "+dest_name
 	if route.is_empty():screen.close_panel()
 	else:screen.open_route_map()
 
+func prepare_route() -> void:
+	route_suffix.resize(route.size())
+	var distance:=0.0
+	for i in range(route.size()-1,-1,-1):
+		route_suffix[i]=distance
+		if i>0:distance+=route[i].distance_to(route[i-1])
+	update_maneuver()
+
 func remaining() -> float:
 	if route.is_empty() or cursor>=route.size():return 0.0
-	var distance := Vector2(car.position.x,car.position.z).distance_to(route[cursor])
-	for i in range(cursor,route.size()-1):distance+=route[i].distance_to(route[i+1])
-	return distance
+	if route_suffix.size()!=route.size():prepare_route()
+	return Vector2(car.position.x,car.position.z).distance_to(route[cursor])+route_suffix[cursor]
+
+func update_maneuver() -> void:
+	maneuver_text=""
+	maneuver_distance=10000.0
+	if cursor>=route.size():return
+	var pos:=Vector2(car.position.x,car.position.z)
+	var distance:=pos.distance_to(route[cursor])
+	var start:=maxi(1,cursor)
+	for i in range(start,mini(route.size()-1,cursor+45)):
+		if i>cursor:distance+=route[i-1].distance_to(route[i])
+		var incoming:=route[i]-route[i-1]
+		var outgoing:=route[i+1]-route[i]
+		if incoming.length()<2.5 or outgoing.length()<2.5:continue
+		var turn:=incoming.angle_to(outgoing)
+		if absf(turn)<0.62:continue
+		maneuver_distance=distance
+		var instruction:="Turn right" if turn>0.0 else "Turn left"
+		if absf(turn)>2.60:instruction="Sharp turn"
+		maneuver_text="%s in %d m"%[instruction,maxi(5,int(roundf(distance/5.0)*5))]
+		return
+	maneuver_text="Follow blue route"
 
 func setup_mirror() -> void:
 	mirror=SubViewport.new()
@@ -347,6 +395,8 @@ func spawn_place(p: Array) -> void:
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
 	route.clear()
+	cursor=0
+	prepare_route()
 	dest_name=""
 	screen.close_panel()
 	update_camera(1.0)
@@ -376,6 +426,9 @@ func apply_quality() -> void:
 	light.directional_shadow_max_distance=[45.0,75.0,125.0][quality]
 	camera.far=[420.0,650.0,900.0][quality]
 	traffic.active_budget=[6,10,20][quality]
+	traffic.detail_budget=[0,2,4][quality]
+	traffic.detail_distance=[0.0,48.0,72.0][quality]
+	traffic.update_lod()
 	world.set_quality(quality,car.position)
 	low_fps_samples=0
 	high_fps_samples=0
@@ -401,6 +454,7 @@ func update_performance(dt: float) -> void:
 		live_scale=maxf(0.50,live_scale-0.07)
 		get_viewport().scaling_3d_scale=live_scale
 		traffic.active_budget=maxi(4,traffic.active_budget-2)
+		traffic.detail_budget=maxi(0,traffic.detail_budget-1)
 		if live_scale<=0.57:
 			light.shadow_enabled=false
 			get_viewport().msaa_3d=Viewport.MSAA_DISABLED
@@ -409,6 +463,8 @@ func update_performance(dt: float) -> void:
 		live_scale=minf([0.58,0.72,1.0][quality],live_scale+0.04)
 		get_viewport().scaling_3d_scale=live_scale
 		traffic.active_budget=mini([6,10,20][quality],traffic.active_budget+1)
+		traffic.detail_budget=mini([0,2,4][quality],traffic.detail_budget+1)
+		if live_scale>=0.68 and quality>0:light.shadow_enabled=true
 
 
 func apply_renderer_features() -> void:
@@ -557,4 +613,16 @@ func capture_graphics() -> void:
 	update_camera(1.0)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("atlas-graphics-sunset.png")
+	# Genuine map screenshots with a current heading and destination, not mockups.
+	var destinations:=atlas.search("Malviya Nagar Metro Station")
+	if not destinations.is_empty():
+		set_destination(destinations[0])
+		if screen.panel_open and is_instance_valid(screen.active_route_map):
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("atlas-map-local.png")
+			screen.active_route_map.fit_route()
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("atlas-map-full.png")
 	get_tree().quit()
