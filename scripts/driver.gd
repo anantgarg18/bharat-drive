@@ -178,7 +178,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		position.z = flat.y
 		speed = 0.0
 	for wheel in wheels:
-		wheel.rotate_x(-speed * delta / 0.36)
+		Art.animate_wheel(wheel,speed,delta,steering_angle)
 
 func set_cockpit(on: bool) -> void:
 	shell.visible = not on
