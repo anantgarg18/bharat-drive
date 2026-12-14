@@ -36,6 +36,14 @@ jobs:
           fi
           python3 tools/atlas_materials.py
           python3 tools/visual_assets.py
+          mkdir -p /tmp/atlas-decode
+          if npm install --silent --prefix /tmp/atlas-decode @gltf-transform/core@4.2.1 @gltf-transform/extensions@4.2.1 @gltf-transform/functions@4.2.1 meshoptimizer@0.25.0; then
+            cp tools/decode_assets.mjs /tmp/atlas-decode/decode_assets.mjs
+            node /tmp/atlas-decode/decode_assets.mjs
+          else
+            echo "Geometry decoder unavailable; removing incompatible optional compressed props"
+            rm -f assets/realism/{tree,lamp,shopfront,foodcart}.glb
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Real-NCR-open-data-ODbL

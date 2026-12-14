@@ -39,3 +39,5 @@ Detailed imported CarConcept (if acquired): Eric Chadwick / Darmstadt Graphics G
 Mobile-friendly CC0 tevy glTF models (https://tevy.dev/models): strangler fig LOD1, street lamp LOD0, housing facade shop and food cart. Decorative props are approximate, not location-specific scans. Replaced over-budget tree and unavailable lamp downloads. Corrected unsupported environment enum.
 
 CI now explicitly instantiates the real-world scene, asserts footprint mesh generation, tests route selection and records imported model availability. Previous smoke tests did not directly instantiate Real NCR.
+
+Build step decodes meshopt and dequantizes optional tevy assets with glTF Transform before Godot import. Conversion failures explicitly remove the affected prop and leave a documented fallback.
