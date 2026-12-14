@@ -56,6 +56,8 @@ func start_touch(index: int, point: Vector2) -> void:
 		reset_requested.emit()
 	elif key == "fps":
 		fps_requested.emit()
+	elif key == "quality":
+		quality_requested.emit()
 	elif key == "mode":
 		mode_requested.emit()
 	elif key == "up":
@@ -141,7 +143,7 @@ func _draw() -> void:
 	draw_rect(Rect2(meter.position+Vector2(115,60),145,6),Color("344451"))
 	draw_rect(Rect2(meter.position+Vector2(115,60),145*clampf(rpm/7800.0,0.0,1.0),6),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
-	var names := ["LOW","BALANCED","HIGH"]
+	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
 	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"ACCEL","camera":"CHASE" if cockpit else "COCKPIT","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+"}
 	for key in areas:
 		var r: Rect2 = areas[key]

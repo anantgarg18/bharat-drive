@@ -28,7 +28,7 @@ func _ready() -> void:
 	if sample != null:
 		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		sample.loop_begin = 0
-		sample.loop_end = int(sample.data.size()/2)
+		sample.loop_end = int(sample.get_length()*sample.mix_rate)
 		engine_audio.stream = sample
 		engine_audio.volume_db = -21.0
 		engine_audio.max_distance = 45.0

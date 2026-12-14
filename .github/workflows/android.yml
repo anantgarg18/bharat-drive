@@ -25,7 +25,7 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
-      - name: Generate original 1K textures
+      - name: Generate seven original 1K textures and engine audio
         run: python3 tools/textures.py
       - name: Download Godot and Android templates
         shell: bash

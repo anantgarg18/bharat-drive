@@ -33,7 +33,7 @@ func _ready() -> void:
 		var side: float = [200.0,400.0,600.0][i%3]
 		routes.append(side)
 		velocities.append(8.0+float(i%4)*2.0)
-		offsets.append(float(i/3)*side*8.0/8.0+30.0)
+		offsets.append(floorf(float(i)/3.0)*side+30.0)
 		place(car,offsets[i],side)
 
 func _physics_process(delta: float) -> void:

@@ -23,7 +23,7 @@ func _ready() -> void:
 	ground.position.y = -0.17
 	ground.material_override = material(Color.WHITE,"res://assets/ground.png",Vector3(160,160,1))
 	add_child(ground)
-	register_box("road",material(Color.WHITE,"res://assets/asphalt.png",Vector3(12,12,1)))
+	register_box("road",material(Color.WHITE,"res://assets/asphalt.png",Vector3(4,4,1)))
 	register_box("line",material(Color("e9e7d9")))
 	register_box("yellow",material(Color("dfb84b")))
 	register_box("walk",material(Color.WHITE,"res://assets/paving.png",Vector3(8,8,1)))
@@ -61,7 +61,7 @@ func _ready() -> void:
 			for dx in [30,80,130,170]:
 				for dz in [30,80,130,170]:
 					var p := Vector2(x*BLOCK+dx,z*BLOCK+dz)
-					if p.length()>955.0 or (absf(p.x)<75.0 and p.y< -470.0 and p.y> -720.0):
+					if p.length()>955.0 or (absf(p.x)<75.0 and p.y< -470.0 and p.y> -720.0) or (p.x>15.0 and p.x<90.0 and p.y>680.0 and p.y<765.0):
 						continue
 					if rng.randf()<0.20 or (p.y< -300.0 and absf(p.x)<350.0 and rng.randf()<0.55):
 						plant(p)
@@ -73,7 +73,7 @@ func _ready() -> void:
 	sign_at(Vector3(-19,4.0,780),"CAPITAL EXPRESSWAY  |  NCR",0.0)
 	sign_at(Vector3(18,3.8,-175),"CAPITAL BOULEVARD",PI)
 	sign_at(Vector3(-188,3.8,13),"OLD CITY MARKET",PI/2)
-	sign_at(Vector3(400,3.8,15),"CYBER DISTRICT",0.0)
+	sign_at(Vector3(420,3.8,15),"CYBER DISTRICT",0.0)
 	sign_at(Vector3(-54,3.5,-590),"HERITAGE PARK",0.0)
 	sign_at(Vector3(52,3.2,720),"FUEL  |  SERVICE AREA",0.0)
 
@@ -117,7 +117,12 @@ func road(axis: float,span: float,horizontal: bool) -> void:
 	var wide := absf(axis)<0.1 and not horizontal
 	var width := 30.0 if wide else ROAD_WIDTH
 	var half := width/2.0
-	item("road",Vector3(0,-0.035,axis) if horizontal else Vector3(axis,-0.045,0),Vector3(span*2,0.05,width) if horizontal else Vector3(width,0.05,span*2))
+	var tile_start := -span
+	while tile_start < span:
+		var tile_len := minf(40.0,span-tile_start)
+		var mid := tile_start+tile_len*0.5
+		item("road",Vector3(mid,-0.035,axis) if horizontal else Vector3(axis,-0.045,mid),Vector3(tile_len,0.05,width) if horizontal else Vector3(width,0.05,tile_len))
+		tile_start += tile_len
 	for n in range(-int(span),int(span),12):
 		var v := float(n)
 		if absf(v-roundf(v/BLOCK)*BLOCK)<20.0:
@@ -131,9 +136,9 @@ func road(axis: float,span: float,horizontal: bool) -> void:
 		if absf(v-roundf(v/BLOCK)*BLOCK)<28.0:
 			continue
 		for side in [-1.0,1.0]:
-			var edge := axis+side*(half+1.8)
+			var edge: float = axis+float(side)*(half+1.8)
 			item("walk",Vector3(v,0.00,edge) if horizontal else Vector3(edge,0.00,v),Vector3(20,0.12,3.4) if horizontal else Vector3(3.4,0.12,20))
-			var kerb := axis+side*(half+0.25)
+			var kerb: float = axis+float(side)*(half+0.25)
 			item("kerb",Vector3(v,0.075,kerb) if horizontal else Vector3(kerb,0.075,v),Vector3(19.9,0.15,0.28) if horizontal else Vector3(0.28,0.15,19.9))
 			if n%40<20 and n%40>=0:
 				item("white",Vector3(v,0.15,kerb) if horizontal else Vector3(kerb,0.15,v),Vector3(9,0.025,0.29) if horizontal else Vector3(0.29,0.025,9))
@@ -146,7 +151,7 @@ func road(axis: float,span: float,horizontal: bool) -> void:
 		for side in [-1.0,1.0]:
 			for i in range(-4,5):
 				var stripe := float(i)*1.7
-				var v := at+side*20.0
+				var v: float = at+float(side)*20.0
 				item("line",Vector3(v,0.014,axis+stripe) if horizontal else Vector3(axis+stripe,0.014,v),Vector3(3.3,0.016,0.75) if horizontal else Vector3(0.75,0.016,3.3))
 
 func lamp_at(p: Vector3,horizontal: bool) -> void:
@@ -215,8 +220,10 @@ func district_details() -> void:
 			var q := Vector3(side*17.5,0,z+side*16.0)
 			item("dark",q+Vector3(0,2.7,0),Vector3(0.18,5.4,0.18))
 			item("dark",q+Vector3(0,5.0,0),Vector3(0.46,1.1,0.32))
-			item("signalred",q+Vector3(0,5.3,0.18),Vector3(0.20,0.20,0.06))
-			item("signalgreen",q+Vector3(0,4.7,0.18),Vector3(0.20,0.20,0.06))
+			if side < 0.0:
+				item("signalgreen",q+Vector3(0,4.7,0.18),Vector3(0.20,0.20,0.06))
+			else:
+				item("signalred",q+Vector3(0,5.3,0.18),Vector3(0.20,0.20,0.06))
 
 func plant(p: Vector2) -> void:
 	item("trunk",Vector3(p.x,1.7,p.y),Vector3(0.50,3.4,0.50))
