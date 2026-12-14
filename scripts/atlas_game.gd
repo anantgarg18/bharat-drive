@@ -22,6 +22,7 @@ var world: World
 var screen: Screen
 var camera: Camera3D
 var route := PackedVector2Array()
+var route_revision:=0
 var cursor := 0
 var dest_name := ""
 var camera_mode := 0
@@ -293,19 +294,21 @@ func advance_route(pos: Vector2) -> void:
 		break
 
 func set_destination(p: Array) -> void:
-	if not loaded:return
+	if not loaded or p.size()<3:return
 	var start := Vector2(car.position.x,car.position.z)
 	var target := Vector2(float(p[1]),float(p[2]))
+	if not target.is_finite():return
 	route_target=target
 	route = atlas.route(start,target)
 	cursor = 0
 	prepare_route()
-	dest_name = str(p[0])
+	dest_name = "" if route.is_empty() else str(p[0])
 	screen.notice = "No connected road route in this extract" if route.is_empty() else "Route set: "+dest_name
 	if route.is_empty():screen.close_panel()
 	else:screen.open_route_map()
 
 func prepare_route() -> void:
+	route_revision+=1
 	route_suffix.resize(route.size())
 	var distance:=0.0
 	for i in range(route.size()-1,-1,-1):
