@@ -49,6 +49,7 @@ var rail_segment_count:=0
 var rail_mesh: BoxMesh
 var rail_pillar_mesh: BoxMesh
 var entrance_mesh: BoxMesh
+var landscaped_trees:=0
 
 func _ready() -> void:
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",4.0)
@@ -398,8 +399,6 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	batch(root,line_mesh,lines,false)
 	batch(root,wall_mesh,masses,true)
 	batch(root,sidewalk_mesh,walks,false)
-	batch(root,bark_mesh,trunks,false)
-	batch(root,foliage_mesh,trees,true)
 	batch(root,glass_mesh,windows,false)
 	batch(root,ledge_mesh,window_frames,true)
 	batch(root,door_mesh,doors,false)
@@ -414,7 +413,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var tp:=Vector3(float(t[0]),0,float(t[1]))
 		if not tree_parts.is_empty() and scanned_trees.size()<60:
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
+	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_parts(root,tree_parts,scanned_trees)
+	batch(root,foliage_mesh,trees,false)
+	batch(root,bark_mesh,trunks,false)
 	instance_parts(root,lamp_parts,lamps)
 	instance_parts(root,shop_parts,shops)
 	instance_parts(root,cart_parts,carts)
@@ -641,3 +643,38 @@ func build_transit(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		label.position=pos+Vector3(0,3.05,0)
 		root.add_child(label)
+
+# Populate mapped green polygons only. Exact positions are artistic estimates.
+func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transform3D],foliage: Array[Transform3D],trunks: Array[Transform3D]) -> void:
+	var count:=0
+	for area in data.get("land",[]):
+		if int(area[0])!=0:continue
+		var ring:=PackedVector2Array()
+		for raw in area[1]:ring.append(Vector2(float(raw[0]),float(raw[1])))
+		if ring.size()<3:continue
+		var low:=ring[0]
+		var high:=ring[0]
+		for p in ring:
+			low=low.min(p)
+			high=high.max(p)
+		var mid:=(low+high)*0.5
+		if mid.distance_to(Vector2(origin.x,origin.z))>480.0:continue
+		var spacing:=16.0 if quality_level==2 else 21.0
+		var nx:=clampi(int((high.x-low.x)/spacing),1,22)
+		var nz:=clampi(int((high.y-low.y)/spacing),1,22)
+		for i in range(nx):
+			for j in range(nz):
+				if count>=90:return
+				var q:=low+Vector2((float(i)+0.5)/float(nx)*(high.x-low.x),(float(j)+0.5)/float(nz)*(high.y-low.y))
+				if not Geometry2D.is_point_in_polygon(q,ring):continue
+				var p:=Vector3(q.x,0,q.y)
+				var scale:=0.72+float(posmod(int(q.x+q.y),5))*0.10
+				if not tree_parts.is_empty() and scanned.size()<45 and p.distance_to(origin)<210.0:
+					scanned.append(Transform3D(Basis(Vector3.UP,float(posmod(int(q.x),17)))*Basis.from_scale(Vector3.ONE*scale),p))
+				else:
+					trunks.append(Transform3D(Basis.from_scale(Vector3(0.25,2.9,0.25)*scale),p+Vector3(0,1.45*scale,0)))
+					for k in range(4):
+						var angle:=TAU*float(k)/4.0
+						foliage.append(Transform3D(Basis.from_scale(Vector3(2.9,2.7,2.9)*scale),p+Vector3(cos(angle)*0.90,3.1,sin(angle)*0.90)*scale))
+				count+=1
+				landscaped_trees+=1
