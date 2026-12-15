@@ -16,3 +16,8 @@
 - Isolate development Android package and save data from stable installations; use development build suffix without claiming a new milestone.
 
 - Fix sandbox restore opening the career save despite checking the sandbox path. Added a failing-before/passing-after independent profile round-trip test.
+
+- Preserve newer chatgpt-v35 nearest-road indexing and map fitting commits through c97a877 on autonomous-v35.
+- Add reproducible exact-match navigation CPU microbenchmark.
+- Disable GPU texture compression for import hosts and reject all import ERROR diagnostics; runtime renderer and ETC2/ASTC export settings retained.
+- Reject invalid traffic time steps; five-minute simulated Smooth traffic stress verifies fixed pool, bounded detail and no overlapping sampled poses.

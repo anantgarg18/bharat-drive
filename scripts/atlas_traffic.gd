@@ -150,6 +150,7 @@ func spawn(index: int) -> void:
 	records[index]["a"]=-1
 
 func tick(dt: float) -> void:
+	if not is_finite(dt) or dt<=0.0:return
 	if not is_instance_valid(player):return
 	refresh_lanes()
 	respawn_timer+=dt

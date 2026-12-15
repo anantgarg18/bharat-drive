@@ -1,12 +1,9 @@
-# Known issues
-- Full realism test needs generated assets/atlas.json and downloaded licensed visual assets; absent locally.
-- Local Godot 4.7.2 differs from CI 4.4.1; compatibility must be checked.
-- Editor import reports socket creation failures in sandbox.
-- Flat ROAD_Y lock cannot support elevated roads, slopes or underpasses.
-- No physical Android testing or measured device FPS.
-- Existing external asset URLs and attribution require audit before release.
+# Current known issues
+- v0.35 acceptance is not met. No physical Android FPS/thermal/memory or installation test.
+- Flat ROAD_Y lock cannot support elevated drivable roads, slopes or underpasses.
+- OSM routing respects simple direction tags but not complex turn restrictions; geometry is approximate and not a real-world navigation guide.
+- Full per-file asset provenance/trademark audit remains outstanding; retain existing attribution.
+- Build 64 succeeds but its graphical editor import logs Vulkan capability errors. CPU import compression is being tested to remove them; do not suppress diagnostics.
+- New nearest-node index and route-fit work recovered from chatgpt-v35 requires integrated validation/build.
 
-- Audio playback resource leakage remains intermittent in scene/smoke after explicit cleanup; investigate under pinned 4.4.1 and default headless audio driver.
-
-## Updated status
-Missing assets and engine mismatch resolved locally. Audio scene/sandbox/smoke failures resolved in pinned-engine regression using explicit attached-node shutdown; verify repeated lifecycle and CI before claiming broader completion. Fresh headless glTF import has Godot dummy texture errors; use graphical import then headless regression. No Android device available. Current source still not v0.35.
+Resolved in verified Build 64: missing local assets, wrong engine version, reproduced audio resource leaks, missing-atlas false test pass, sandbox loading career profile, explicit two-way direction override. Automated results do not cover every device or collision geometry.

@@ -1,24 +1,32 @@
-# Progress
-Current milestone: baseline validation and stability; v0.35 NOT complete.
-Branch: autonomous-v35, based on ad37a2c7807a8de0cff4ef5a7d83814b434c07b2.
-Last verified upstream build: GitHub Actions 49278979369, Build 61, success on v0.27 baseline. No mission APK built.
-Completed: cloned latest development branch; inspected workflows, driver, test inventory, project settings and asset declarations; implemented partial playback cleanup and invalid vehicle time-step handling; added strict offline runner.
-Tests: see TEST_REPORT.md and /workspace/bharat-validation. Last upstream verified commit above; mission checkpoint is the commit containing this document (resolve git log -1).
-Outstanding: pinned-engine validation, complete generated assets, collision matrix, navigation/traffic audits, visual review, performance measurement, Android export and device testing. Release/tag inventory still needs provider inspection (clone has no tags).
-Known defects/limitations: see KNOWN_ISSUES.md. All Android performance and release readiness claims unverified.
-Next action: obtain Godot 4.4.1 using existing workflow download URL; generate map and visual assets via existing tools with authorized network access; run python3 tools/validate.py --godot /path/to/godot --logs /workspace/bharat-validation. Diagnose remaining failures without weakening tests. Continue DEVELOPMENT_PLAN.md. Do not merge main.
+# Bharat Drive resume state
 
-Checkpoint 7775538 pushed to origin/autonomous-v35. Final suite retains scene/smoke leaks; prioritize this before feature expansion. Workflow branch filter excludes autonomous-v35; no new Actions build triggered.
+Branch: autonomous-v35. Target v0.35 remains incomplete. Never merge production or publish a stable release without approval. Zero additional expenditure.
 
-## Resumed checkpoint — 2026-12-14
-Godot 4.4.1 installed at /workspace/godot-4.4.1/Godot_v4.4.1-stable_linux.x86_64. Fetched origin; 4e69411 remained latest. Generated map via BBBike PBF after Overpass failure: 107575 nodes, 117233 edges, 111036 buildings. Acquired 32 visual assets and decoded compressed geometry using existing CI dependencies. Strict full regression passed before adding repeated audio lifecycle coverage; final suite in /workspace/bharat-validation-checkpoint.
-Audio diagnosis: stopping after child removal leaves pending playback; stop while attached, allow mixer processing, then free. Added explicit transition/close handling and repeated lifecycle test. Engine loop uses non-spatial playback; horn remains spatial. Missing WAV node now owned even on load failure. Atlas absence now fails its test.
-Graphical preview captured both original and NCR scenes on Mesa llvmpipe. Reviewed drive-preview.png and atlas-graphics-day.png; no Android FPS inference. Headless initial glTF import reports dummy-renderer null texture diagnostics; CI initial import now uses its existing xvfb software display, followed by strict headless tests. Incremental local import passes. Fresh CI import still must verify this change.
-Branch enabled for CI with uniquely named APK artifacts. Next: verify workflow result and download APK; if failure inspect exact job log. Then expand collision/navigation tests and fix findings. v0.35 remains incomplete.
+## Verified baseline and build
+- Latest verified source/APK: 8b4e7684cb303ec670db469e4905f6f59c82e766, Build 64, successful run https://github.com/anantgarg18/bharat-drive/actions/runs/49289839699.
+- Standard artifact: BharatDrive-Android-autonomous-v35-64, ID 16752289769. ZIP SHA256 beb64eada9d9c8108ae4cb999365c0fe3790a7aa1a45d9b535b36555d26c0837.
+- Verified CI APK signatures v1/v2/v3, package org.bharatdrive.candidate, version 0.27-dev.64 / code 1064. Separate from stable installation. Vulkan variant also exported; not device tested.
+- Builds 62 and 63 also succeeded. Preserve all artifacts/releases.
+- Draft review: https://github.com/anantgarg18/bharat-drive/pull/1 against streetscape-v27.
 
-Expanded checkpoint: all 13 local checks pass with Godot 4.4.1. Implemented directed-road rule correction, finite navigation input validation, 36 collision cases, Smooth budgets, readable FPS and duplicate transition protection. Updated map regenerated successfully. Draft PR https://github.com/anantgarg18/bharat-drive/pull/1 targets streetscape-v27. Build 62 (9484c8c) standard APK export/signature step succeeded; artifact 16752720711. New checkpoint introduces separate org.bharatdrive.candidate Android package and dev version suffix; verify its next workflow before recommending installation. Source release version remains v0.27 baseline; v0.35 not complete.
+## Completed and recovered
+Godot 4.4.1 matches CI. Generated offline map, materials, 32 visual assets and decoded meshes. Fixed audio teardown ordering, invalid driving inputs, explicit OSM two-way overrides, sandbox restore isolation, duplicate scene transitions and FPS contrast. Tests cover 36 swept wall collisions, repeated audio teardown, navigation, save profiles and Smooth budgets. Desktop/NCR screenshots captured and inspected; no Android FPS claim.
+Recovered newer chatgpt-v35 work through c97a877 by fast-forward (descendant of 8b4e768): exact nearest-node spatial index, traffic lookup integration, aspect-correct route fitting and route-redraw revision. Preserve that branch/history. Integration suite logs: /workspace/bharat-validation-integrated.
+Current change disables GPU texture compression during import to avoid Vulkan surface probing on software build hosts. Runtime renderer and Android texture format unchanged. Import CI now fails on any ERROR diagnostic. Must verify next clean CI import.
 
-Build 62 completed successfully (run 49288572624; commit 9484c8c). Build 63 (run 49289584526; commit ab9ef6f) validates navigation/collision/UI updates and separate development app packaging. Further audit reproduced and fixed sandbox restore reading the career file. Targeted career/sandbox/save-profile checks pass. Next build must include this fix; preserve older artifacts.
+## Environment and commands
+Repository /workspace/bharat-drive. Engine /workspace/godot-4.4.1/Godot_v4.4.1-stable_linux.x86_64.
+Run: python3 tools/validate.py --godot /workspace/godot-4.4.1/Godot_v4.4.1-stable_linux.x86_64 --logs /workspace/bharat-validation --timeout 300
+Use writable XDG directories for direct Godot calls. Sandbox blocks editor sockets; authorized outside-sandbox execution was needed. Generated .import/.uid files and tools/__pycache__ are untracked generated files, not lost source edits.
+Run CPU query benchmark: godot --headless --path . --script res://tools/benchmark_navigation.gd. This is not a device FPS test.
 
-## ChatGPT takeover checkpoint
-Branch chatgpt-v35 is based on autonomous-v35 commit 8b4e7684cb303ec670db469e4905f6f59c82e766 (newer than 4e69411). Provider confirmed Builds 62 and 63 succeeded; Build 64 tests the latest sandbox save isolation fix. Added exact spatial nearest-road indexing with bounded exhaustive fallback, traffic spawn integration, aspect-ratio-correct route fit, nonfinite zoom/route guards, route revision redraw tracking and test assertions. Candidate packaging retained. New CI must pass before the checkpoint is installable; physical-device measurements and v0.35 acceptance remain outstanding. No paid assets or production merge.
+## Outstanding and next action
+1. Finish integrated suite, push checkpoint, verify new CI run including error-clean import and APK signature/package metadata.
+2. Continue traffic intersection/blocked recovery and streaming stress tests; inspect defects before expanding visuals.
+3. Complete per-file asset provenance audit, responsive UI checks and resource/memory measurements.
+4. Android hardware acceptance: Smooth 30 FPS on proposed Galaxy A03 3 GB reference; 60 FPS on a capable device. No hardware supplied and no target achieved claim.
+5. Elevated roads/underpasses remain incompatible with flat-road lock. Real traffic rules/turn restrictions, terrain realism and remaining roadmap work require further development.
+
+No new stable release or production merge. See TEST_REPORT.md, KNOWN_ISSUES.md and DEVELOPMENT_PLAN.md for limits. Do not repeat completed asset generation unless inputs change.
+
+Integrated suite and added traffic stress passed. Navigation microbenchmark is recorded in PERFORMANCE_REPORT.md. Traffic invalid-dt guard and 300-second simulation test added. Next CI checkpoint must verify CPU-only import compression and all accumulated changes.
