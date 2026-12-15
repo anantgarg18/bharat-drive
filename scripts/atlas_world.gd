@@ -97,6 +97,10 @@ var frontage_count:=0
 func _ready() -> void:
 	shutter_mesh=make_mesh(Color("777d79"),"","",1.0)
 	shop_sign_mesh=make_mesh(Color("a38258"),"","",1.0)
+	var sign_material := ShaderMaterial.new()
+	sign_material.shader = preload("res://scripts/shop_sign.gdshader")
+	sign_material.set_shader_parameter("sign_atlas", preload("res://assets/shop_signs.svg"))
+	shop_sign_mesh.material = sign_material
 	entrance_step_mesh=make_mesh(Color("b4aca0"),"res://assets/atlas_concrete_4k.jpg","concrete",2.0)
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",7.0)
 	(road_mesh.material as StandardMaterial3D).normal_scale=0.18

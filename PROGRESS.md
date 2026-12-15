@@ -30,3 +30,5 @@ Run CPU query benchmark: godot --headless --path . --script res://tools/benchmar
 No new stable release or production merge. See TEST_REPORT.md, KNOWN_ISSUES.md and DEVELOPMENT_PLAN.md for limits. Do not repeat completed asset generation unless inputs change.
 
 Integrated suite and added traffic stress passed. Navigation microbenchmark is recorded in PERFORMANCE_REPORT.md. Traffic invalid-dt guard and 300-second simulation test added. Next CI checkpoint must verify CPU-only import compression and all accumulated changes.
+
+7599f2b was pushed; Build 66 run 49600887365 failed the stricter initial import gate because editor LightmapGI capability probing still lacks a Vulkan ICD. New workflow installs/selects Mesa software Vulkan (free); do not relax the error gate. Original four-board sign atlas added without additional frontage batches; Smooth unchanged. Headless suite passed; mandatory sign shader screenshot step must pass in next build. Latest verified APK remains Build 64.

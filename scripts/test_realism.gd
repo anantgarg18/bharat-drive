@@ -409,6 +409,10 @@ func run_test() -> void:
 		push_error("Street frontage materials unavailable")
 		quit(1)
 		return
+	if not game.world.shop_sign_mesh.material is ShaderMaterial:
+		push_error("Shop boards lost their shared atlas material")
+		quit(1)
+		return
 	print("PASS: bounded street frontage materials; generated ",game.world.frontage_count)
 	print("PASS: batched terrain and tagged roof geometry ",game.world.land_batches," / ",game.world.rendered_land,"; pitched roofs ",game.world.pitched_roofs)
 	print("PASS: vegetation LOD and stream statistics ",game.world.tree_low_parts.size()," parts; ",game.world.stream_count," chunks")

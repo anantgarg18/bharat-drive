@@ -21,3 +21,6 @@
 - Add reproducible exact-match navigation CPU microbenchmark.
 - Disable GPU texture compression for import hosts and reject all import ERROR diagnostics; runtime renderer and ETC2/ASTC export settings retained.
 - Reject invalid traffic time steps; five-minute simulated Smooth traffic stress verifies fixed pool, bounded detail and no overlapping sampled poses.
+
+- Add four original fictional shop-board designs using one 512x256 atlas and the existing one-batch sign geometry; still absent in Smooth. Add mandatory graphical shader/capture validation.
+- Diagnose import errors as Godot LightmapGI editor capability checks on hosts without a Vulkan ICD. Install the free Mesa software Vulkan driver in CI; keep strict error checks and CPU import compression.
