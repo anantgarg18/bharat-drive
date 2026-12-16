@@ -700,6 +700,17 @@ func capture_graphics() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-graphics-gurugram.png")
+	var business_places:=atlas.search("Cyber City")
+	for place in business_places:
+		if String(place[3])!="locality":continue
+		spawn_place(place)
+		await get_tree().physics_frame
+		camera_mode=0
+		update_camera(1.0)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-graphics-business.png")
+		break
 	for index in [2,11,22]:
 		var source:=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
 		if not ResourceLoader.exists(source):continue

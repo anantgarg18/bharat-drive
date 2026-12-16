@@ -407,6 +407,15 @@ func instance_parts(root: Node3D,parts: Array,transforms: Array[Transform3D]) ->
 static func road_endpoint_key(point: Vector2, layer: int = 0) -> Vector3i:
 	return Vector3i(roundi(point.x*100.0),roundi(point.y*100.0),layer)
 
+# Approximate district envelopes for illustrative architecture. Tagged
+# use and measured heights still take precedence over procedural defaults.
+static func district_profile(point: Vector2) -> int:
+	if point.distance_squared_to(Vector2(-2270,-814)) < 1150.0*1150.0:
+		return 2
+	if point.x < -4500.0 and point.y > 1000.0:
+		return 1
+	return 0
+
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
 	add_child(root)
@@ -464,6 +473,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var surface:=SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		wall_groups.append(surface)
+	var business_crowns := 0
 	var roofs:=SurfaceTool.new()
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collision:=PackedVector3Array()
@@ -607,23 +617,36 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var building_kind:=String(b[7]) if b.size()>7 else "yes"
 		var material_tag:=String(b[8]) if b.size()>8 else ""
 		var seed_value:=posmod(floori(district_point.x*7.0)+floori(district_point.y*13.0),101)
-		var gurugram:=district_point.x < -4500.0 and district_point.y > 1000.0
+		var district:=district_profile(district_point)
 		var office:=building_kind in ["office","commercial","hotel"]
 		var measured: bool=b.size()>9 and bool(b[9])
-		if not measured and gurugram and office and minf(size.x,size.z)>12.0:
-			size.y=maxf(size.y,21.0+float(seed_value%12)*3.0)
-		elif not measured and gurugram and building_kind=="apartments" and minf(size.x,size.z)>11.0:
+		var inferred_office:=district==2 and building_kind=="yes" and minf(size.x,size.z)>22.0 and float(size.x*size.z)>660.0 and seed_value%4!=0
+		if not measured and district==2 and (office or inferred_office) and minf(size.x,size.z)>12.0:
+			size.y=maxf(size.y,24.0+float(seed_value%15)*3.0)
+		elif not measured and district>0 and building_kind=="apartments" and minf(size.x,size.z)>11.0:
 			size.y=maxf(size.y,15.0+float(seed_value%9)*3.0)
 		var p:=Vector3(district_point.x,size.y*0.5,district_point.y)
 		var angle:=float(b[5]) if b.size()>5 else 0.0
 		var basis:=Basis(Vector3.UP,angle)
-		var group: int=seed_value%4 if gurugram else [0,1,2,2,3][seed_value%5]
+		var group: int=seed_value%4 if district>0 else [0,1,2,2,3][seed_value%5]
 		if material_tag.contains("brick"):group=2
-		elif material_tag.contains("glass") or (office and size.y>=15.0):group=4
+		elif material_tag.contains("glass") or ((office or inferred_office) and size.y>=15.0):group=4
 		elif building_kind in ["retail","supermarket","commercial"]:group=5
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
 		if valid_footprint:
+			if district==2 and group==4 and not measured and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
+				var crown_size:=Vector2(size.x*0.39,size.z*0.39)
+				var ring:=PackedVector2Array()
+				for vertex in b[6]:ring.append(Vector2(float(vertex[0]),float(vertex[1])))
+				var inside:=true
+				for corner in [Vector3(-1,0,-1),Vector3(-1,0,1),Vector3(1,0,1),Vector3(1,0,-1)]:
+					var q: Vector3=basis*Vector3(corner.x*crown_size.x*0.5,0,corner.z*crown_size.y*0.5)
+					if not Geometry2D.is_point_in_polygon(Vector2(q.x,q.z),ring):inside=false
+				if inside:
+					var crown_height:=2.5+float(seed_value%4)
+					windows.append(Transform3D(basis*Basis.from_scale(Vector3(crown_size.x,crown_height,crown_size.y)),Vector3(p.x,size.y+crown_height*0.5,p.z)))
+					business_crowns+=1
 			if not has_pitched_roof(b,p) and p.distance_to(origin)<[120.0,240.0,340.0][quality_level] and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
 				roof_details(b,p,size,tanks,tank_lids,roof_units)
 			has_geometry=true
