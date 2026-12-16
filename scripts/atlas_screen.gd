@@ -26,6 +26,12 @@ var minimap: RouteMap
 var active_route_map: RouteMap
 var map_heading_up:=false
 var large_controls:=true
+const CONTROL_OPACITY: Array[float] = [1.0,0.75,0.55]
+var wheel_opacity := 0
+var accelerator_opacity := 0
+var brake_opacity := 0
+var card_styles: Dictionary = {}
+var pedal_styles: Dictionary = {}
 var fps_elapsed:=0.0
 var cached_fps:=30
 const PREFS := "user://atlas_controls.cfg"
@@ -134,6 +140,9 @@ func load_controls() -> void:
 	game.mirror_enabled=bool(cfg.get_value("controls","mirror",true))
 	map_heading_up=bool(cfg.get_value("controls","heading_up",false))
 	large_controls=bool(cfg.get_value("controls","large_controls",true))
+	wheel_opacity=clampi(int(cfg.get_value("controls","wheel_opacity",0)),0,2)
+	accelerator_opacity=clampi(int(cfg.get_value("controls","accelerator_opacity",0)),0,2)
+	brake_opacity=clampi(int(cfg.get_value("controls","brake_opacity",0)),0,2)
 
 func save_controls() -> void:
 	var cfg:=ConfigFile.new()
@@ -143,6 +152,9 @@ func save_controls() -> void:
 	cfg.set_value("controls","mirror",game.mirror_enabled)
 	cfg.set_value("controls","heading_up",map_heading_up)
 	cfg.set_value("controls","large_controls",large_controls)
+	cfg.set_value("controls","wheel_opacity",wheel_opacity)
+	cfg.set_value("controls","accelerator_opacity",accelerator_opacity)
+	cfg.set_value("controls","brake_opacity",brake_opacity)
 	cfg.save(PREFS)
 
 func release(index: int) -> void:
@@ -203,12 +215,15 @@ func label_at(p: Vector2,t: String,px: int,col: Color = Color.WHITE) -> void:
 	draw_string(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
 
 func card(r: Rect2,col: Color) -> void:
-	var s := StyleBoxFlat.new()
-	s.bg_color = col
-	s.set_corner_radius_all(14)
-	s.set_border_width_all(1)
-	s.border_color = Color(1,1,1,0.15)
-	draw_style_box(s,r)
+	var style: StyleBoxFlat = card_styles.get(col)
+	if style == null:
+		style = StyleBoxFlat.new()
+		style.bg_color = col
+		style.set_corner_radius_all(14)
+		style.set_border_width_all(1)
+		style.border_color = Color(1,1,1,0.15)
+		card_styles[col] = style
+	draw_style_box(style,r)
 
 func _draw() -> void:
 	if not game.loaded or panel_open:return
@@ -333,31 +348,38 @@ func draw_action_icon(c: Vector2,key: String) -> void:
 			for y in [-7.0,0.0,7.0]:draw_line(c+Vector2(0,y),c+Vector2(12,y+2),ink,2,true)
 
 func draw_wheel(c: Vector2,r: float,angle: float) -> void:
-	draw_circle(c,r+3,Color(0,0,0,0.23),true,-1,true)
-	draw_arc(c,r-12,0,TAU,80,Color(0.10,0.12,0.13,0.87),24,true)
-	draw_arc(c,r-19,0,TAU,80,Color(0.66,0.70,0.71,0.73),2,true)
-	draw_arc(c,r-4,PI*1.08,PI*1.92,48,Color(1,1,1,0.21),3,true)
+	var opacity := CONTROL_OPACITY[wheel_opacity]
+	draw_circle(c,r+3,Color(0,0,0,0.23*opacity),true,-1,true)
+	draw_arc(c,r-12,0,TAU,80,Color(0.10,0.12,0.13,0.87*opacity),24,true)
+	draw_arc(c,r-19,0,TAU,80,Color(0.66,0.70,0.71,0.73*opacity),2,true)
+	draw_arc(c,r-4,PI*1.08,PI*1.92,48,Color(1,1,1,0.21*opacity),3,true)
 	for a0 in [PI*0.08,PI*0.92,PI*0.50]:
 		var a: float=float(a0)+angle
 		var d:=Vector2(cos(a),sin(a))
-		draw_line(c+d*17,c+d*(r-19),Color(0.13,0.15,0.16,0.92),20,true)
-		draw_line(c+d*20,c+d*(r-25),Color(0.53,0.56,0.57,0.82),4,true)
-	draw_circle(c,28,Color(0.09,0.10,0.11,0.95),true,-1,true)
-	draw_arc(c,27,0,TAU,48,Color("8b969b"),2,true)
+		draw_line(c+d*17,c+d*(r-19),Color(0.13,0.15,0.16,0.92*opacity),20,true)
+		draw_line(c+d*20,c+d*(r-25),Color(0.53,0.56,0.57,0.82*opacity),4,true)
+	draw_circle(c,28,Color(0.09,0.10,0.11,0.95*opacity),true,-1,true)
+	draw_arc(c,27,0,TAU,48,Color(Color("8b969b"),opacity),2,true)
 	var tip:=Vector2(0,-1).rotated(angle)
-	draw_line(c+tip*(r-24),c+tip*(r-6),Color("e8a744"),5,true)
-	center_text(c,"BD",18,Color("e8edee"))
+	draw_line(c+tip*(r-24),c+tip*(r-6),Color(Color("e8a744"),opacity),5,true)
+	center_text(c,"BD",18,Color(Color("e8edee"),opacity))
 
 func draw_pedal(r: Rect2,accelerator: bool,pressed: bool) -> void:
-	var plate:=StyleBoxFlat.new()
-	plate.bg_color=Color(0.58,0.70,0.72,0.92) if pressed else Color(0.19,0.22,0.24,0.80)
-	plate.border_color=Color(0.76,0.79,0.80,0.77)
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(9)
+	var level := accelerator_opacity if accelerator else brake_opacity
+	var opacity := CONTROL_OPACITY[level]
+	var key := Vector2i(level, int(pressed))
+	var plate: StyleBoxFlat=pedal_styles.get(key)
+	if plate==null:
+		plate=StyleBoxFlat.new()
+		plate.bg_color=Color(0.58,0.70,0.72,0.92*opacity) if pressed else Color(0.19,0.22,0.24,0.80*opacity)
+		plate.border_color=Color(0.76,0.79,0.80,0.77*opacity)
+		plate.set_border_width_all(2)
+		plate.set_corner_radius_all(9)
+		pedal_styles[key]=plate
 	draw_style_box(plate,r)
 	for i in range(5 if accelerator else 4):
 		var y:=r.position.y+15+float(i)*((r.size.y-43)/float(5 if accelerator else 4))
-		draw_line(Vector2(r.position.x+13,y),Vector2(r.end.x-13,y),Color(0.82,0.85,0.86,0.62),3,true)
+		draw_line(Vector2(r.position.x+13,y),Vector2(r.end.x-13,y),Color(0.82,0.85,0.86,0.62*opacity),3,true)
 	center_text(Vector2(r.get_center().x,r.end.y-15),"GAS" if accelerator else "BRAKE",17,Color.WHITE)
 
 func make_label(t: String,px: int) -> Label:
@@ -569,7 +591,7 @@ func open_settings() -> void:
 	grid.add_theme_constant_override("v_separation",9)
 	scroll.add_child(grid)
 	add_button(grid,"Transmission / "+("Automatic" if game.car.transmission.automatic else "Manual"),func():
-		game.car.transmission.toggle(0.0)
+		game.car.transmission.toggle(game.car.speed)
 		open_settings())
 	add_button(grid,"Steering / "+("WHEEL" if use_wheel else "ARROWS"),func():
 		use_wheel=not use_wheel
@@ -608,6 +630,18 @@ func open_settings() -> void:
 		large_controls=not large_controls
 		save_controls()
 		layout()
+		open_settings())
+	add_button(grid,"Wheel opacity / %d%%"%int(CONTROL_OPACITY[wheel_opacity]*100),func():
+		wheel_opacity=(wheel_opacity+1)%CONTROL_OPACITY.size()
+		save_controls()
+		open_settings())
+	add_button(grid,"Gas opacity / %d%%"%int(CONTROL_OPACITY[accelerator_opacity]*100),func():
+		accelerator_opacity=(accelerator_opacity+1)%CONTROL_OPACITY.size()
+		save_controls()
+		open_settings())
+	add_button(grid,"Brake opacity / %d%%"%int(CONTROL_OPACITY[brake_opacity]*100),func():
+		brake_opacity=(brake_opacity+1)%CONTROL_OPACITY.size()
+		save_controls()
 		open_settings())
 	add_button(grid,"FPS / "+str(game.target_fps),func():
 		game.target_fps=60 if game.target_fps==30 else 30

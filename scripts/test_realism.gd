@@ -13,6 +13,20 @@ func run_test() -> void:
 		push_error("Real footprint meshes were not generated")
 		quit(1)
 		return
+	game.screen.wheel_opacity=2
+	game.screen.accelerator_opacity=1
+	game.screen.brake_opacity=0
+	game.screen.save_controls()
+	game.screen.wheel_opacity=0
+	game.screen.accelerator_opacity=0
+	game.screen.brake_opacity=2
+	game.screen.load_controls()
+	if [game.screen.wheel_opacity,game.screen.accelerator_opacity,game.screen.brake_opacity]!=[2,1,0]:
+		push_error("Independent control opacity did not survive settings reload")
+		quit(1)
+		return
+	game.screen.wheel_opacity=0
+	game.screen.accelerator_opacity=0
 	var spawn: Dictionary=game.atlas.road_spawn(Vector2(game.car.position.x,game.car.position.z),180.0)
 	if float(spawn["width"])<3.6:
 		push_error("Road spawn did not find a suitable segment")
