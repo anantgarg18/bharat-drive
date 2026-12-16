@@ -222,6 +222,16 @@ jobs:
           test -s atlas-map-local.png && test -s atlas-map-full.png
           test -s atlas-graphics-day.png && test -s atlas-graphics-car.png && test -s atlas-graphics-offroad.png && test -s atlas-graphics-wedge.png && test -s atlas-graphics-sunset.png
           if grep -E "SHADER ERROR|Shader compilation failed|SCRIPT ERROR" atlas-preview.log; then exit 1; fi
+      - name: Render NCR junction inspection
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/junction-preview-data"
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_junction.gd 2>&1 | tee junction-preview.log
+          test -s atlas-junction.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' junction-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -267,6 +277,7 @@ jobs:
             preview.log
             atlas-test.log
             atlas-preview.log
+            junction-preview.log
             realism-test.log
             highend-export.log
           if-no-files-found: ignore
