@@ -290,13 +290,14 @@ func _draw() -> void:
 		var r: Rect2 = areas[key]
 		if key=="wheel":
 			var wheel_center := r.get_center()
-			draw_circle(wheel_center,94.0,Color(0,0,0,0.20),true,-1,true)
-			draw_arc(wheel_center,81.0,0,TAU,80,Color(0.11,0.13,0.14,0.91),24,true)
-			draw_arc(wheel_center,72.0,0,TAU,80,Color("9ca4a7"),2,true)
+			var wheel_scale := r.size.x / 192.0
+			draw_circle(wheel_center,94.0*wheel_scale,Color(0,0,0,0.20),true,-1,true)
+			draw_arc(wheel_center,81.0*wheel_scale,0,TAU,80,Color(0.11,0.13,0.14,0.91),24*wheel_scale,true)
+			draw_arc(wheel_center,72.0*wheel_scale,0,TAU,80,Color("9ca4a7"),2,true)
 			for spoke in range(3):
 				var a := TAU*float(spoke)/3.0-PI/2.0-analog_steer*1.4
-				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*72.0,Color("747b7e"),15.0,true)
-			draw_circle(wheel_center,27.0,Color("202528"),true,-1,true)
+				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*72.0*wheel_scale,Color("747b7e"),15.0*wheel_scale,true)
+			draw_circle(wheel_center,27.0*wheel_scale,Color("202528"),true,-1,true)
 			text_at(wheel_center+Vector2(-13,6),"BD",18)
 			continue
 		var tint := dark

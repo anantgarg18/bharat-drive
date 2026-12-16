@@ -257,7 +257,8 @@ func _draw() -> void:
 	center_text(dial+Vector2(0,20),"km/h",13,Color("b7c6ce"))
 	var gear: int=game.car.transmission.gear
 	center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
-	label_at(Vector2(20,274),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
+	card(Rect2(220,238,184,24),bg)
+	label_at(Vector2(230,254),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
 	draw_rect(Rect2(size.x-188,169,92,29),Color(0.04,0.08,0.10,0.78))
 	label_at(Vector2(size.x-180,190),"%d FPS"%cached_fps,14,Color("d2e1e7"))
 	if game.dest_name!="":

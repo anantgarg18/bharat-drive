@@ -24,3 +24,30 @@ def vertical_road_tags(tags):
         else:
             layer = 0
     return bridge, tunnel, layer
+
+
+def road_dimensions(tags, direction):
+    """Return a conservative road width and lane count from OSM tags."""
+    highway = tags.get('highway', 'residential')
+    if highway in ('motorway', 'trunk', 'primary'):
+        default_width, default_lanes = 12.0, 2
+    elif highway in ('secondary', 'tertiary'):
+        default_width, default_lanes = 8.0, 2
+    elif highway.endswith('_link') or highway in ('service', 'living_street'):
+        default_width, default_lanes = 4.2, 1
+    else:
+        default_width, default_lanes = 5.5, 1 if direction else 2
+    try:
+        lanes = int(str(tags.get('lanes', '')).strip())
+        if not 1 <= lanes <= 8:
+            raise ValueError
+        default_width = max(default_width, lanes * (3.0 if default_width >= 8.0 else 2.65))
+    except ValueError:
+        lanes = default_lanes
+    try:
+        width = float(str(tags.get('width', '')).strip().removesuffix('m').strip())
+        if not 3.0 <= width <= 24.0:
+            raise ValueError
+    except ValueError:
+        width = min(24.0, default_width)
+    return width, lanes
