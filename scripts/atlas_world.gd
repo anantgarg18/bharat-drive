@@ -416,6 +416,28 @@ static func district_profile(point: Vector2) -> int:
 		return 1
 	return 0
 
+# Simple right-angle junctions can use a joined surface with trimmed arms.
+# Keep the existing fallback for skewed, very short or mixed-width roads.
+static func junction_boundary(point: Vector2, arms: Array, width: float) -> PackedVector2Array:
+	if arms.size()<3 or arms.size()>4:return PackedVector2Array()
+	var corners := PackedVector2Array()
+	for i in range(arms.size()):
+		var arm: Array=arms[i]
+		var heading: Vector2=arm[0]
+		if float(arm[1]) < width*2.0 or absf(float(arm[2])-width)>0.12:
+			return PackedVector2Array()
+		for j in range(i):
+			var alignment:=heading.dot(arms[j][0])
+			if alignment > 0.12 or (alignment < -0.12 and alignment > -0.99):
+				return PackedVector2Array()
+		var edge := point+heading*width*0.5
+		var offset := Vector2(-heading.y,heading.x)*width*0.5
+		corners.append(edge+offset)
+		corners.append(edge-offset)
+	var outline:=Geometry2D.convex_hull(corners)
+	if outline.size()>1 and outline[0]==outline[-1]:outline.remove_at(outline.size()-1)
+	return outline
+
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
 	add_child(root)
@@ -457,6 +479,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var concrete_joins: Array[Transform3D]=[]
 	var earth_joins: Array[Transform3D]=[]
 	var road_endpoints: Dictionary={}
+	var junction_trims: Dictionary={}
+	var joined_surfaces: Array[SurfaceTool] = []
+	for surface_index in range(3):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		joined_surfaces.append(surface)
+	var joined_counts := [0,0,0]
 	var streetlight_positions: Array[Vector3]=[]
 	var warm_windows: Array[Transform3D]=[]
 	var awnings: Array[Transform3D]=[]
@@ -484,23 +513,44 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		for p in [start,end]:
 			var key:=road_endpoint_key(p,int(r[14]) if r.size()>14 else 0)
 			var e: Array=road_endpoints.get(key,[0,0.0,p,0,[]])
-			e[4].append((end-start).normalized() if p==start else (start-end).normalized())
+			e[4].append([(end-start).normalized() if p==start else (start-end).normalized(),start.distance_to(end),float(r[4])])
 			e[0]=int(e[0])+1
 			if float(r[4])>=float(e[1]):
 				e[1]=float(r[4])
 				e[3]=road_surface_class(String(r[9]) if r.size()>9 else "")
 			road_endpoints[key]=e
-	for e in road_endpoints.values():
+	for key in road_endpoints:
+		var e: Array = road_endpoints[key]
 		if int(e[0])<2:continue
-		if int(e[0])==2 and e[4][0].dot(e[4][1]) < -0.9999:continue
+		if int(e[0])==2 and e[4][0][0].dot(e[4][1][0]) < -0.9999:continue
 		var p: Vector2=e[2]
 		var width:=float(e[1])
+		var outline:=junction_boundary(p,e[4],width) if key.z==0 else PackedVector2Array()
+		var triangles:=Geometry2D.triangulate_polygon(outline) if outline.size()>=3 else PackedInt32Array()
+		if not triangles.is_empty():
+			junction_trims[key]=width*0.5
+			var kind:=int(e[3])
+			var surface:=joined_surfaces[kind]
+			for i in range(0,triangles.size(),3):
+				for index in [triangles[i],triangles[i+1],triangles[i+2]]:
+					var vertex:=outline[index]
+					surface.set_normal(Vector3.UP)
+					surface.set_uv(vertex/7.0)
+					surface.add_vertex(Vector3(vertex.x,0.030,vertex.y))
+			joined_counts[kind]+=1
+			continue
+
 		var patch:=Transform3D(Basis.from_scale(Vector3(width,0.060,width)),Vector3(p.x,0.005,p.y))
 		match int(e[3]):
 			1:concrete_joins.append(patch)
 			2:earth_joins.append(patch)
 			_:joins.append(patch)
 	road_join_count+=joins.size()+concrete_joins.size()+earth_joins.size()
+	var junction_materials := [road_mesh.material,concrete_road_mesh.material,earth_road_mesh.material]
+	for i in range(3):
+		if joined_counts[i]>0:
+			commit_surface(root,joined_surfaces[i],junction_materials[i])
+			road_join_count+=joined_counts[i]
 	var has_geometry:=false
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
@@ -519,7 +569,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var road_tag:=String(r[9]) if r.size()>9 else ""
 		var surface_class:=road_surface_class(road_tag)
 		if road_tag!="":source_surface_count+=1
-		var road_transform:=Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length)),center)
+		var trim_a:=float(junction_trims.get(road_endpoint_key(Vector2(a.x,a.z),layer),0.0))
+		var trim_b:=float(junction_trims.get(road_endpoint_key(Vector2(b.x,b.z),layer),0.0))
+		var road_center:=center+direction*((trim_a-trim_b)*0.5)
+		var road_transform:=Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length-trim_a-trim_b)),road_center)
 		match surface_class:
 			1:concrete_roads.append(road_transform)
 			2:earth_roads.append(road_transform)

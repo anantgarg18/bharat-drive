@@ -9,6 +9,22 @@ func run_test() -> void:
 		push_error("Junction key merged distinct grade layers or nearby endpoints")
 		quit(1)
 		return
+	var arms := [[Vector2.RIGHT,25.0,10.0],[Vector2.LEFT,25.0,10.0],[Vector2.UP,25.0,10.0]]
+	var outline := World.junction_boundary(Vector2.ZERO,arms,10.0)
+	if outline.size()!=4 or Geometry2D.triangulate_polygon(outline).size()!=6:
+		push_error("Orthogonal T-junction did not produce one closed surface")
+		quit(1)
+		return
+	for corner in outline:
+		if not is_equal_approx(absf(corner.x),5.0) or not is_equal_approx(absf(corner.y),5.0):
+			push_error("Junction surface failed to meet the trimmed approaches")
+			quit(1)
+			return
+	arms[2][1]=8.0
+	if not World.junction_boundary(Vector2.ZERO,arms,10.0).is_empty():
+		push_error("Short junction did not preserve its fallback geometry")
+		quit(1)
+		return
 	var atlas = Atlas.new()
 	if not atlas.load_map():
 		push_error("Streaming test requires offline map")
