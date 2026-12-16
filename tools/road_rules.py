@@ -51,3 +51,11 @@ def road_dimensions(tags, direction):
     except ValueError:
         width = min(24.0, default_width)
     return width, lanes
+
+
+def has_measured_width(tags):
+    try:
+        width = float(str(tags.get('width', '')).strip().removesuffix('m').strip())
+    except ValueError:
+        return False
+    return 3.0 <= width <= 24.0

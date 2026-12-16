@@ -6,6 +6,10 @@ func _initialize() -> void:
 		push_error("Required offline atlas data unavailable")
 		quit(1)
 		return
+	if atlas.signal_nodes.is_empty():
+		push_error("Mapped traffic signals did not bind to road nodes")
+		quit(1)
+		return
 	var a := atlas.search("Malviya Nagar Metro Station")
 	var b := atlas.search("New Colony Gurugram")
 	if a.is_empty() or b.is_empty():

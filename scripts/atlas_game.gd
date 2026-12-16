@@ -245,6 +245,7 @@ func _physics_process(delta: float) -> void:
 		save_profile()
 	world.update_around(car.position,false,car.velocity)
 	traffic.tick(delta)
+	world.update_signals(traffic.signal_time)
 	pedestrians.density=pedestrian_budget
 	pedestrians.tick(delta)
 	update_performance(delta)

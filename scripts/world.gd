@@ -195,6 +195,13 @@ func building(p: Vector2) -> void:
 	elif p.x< -200.0:
 		h = rng.randf_range(6,13)
 		kind = "sandstone" if rng.randf()<0.48 else "building1"
+	var figure:=posmod(floori(p.x/10.0)*31+floori(p.y/10.0)*17,7)
+	if kind=="glass" and figure in [0,2,4]:
+		terraced_building(p,Vector3(w,h,d),figure,true)
+		return
+	if p.x < -200.0 and figure in [1,3,5]:
+		terraced_building(p,Vector3(w,h,d),figure,false)
+		return
 	var s := Vector3(w,h,d)
 	var center := Vector3(p.x,h/2.0,p.y)
 	item(kind,center,s)
@@ -213,6 +220,37 @@ func building(p: Vector2) -> void:
 				item("red",Vector3(p.x,3.3,p.y+side*(d*0.5+0.50)),Vector3(w*0.94,0.19,1.7))
 			item("red",Vector3(p.x,h+0.62,p.y),Vector3(w+0.3,0.45,d+0.3))
 	collider(center,s+Vector3(0.3,0.0,0.3))
+
+func terraced_building(p: Vector2,size: Vector3,figure: int,office: bool) -> void:
+	var plinth_height:=size.y*(0.30 if office else 0.62)
+	var base_height:=plinth_height*0.5
+	var plinth_center:=Vector3(p.x,base_height,p.y)
+	var plinth_size:=Vector3(size.x,plinth_height,size.z)
+	item("sandstone" if office else "building1",plinth_center,plinth_size)
+	collider(plinth_center,plinth_size)
+	var setback:=0.58+0.06*float(figure%3)
+	var offset:=size.x*0.10*(1.0 if figure<3 else -1.0)
+	var tower_height:=size.y-plinth_height
+	var center:=Vector3(p.x+offset,plinth_height+tower_height*0.5,p.y)
+	var upper:=Vector3(size.x*setback,tower_height,size.z*0.74)
+	item("glass" if office else "building2",center,upper)
+	collider(center,upper)
+	item("roof",Vector3(center.x,size.y+0.12,center.z),Vector3(upper.x+0.25,0.24,upper.z+0.25))
+	var facade:=center.z-upper.z*0.5
+	if office:
+		for band in range(1,5):
+			var height:=plinth_height+tower_height*float(band)/5.0
+			item("dark",Vector3(center.x,height,center.z),Vector3(upper.x+0.10,0.19,upper.z+0.10))
+		item("glass",Vector3(center.x,size.y+1.3,center.z),Vector3(upper.x*0.37,2.6,upper.z*0.53))
+		item("walk",Vector3(p.x,plinth_height+0.12,p.y),Vector3(size.x,0.23,size.z))
+	else:
+		item("shop",Vector3(p.x,1.62,p.y-size.z*0.5-0.06),Vector3(size.x*0.92,2.8,0.12))
+		item("red",Vector3(p.x,3.06,p.y-size.z*0.5-0.52),Vector3(size.x*0.94,0.16,1.28))
+		for side in [-1.0,1.0]:
+			var x:=center.x+upper.x*float(side)*0.25
+			item("white",Vector3(x,plinth_height+0.18,facade-0.50),Vector3(upper.x*0.37,0.28,1.10))
+			item("kerb",Vector3(x,plinth_height+0.60,facade-0.96),Vector3(upper.x*0.37,0.62,0.12))
+		item("dark",Vector3(center.x+upper.x*0.20,size.y+0.47,center.z),Vector3(1.35,0.90,1.35))
 
 func district_details() -> void:
 	# A fictional sandstone monument and a landscaped park west of the boulevard.

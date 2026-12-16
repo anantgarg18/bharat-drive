@@ -8,6 +8,7 @@ var ready := false
 const NODE_CELL:=100.0
 var node_bins: Dictionary={}
 var indexed_count:=0
+var signal_nodes: Dictionary = {}
 var grades = preload("res://scripts/road_grades.gd").new()
 
 func load_map() -> bool:
@@ -38,6 +39,14 @@ func load_map() -> bool:
 			graph.connect_points(a,b,direction==0)
 	build_node_index()
 	grades.build(tiles,graph)
+	signal_nodes.clear()
+	for tile in tiles.values():
+		for record in tile.get("street_nodes",[]):
+			if record[2]!="traffic_signals" and record[3]!="traffic_signals":continue
+			var point:=Vector2(float(record[0]),float(record[1]))
+			var id:=nearest_node(point)
+			if id>=0 and graph.get_point_position(id).distance_squared_to(point)<9.0 and float(grades.heights.get(graph.get_point_position(id),0.0))<0.5:
+				signal_nodes[id]=true
 	ready = graph.get_point_count()>1000
 	return ready
 

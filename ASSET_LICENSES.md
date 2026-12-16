@@ -5,3 +5,5 @@ Existing sources reported by repository: OpenStreetMap ODbL; Poly Haven and tevy
 Acquisition validation completed for the existing 32-file manifest plus generated tree LOD. No new asset sources introduced. Offline map built from BBBike's NewDelhi OSM PBF; preserve OpenStreetMap attribution and ODbL artifact. Source/provider declarations are not a completed independent per-file licensing audit.
 
 Original mission artwork: assets/shop_signs.svg and tools/signs.py contain a hand-authored geometric alphabet and four fictional/transliterated shop boards (Gali Kirana, Chai Aur Nashta, Cycle Repair, Sabzi Dukan). No external font, logo, photograph or existing business identity is used. scripts/shop_sign.gdshader selects four atlas rows within the existing single MultiMesh batch. Embedded art is project-authored, not a third-party licensed asset.
+
+Sprint II adds no external vehicle or architecture sources. The City Auto, Classic terraces and Cyber City flyover geometry are original procedural work. OSM supplies the pilot road alignment and tags. The vertical profile is designed for gameplay.

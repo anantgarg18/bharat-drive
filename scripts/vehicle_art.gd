@@ -138,6 +138,8 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 		if not imported_model.is_empty():return imported_model
 	if index == 0:
 		return build(parent,paint)
+	if index==6:
+		return city_auto(parent,paint)
 	if index==9:
 		return motorcycle(parent,paint)
 	if high_detail and index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
@@ -157,7 +159,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	var height: float = [1.55,1.55,1.6,1.95,3.25,3.3,1.85,1.9,2.35][index]
 	var l := length*0.5
 	var w := width*0.5
-	var r := 0.48 if index in [4,5] else (0.25 if index==6 else 0.35)
+	var r := 0.48 if index in [4,5] else 0.35
 	if index in [1,2,3]:
 		var belt := height*0.65
 		loft(parent,[[-l,w*0.78,r,belt*0.70],[-l+0.22,w,r*0.7,belt],[-l*0.48,w,r*0.7,belt],[l*0.53,w,r*0.7,belt],[l-0.14,w*0.93,r*0.7,belt*0.94],[l,w*0.79,r,belt*0.80]],body)
@@ -203,18 +205,12 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 				box(parent,Vector3(side*(w+0.02),1.72,z),Vector3(0.04,0.70,0.97),glass)
 			box(parent,Vector3(side*(w+0.02),1.15,0.55),Vector3(0.04,0.055,0.28),trim)
 		box(parent,Vector3(0,1.73,l+0.01),Vector3(width*0.73,0.70,0.05),glass)
-	else:
-		loft(parent,[[-l,w*0.35,0.24,0.76],[-l+0.34,w*0.65,0.23,1.08],[-0.14,w,0.22,1.1],[l,w,0.24,1.10]],mat(Color("347b4b"),0.42))
-		loft(parent,[[-l+0.28,w*0.57,1.05,1.70],[-0.28,w*0.93,1.08,1.85],[l-0.10,w*0.94,1.08,1.85]],mat(Color("e8b947"),0.76))
-		box(parent,Vector3(0,1.39,-l+0.22),Vector3(width*0.56,0.40,0.055),glass)
-		box(parent,Vector3(0,1.38,l+0.012),Vector3(width*0.71,0.32,0.04),glass)
 	var wheels: Array[Node3D] = []
 	for side in [-1.0,1.0]:
 		box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
 		box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
 		var zs: Array[float] = [-l*0.64,l*0.64]
 		if index==5: zs.append(l*0.27)
-		if index==6: zs = [l*0.60]
 		for z in zs:
 			var p := Node3D.new()
 			p.position = Vector3(side*(w-0.035),r,z)
@@ -222,12 +218,48 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 			disk(p,r,r*0.72,tire)
 			disk(p,r*0.64,0.035,rim,side*r*0.39)
 			wheels.append(p)
-	if index==6:
-		var p := Node3D.new()
-		p.position = Vector3(0,r,-l*0.69)
-		parent.add_child(p)
-		disk(p,r,r*0.65,tire)
-		wheels.append(p)
+	return wheels
+
+# Original open-sided three-wheeler. Keep the existing catalog dimensions,
+# traffic proxy and vehicle ID so saved vehicles retain their selection.
+static func city_auto(parent: Node3D,paint: Color) -> Array[Node3D]:
+	var lower:=mat(paint.lerp(Color("247149"),0.55),0.45,0.12)
+	var roof:=mat(Color("e0ad32"),0.82)
+	var rubber:=mat(Color("202423"),0.86)
+	var steel:=mat(Color("aeb5ad"),0.39,0.5)
+	var glass:=mat(Color("41626d"),0.22,0.24)
+	var lamps:=mat(Color("f5e9c5"),0.27,0.0,0.7)
+	var tail:=mat(Color("ac2921"),0.31,0.0,0.55)
+	loft(parent,[[-1.37,0.23,0.31,0.72],[-1.13,0.39,0.32,1.06],[-0.40,0.62,0.29,1.07],[0.58,0.70,0.25,1.11],[1.38,0.66,0.31,1.12]],lower)
+	loft(parent,[[-0.96,0.44,1.69,1.72],[-0.43,0.61,1.74,1.83],[1.02,0.69,1.72,1.85],[1.32,0.58,1.66,1.77]],roof)
+	var windshield:=box(parent,Vector3(0,1.35,-0.93),Vector3(0.85,0.59,0.055),glass)
+	windshield.rotation.x=-0.22
+	box(parent,Vector3(0,1.41,1.31),Vector3(1.08,0.48,0.08),roof)
+	box(parent,Vector3(0,1.43,1.36),Vector3(0.59,0.24,0.025),glass)
+	box(parent,Vector3(0,1.05,0.79),Vector3(1.12,0.13,0.50),rubber)
+	box(parent,Vector3(0,1.20,1.00),Vector3(1.13,0.34,0.10),rubber)
+	box(parent,Vector3(0,0.98,-0.29),Vector3(0.53,0.14,0.39),rubber)
+	box(parent,Vector3(0,1.10,-0.52),Vector3(0.56,0.057,0.09),steel)
+	box(parent,Vector3(0,0.76,-1.34),Vector3(0.26,0.20,0.08),lamps)
+	box(parent,Vector3(0,0.48,1.37),Vector3(0.95,0.11,0.08),rubber)
+	for side in [-1.0,1.0]:
+		var post:=box(parent,Vector3(side*0.48,1.40,-0.88),Vector3(0.055,0.66,0.06),roof)
+		post.rotation.x=-0.22
+		box(parent,Vector3(side*0.65,1.44,1.27),Vector3(0.075,0.52,0.09),roof)
+		box(parent,Vector3(side*0.60,0.54,0.22),Vector3(0.20,0.10,1.00),rubber)
+		box(parent,Vector3(side*0.47,0.83,1.39),Vector3(0.16,0.12,0.037),tail)
+	var wheels: Array[Node3D]=[]
+	for point in [Vector3(0,0.25,-1.03),Vector3(-0.60,0.25,0.86),Vector3(0.60,0.25,0.86)]:
+		var steering:=Node3D.new()
+		steering.position=point
+		parent.add_child(steering)
+		var wheel:=Node3D.new()
+		wheel.set_meta("radius",0.25)
+		wheel.set_meta("front",is_zero_approx(point.x))
+		steering.add_child(wheel)
+		disk(wheel,0.25,0.16,rubber)
+		disk(wheel,0.144,0.174,steel)
+		wheels.append(wheel)
 	return wheels
 
 static func motorcycle(parent: Node3D,paint: Color) -> Array[Node3D]:

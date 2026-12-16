@@ -35,4 +35,12 @@ func capture() -> void:
 		push_error("Could not save flyover deck capture")
 		quit(1)
 		return
+	game.choose_vehicle(6,5)
+	camera.position=game.car.position+Vector3(4.5,2.3,-2.9)
+	camera.look_at(game.car.position+Vector3(0,0.75,0),Vector3.UP)
+	await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png("atlas-city-auto.png")!=OK:
+		push_error("Could not save City Auto capture")
+		quit(1)
+		return
 	await game.close_game()

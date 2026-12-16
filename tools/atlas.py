@@ -1,7 +1,8 @@
 """Build the offline NCR map from OSM vector data. No Google tiles or fabricated geography."""
 import json, math, urllib.request, urllib.parse, time
 from pathlib import Path
-from road_rules import road_dimensions, road_direction, vertical_road_tags
+from road_rules import has_measured_width, road_dimensions, road_direction, vertical_road_tags
+from carriageways import trim_inferred_carriageways
 P=Path('assets');P.mkdir(exist_ok=True)
 ORIGIN=(28.49,77.115)
 BBOX="28.435,77.005,28.55,77.23"
@@ -127,7 +128,7 @@ def main():
             for k in range(count):
                 f=k/count;h=(k+1)/count
                 p=[x+(u-x)*f,z+(v-z)*f,x+(u-x)*h,z+(v-z)*h,width]
-                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ,str(t.get('name','')),lanes,str(t.get('surface','')),sidewalk_mask(t),str(t.get('maxspeed','')),bridge,tunnel,layer])
+                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ,str(t.get('name','')),lanes,str(t.get('surface','')),sidewalk_mask(t),str(t.get('maxspeed','')),bridge,tunnel,layer,has_measured_width(t)])
         if t.get('name') and ids2:add_place(t['name'],nodes[ids2[len(ids2)//2]],'Road')
     for obj in places_raw['elements']:
         t=obj.get('tags',{});p=obj.get('center',obj)
@@ -215,7 +216,8 @@ def main():
     largest=Counter(roots).most_common(1)[0][0]
     routable=[i for i,r in enumerate(roots) if r==largest]
     # Publish derived database in unencrypted form alongside APK.
-    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'street_nodes':sum(len(t['street_nodes']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values()),'tagged_road_surfaces':sum(sum(bool(r[9]) for r in t['r']) for t in tiles.values()),'tagged_sidewalks':sum(sum(r[10]>=0 for r in t['r']) for t in tiles.values()),'named_buildings':sum(sum(bool(b[10]) for b in t['b']) for t in tiles.values()),'tagged_building_colours':sum(sum(bool(b[12]) for b in t['b']) for t in tiles.values())}}
+    trimmed_carriageways=trim_inferred_carriageways(tiles)
+    out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'trimmed_carriageway_strips':trimmed_carriageways,'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'street_nodes':sum(len(t['street_nodes']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values()),'tagged_road_surfaces':sum(sum(bool(r[9]) for r in t['r']) for t in tiles.values()),'tagged_sidewalks':sum(sum(r[10]>=0 for r in t['r']) for t in tiles.values()),'named_buildings':sum(sum(bool(b[10]) for b in t['b']) for t in tiles.values()),'tagged_building_colours':sum(sum(bool(b[12]) for b in t['b']) for t in tiles.values())}}
     (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
     print('ATLAS VERIFIED SOURCE',out['stats'])
 if __name__=='__main__':

@@ -33,3 +33,6 @@
 - Distinguish the Cyber City-inspired business district with bounded unmeasured glass towers and rooftop setbacks within existing footprint/material budgets. Keep New Colony and Delhi as separate viewpoints.
 
 - Add finite-width, cross-tile overlap auditing and a first drivable grade-separated NCR flyover with level-aware support, traffic and routing.
+
+- Add timed mapped NCR traffic heads and stop-line behaviour. Constrain inferred widths on verified opposing carriageways while preserving source measurements.
+- Rebuild the City Auto as an open-sided three-wheeler, and diversify Classic commercial and market profiles with terraces, balconies and adjusted collision shapes.

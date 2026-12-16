@@ -1,4 +1,6 @@
 extends Node3D
+const Signals=preload("res://scripts/atlas_signals.gd")
+var signal_time:=0.0
 const Art=preload("res://scripts/vehicle_art.gd")
 const Catalog=preload("res://scripts/catalog.gd")
 const Atlas=preload("res://scripts/atlas_data.gd")
@@ -155,6 +157,7 @@ func tick(dt: float) -> void:
 	if not is_finite(dt) or dt<=0.0:return
 	if not is_instance_valid(player):return
 	refresh_lanes()
+	signal_time=fposmod(signal_time+dt,Signals.PERIOD)
 	respawn_timer+=dt
 	wheel_tick+=dt
 	var animate:=wheel_tick>=0.08
@@ -184,6 +187,18 @@ func tick(dt: float) -> void:
 		var old_rotation:=car.rotation
 		var local_player:=car.to_local(player.global_position)
 		var desired:=float(r["target_speed"])
+		var stop_distance:=INF
+		if atlas.signal_nodes.has(old_b):
+			var approach:=atlas.graph.get_point_position(old_b)-atlas.graph.get_point_position(old_a)
+			var phase:=Signals.lamp(Signals.approach_axis(approach),signal_time)
+			var remaining:=Signals.stop_remaining(approach.length(),old_progress)
+			# Traffic that already crossed the line clears the junction.
+			# Amber permits clearing when stopping would require harsh braking.
+			var stopping_distance:=float(r["speed"])*float(r["speed"])/9.0
+			if remaining>=0.0 and (phase==Signals.Lamp.RED or phase==Signals.Lamp.AMBER and remaining>=stopping_distance):
+				stop_distance=remaining
+				desired=minf(desired,sqrt(8.0*remaining))
+
 		if absf(local_player.y)<2.4 and absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -20.0:
 			desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
 		for j in range(mini(density,active_budget)):
@@ -193,7 +208,7 @@ func tick(dt: float) -> void:
 				desired=minf(desired,maxf(0.0,(-rel.z-6.0)*0.70))
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:
-			r["progress"]=float(r["progress"])+float(r["speed"])*dt
+			r["progress"]=float(r["progress"])+minf(stop_distance,float(r["speed"])*dt)
 			var a:=int(r["a"])
 			var b:=int(r["b"])
 			var length:=atlas.graph.get_point_position(a).distance_to(atlas.graph.get_point_position(b))

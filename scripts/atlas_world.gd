@@ -1,4 +1,7 @@
 extends Node3D
+const Signals=preload("res://scripts/atlas_signals.gd")
+var signal_materials: Array[Array]=[]
+var displayed_signal_phase:=-1
 const Atlas = preload("res://scripts/atlas_data.gd")
 var atlas: Atlas
 var chunks: Dictionary = {}
@@ -166,10 +169,16 @@ func _ready() -> void:
 	signal_amber=make_mesh(Color("e9aa2b"),"","",1)
 	signal_green=make_mesh(Color("39af65"),"","",1)
 	crossing_material=make_mesh(Color("ded8c8"),"","",1)
-	var lamp_mat:=signal_green.material as StandardMaterial3D
-	lamp_mat.emission_enabled=true
-	lamp_mat.emission=Color("39af65")
-	lamp_mat.emission_energy_multiplier=0.7
+	for axis in range(2):
+		var materials: Array[StandardMaterial3D]=[]
+		for mesh in [signal_red,signal_amber,signal_green]:
+			var m: StandardMaterial3D=mesh.material.duplicate()
+			m.emission_enabled=true
+			m.emission=m.albedo_color
+			m.albedo_color=m.emission.darkened(0.85)
+			materials.append(m)
+		signal_materials.append(materials)
+	update_signals(0.0)
 	foliage_mesh = SphereMesh.new()
 	foliage_mesh.radial_segments=20
 	foliage_mesh.rings=10
@@ -1108,13 +1117,26 @@ func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transfor
 				landscaped_trees+=1
 
 # Street furniture only at source-tagged crossings/signals. Shape and pole placement are illustrative.
+func update_signals(seconds: float) -> void:
+	var first:=Signals.lamp(0,seconds)
+	var second:=Signals.lamp(1,seconds)
+	var state:=int(first)*3+int(second)
+	if state==displayed_signal_phase:return
+	displayed_signal_phase=state
+	for axis in range(2):
+		var active:=first if axis==0 else second
+		for lamp in range(3):
+			var material: StandardMaterial3D=signal_materials[axis][lamp]
+			material.emission_energy_multiplier=1.0 if lamp==active else 0.0
+
 func build_street_details(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 	var stripes: Array[Transform3D]=[]
 	var poles: Array[Transform3D]=[]
 	var housings: Array[Transform3D]=[]
-	var red: Array[Transform3D]=[]
-	var amber: Array[Transform3D]=[]
-	var green: Array[Transform3D]=[]
+	var lights: Array[Array]=[]
+	for i in range(6):
+		var transforms: Array[Transform3D]=[]
+		lights.append(transforms)
 	for record in data.get("street_nodes",[]):
 		var q:=Vector2(float(record[0]),float(record[1]))
 		if q.distance_to(Vector2(origin.x,origin.z))>420.0:continue
@@ -1148,22 +1170,24 @@ func build_street_details(root: Node3D,data: Dictionary,origin: Vector3) -> void
 				stripes.append(Transform3D(basis*Basis.from_scale(Vector3(width/float(count)*0.53,0.009,2.7)),center+lateral*off+Vector3(0,0.042,0)))
 			street_detail_count+=1
 		if kind=="traffic_signals" or crossing=="traffic_signals":
+			var signal_axis:=Signals.approach_axis(dir)
 			for side in [-1.0,1.0]:
 				var at:=center+lateral*float(side)*(width*0.5+0.8)
 				poles.append(Transform3D(Basis.from_scale(Vector3(0.12,3.8,0.12)),at+Vector3(0,1.9,0)))
 				var facing:=Basis(Vector3.UP,atan2(dir.x,dir.y)+(PI if side<0 else 0.0))
 				housings.append(Transform3D(facing*Basis.from_scale(Vector3(0.29,0.88,0.21)),at+Vector3(0,3.6,0)))
 				var forward:=facing*Vector3(0,0,-0.12)
-				red.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.86,0)+forward))
-				amber.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.6,0)+forward))
-				green.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.34,0)+forward))
+				lights[signal_axis*3].append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.86,0)+forward))
+				lights[signal_axis*3+1].append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.6,0)+forward))
+				lights[signal_axis*3+2].append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.34,0)+forward))
 			street_detail_count+=1
 	batch(root,crossing_material,stripes,false)
 	batch(root,metal_mesh,poles,true)
 	batch(root,signal_housing,housings,true)
-	batch(root,signal_red,red,false)
-	batch(root,signal_amber,amber,false)
-	batch(root,signal_green,green,false)
+	var lamps := [signal_red,signal_amber,signal_green]
+	for axis in range(2):
+		for lamp in range(3):
+			batch(root,lamps[lamp],lights[axis*3+lamp],false,signal_materials[axis][lamp])
 
 # Align generic retail props to a footprint edge facing a nearby real road.
 # No claim that an untagged building is an actual shop.

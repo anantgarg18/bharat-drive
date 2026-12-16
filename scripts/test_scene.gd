@@ -30,6 +30,14 @@ func run_test() -> void:
 			push_error("Garage vehicle selection failed")
 			quit(1)
 			return
+		if i==6:
+			var front_wheels:=0
+			for wheel in game.car.wheels:
+				if wheel.get_meta("front",false):front_wheels+=1
+			if game.car.wheels.size()!=3 or front_wheels!=1:
+				push_error("City Auto lost its three wheels or front steering pivot")
+				quit(1)
+				return
 	for i in range(5):
 		game._cycle_weather()
 	for i in range(4):
