@@ -1,4 +1,5 @@
 extends Control
+const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const RouteMap = preload("res://scripts/atlas_route_map.gd")
 const GarageView = preload("res://scripts/menu.gd")
@@ -155,7 +156,8 @@ func save_controls() -> void:
 	cfg.set_value("controls","wheel_opacity",wheel_opacity)
 	cfg.set_value("controls","accelerator_opacity",accelerator_opacity)
 	cfg.set_value("controls","brake_opacity",brake_opacity)
-	cfg.save(PREFS)
+	var status:=ProfileStorage.replace_text(PREFS,cfg.encode_to_text())
+	if status!=OK:push_warning("Could not save controls: "+error_string(status))
 
 func release(index: int) -> void:
 	fingers.erase(index)

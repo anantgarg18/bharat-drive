@@ -1,4 +1,5 @@
 extends Node3D
+const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Atlas = preload("res://scripts/atlas_data.gd")
 const World = preload("res://scripts/atlas_world.gd")
 const Driver = preload("res://scripts/driver.gd")
@@ -594,7 +595,8 @@ func save_profile() -> void:
 	cfg.set_value("drive","destination_height",route_target_height)
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
 	cfg.set_value("drive","name",dest_name)
-	cfg.save(PROFILE)
+	var status:=ProfileStorage.replace_text(PROFILE,cfg.encode_to_text())
+	if status!=OK:push_warning("Could not save NCR profile: "+error_string(status))
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:

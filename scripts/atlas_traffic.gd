@@ -163,10 +163,12 @@ func tick(dt: float) -> void:
 	var animate:=wheel_tick>=0.08
 	var spin_dt:=wheel_tick
 	var spawn_attempts:=0
+	var player_point:=player.global_position
+	var active_count:=mini(density,active_budget)
 	for i in range(cars.size()):
 		var car:=cars[i]
 		var r:=records[i]
-		if i>=mini(density,active_budget):
+		if i>=active_count:
 			car.visible=false
 			car.collision_layer=0
 			r["a"]=-1
@@ -185,7 +187,8 @@ func tick(dt: float) -> void:
 		var old_offset: float=r.get("offset",1.0)
 		var old_position:=car.position
 		var old_rotation:=car.rotation
-		var local_player:=car.to_local(player.global_position)
+		var car_transform:=car.global_transform
+		var world_to_car:=car_transform.affine_inverse()
 		var desired:=float(r["target_speed"])
 		var stop_distance:=INF
 		if atlas.signal_nodes.has(old_b):
@@ -199,12 +202,18 @@ func tick(dt: float) -> void:
 				stop_distance=remaining
 				desired=minf(desired,sqrt(8.0*remaining))
 
-		if absf(local_player.y)<2.4 and absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -20.0:
-			desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
-		for j in range(mini(density,active_budget)):
+		# The spheres fully contain the previous oriented look-ahead boxes.
+		# Avoid transforming vehicles that cannot affect braking.
+		if car_transform.origin.distance_squared_to(player_point)<441.0:
+			var local_player:=world_to_car*player_point
+			if absf(local_player.y)<2.4 and absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z>-20.0:
+				desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
+		for j in range(active_count):
 			if i==j or not cars[j].visible:continue
-			var rel:=car.to_local(cars[j].global_position)
-			if absf(rel.y)<2.4 and absf(rel.x)<2.3 and rel.z<0.0 and rel.z> -16.0:
+			var other:=cars[j].global_position
+			if car_transform.origin.distance_squared_to(other)>=289.0:continue
+			var rel:=world_to_car*other
+			if absf(rel.y)<2.4 and absf(rel.x)<2.3 and rel.z<0.0 and rel.z>-16.0:
 				desired=minf(desired,maxf(0.0,(-rel.z-6.0)*0.70))
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:

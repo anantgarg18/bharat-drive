@@ -6,11 +6,13 @@ const CORRIDOR := "DLF Cyber City Flyover"
 const DECK_HEIGHT := 6.0
 const RAMP_LENGTH := 110.0
 var segments: Array[Array] = []
+var elevated_lines: Array[PackedVector2Array]=[]
 var heights: Dictionary = {}
 var bounds := Rect2()
 
 func build(tiles: Dictionary, graph: AStar2D) -> void:
 	segments.clear()
+	elevated_lines.clear()
 	heights.clear()
 	bounds = Rect2()
 	var outgoing := {}
@@ -62,6 +64,13 @@ func build(tiles: Dictionary, graph: AStar2D) -> void:
 		heights[a] = y0
 		heights[b] = y1
 		segments.append([a,b,float(road[4])*0.5,y0,y1])
+		if maxf(y0,y1)>2.0:
+			var scale:=1.0
+			if minf(y0,y1)<2.0:
+				scale=(2.0-y0)/(y1-y0)
+			var start:=a.lerp(b,scale) if y0<2.0 else a
+			var end:=a.lerp(b,scale) if y1<2.0 else b
+			elevated_lines.append(PackedVector2Array([start,end]))
 		if i==0: bounds=Rect2(a,Vector2.ZERO)
 		bounds=bounds.expand(a).expand(b)
 	bounds=bounds.grow(10.0)

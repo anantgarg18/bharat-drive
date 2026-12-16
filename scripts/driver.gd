@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const ProfileStorage = preload("res://scripts/profile_storage.gd")
 
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
@@ -267,9 +268,8 @@ func teleport(point: Vector2,yaw: float,height: float=0.0) -> void:
 	save_progress()
 
 func save_progress() -> void:
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify({"x": position.x, "height": position.y-ROAD_Y, "z": position.z, "yaw": rotation.y, "automatic": transmission.automatic}))
+	var status:=ProfileStorage.replace_text(save_path,JSON.stringify({"x": position.x, "height": position.y-ROAD_Y, "z": position.z, "yaw": rotation.y, "automatic": transmission.automatic}))
+	if status!=OK:push_warning("Could not save vehicle position: "+error_string(status))
 
 func restore() -> void:
 	if not FileAccess.file_exists(save_path):
