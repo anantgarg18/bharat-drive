@@ -508,6 +508,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var collision:=PackedVector3Array()
 	land_surfaces(root,data)
 	for r in data["r"]:
+		if r[7]==atlas.grades.CORRIDOR and not atlas.grades.segments.is_empty():continue
 		var start := Vector2(float(r[0]),float(r[1]))
 		var end := Vector2(float(r[2]),float(r[3]))
 		for p in [start,end]:
@@ -552,6 +553,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			commit_surface(root,joined_surfaces[i],junction_materials[i])
 			road_join_count+=joined_counts[i]
 	var has_geometry:=false
+	var flyover_piers: Array[Transform3D]=[]
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
 		var b:=Vector3(float(r[2]),0,float(r[3]))
@@ -568,6 +570,32 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var basis:=Basis(Vector3.UP,yaw)
 		var road_tag:=String(r[9]) if r.size()>9 else ""
 		var surface_class:=road_surface_class(road_tag)
+		if road_name==atlas.grades.CORRIDOR and not atlas.grades.segments.is_empty():
+			var low:=Vector2(a.x,a.z)
+			var high:=Vector2(b.x,b.z)
+			a.y=float(atlas.grades.heights[low])
+			b.y=float(atlas.grades.heights[high])
+			var sloped:=Basis.looking_at(b-a,Vector3.UP,true)
+			var span:=a.distance_to(b)
+			var midpoint:=(a+b)*0.5
+			if midpoint.y>2.0 and span>22.0 and atlas.clear_street_point(Vector2(midpoint.x,midpoint.z),1.6,road_name):
+				var size:=Vector3(1.2,midpoint.y-0.22,1.2)
+				var pier:=Transform3D(Basis.from_scale(size),Vector3(midpoint.x,size.y*0.5,midpoint.z))
+				flyover_piers.append(pier)
+				trims.append(pier)
+
+			roads.append(Transform3D(sloped*Basis.from_scale(Vector3(width,0.30,span+0.08)),midpoint-Vector3.UP*0.12))
+			for side in [-1.0,1.0]:
+				var shoulder: Vector3=sloped.x*float(side)*(width*0.5-0.12)
+				trims.append(Transform3D(sloped*Basis.from_scale(Vector3(0.24,0.7,span+0.08)),midpoint+shoulder+Vector3.UP*0.35))
+			for lane in range(1,lanes):
+				var lane_offset:=width*float(lane)/float(lanes)-width*0.5
+				var marks:=maxi(1,int(span/8.0))
+				for n in range(marks):
+					var p:=a.lerp(b,(float(n)+0.5)/float(marks))
+					lines.append(Transform3D(sloped*Basis.from_scale(Vector3(0.12,0.008,3.0)),p+sloped.x*lane_offset+Vector3.UP*0.04))
+			continue
+
 		if road_tag!="":source_surface_count+=1
 		var trim_a:=float(junction_trims.get(road_endpoint_key(Vector2(a.x,a.z),layer),0.0))
 		var trim_b:=float(junction_trims.get(road_endpoint_key(Vector2(b.x,b.z),layer),0.0))
@@ -664,6 +692,14 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	obstacles.collision_layer=1
 	obstacles.collision_mask=0
 	root.add_child(obstacles)
+	for pier in flyover_piers:
+		var body_shape:=CollisionShape3D.new()
+		var box:=BoxShape3D.new()
+		box.size=pier.basis.get_scale()
+		body_shape.shape=box
+		body_shape.position=pier.origin
+		obstacles.add_child(body_shape)
+
 	for b in data["b"]:
 		var size:=Vector3(float(b[2]),float(b[4]),float(b[3]))
 		var district_point:=Vector2(float(b[0]),float(b[1]))

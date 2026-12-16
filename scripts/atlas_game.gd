@@ -12,6 +12,7 @@ var environment: Environment
 var weather:=0
 var traffic_level:=1
 var route_target:=Vector2.ZERO
+var route_target_height:=0.0
 var reroute_elapsed:=0.0
 var cockpit_visible:=false
 var photo_mode:=false
@@ -106,6 +107,7 @@ func _ready() -> void:
 		add_child(world)
 		car = Driver.new()
 		car.world_limit = 20000.0
+		car.road_support = atlas.grades.sample
 		car.save_path = "user://atlas_drive_v5.json"
 		add_child(car)
 		car.select_vehicle(2,0)
@@ -115,7 +117,7 @@ func _ready() -> void:
 		var spawn:=atlas.road_spawn(start,650.0,true)
 		var near: Vector2=spawn["position"]
 		car.rotation.y=float(spawn["yaw"])
-		car.position=Vector3(near.x,0.05,near.y)
+		car.position=Vector3(near.x,0.05+float(spawn.get("height",0.0)),near.y)
 		var cfg:=ConfigFile.new()
 		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args() and not "--graphics-preview" in OS.get_cmdline_user_args()
 		if saved:
@@ -123,7 +125,7 @@ func _ready() -> void:
 			car.restore()
 			var restored:=Vector2(car.position.x,car.position.z)
 			if atlas.nearest(restored).distance_to(restored)>120.0:
-				car.position=Vector3(near.x,0.05,near.y)
+				car.position=Vector3(near.x,0.05+float(spawn.get("height",0.0)),near.y)
 			trip_km=maxf(0.0,float(cfg.get_value("drive","trip",0.0)))
 		traffic=LocalTraffic.new()
 		traffic.atlas=atlas
@@ -159,7 +161,8 @@ func _ready() -> void:
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
-				route=atlas.route(Vector2(car.position.x,car.position.z),route_target)
+				route_target_height=clampf(float(cfg.get_value("drive","destination_height",0.0)),0.0,6.0)
+				route=atlas.route(Vector2(car.position.x,car.position.z),route_target,car.position.y-0.05,route_target_height)
 				if not route.is_empty():
 						dest_name=str(cfg.get_value("drive","name","Saved destination"))
 						prepare_route()
@@ -255,7 +258,7 @@ func _physics_process(delta: float) -> void:
 				reroute_elapsed=0.0
 				var previous:=route[maxi(0,cursor-1)]
 				if Geometry2D.get_closest_point_to_segment(pos,previous,route[cursor]).distance_to(pos)>60.0:
-					var new_path:=atlas.route(pos,route_target)
+					var new_path:=atlas.route(pos,route_target,car.position.y-0.05,route_target_height)
 					if not new_path.is_empty():
 						route=new_path
 						cursor=0
@@ -278,6 +281,8 @@ func _physics_process(delta: float) -> void:
 func advance_route(pos: Vector2) -> void:
 	# Do not skip a succession of closely-spaced turns within a 25 m radius.
 	while cursor<route.size():
+		if atlas.grades.bounds.has_point(route[cursor]) and absf(float(atlas.grades.heights.get(route[cursor],0.0))-(car.position.y-0.05))>2.0:
+			break
 		if pos.distance_to(route[cursor])<=7.0:
 			cursor+=1
 			continue
@@ -298,7 +303,11 @@ func set_destination(p: Array) -> void:
 	var target := Vector2(float(p[1]),float(p[2]))
 	if not target.is_finite():return
 	route_target=target
-	route = atlas.route(start,target)
+	route_target_height=0.0
+	if p[0]==atlas.grades.CORRIDOR:
+		var elevation: float=atlas.grades.sample(target,6.0,6.0)
+		if is_finite(elevation):route_target_height=elevation
+	route = atlas.route(start,target,car.position.y-0.05,route_target_height)
 	cursor = 0
 	prepare_route()
 	dest_name = "" if route.is_empty() else str(p[0])
@@ -471,7 +480,7 @@ func cycle_weather() -> void:
 
 func spawn_place(p: Array) -> void:
 	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0)
-	car.teleport(spawn["position"],float(spawn["yaw"]))
+	car.teleport(spawn["position"],float(spawn["yaw"]),float(spawn.get("height",0.0)))
 	world.update_around(car.position,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
@@ -484,7 +493,7 @@ func spawn_place(p: Array) -> void:
 
 func reset_to_road() -> void:
 	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0)
-	car.teleport(spawn["position"],float(spawn["yaw"]))
+	car.teleport(spawn["position"],float(spawn["yaw"]),float(spawn.get("height",0.0)))
 	world.update_around(car.position,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
@@ -581,6 +590,7 @@ func save_profile() -> void:
 	cfg.set_value("drive","adaptive",adaptive_graphics)
 	cfg.set_value("drive","camera",camera_mode)
 	cfg.set_value("drive","destination",route_target)
+	cfg.set_value("drive","destination_height",route_target_height)
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
 	cfg.set_value("drive","name",dest_name)
 	cfg.save(PROFILE)

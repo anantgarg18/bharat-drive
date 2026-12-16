@@ -184,12 +184,12 @@ func tick(dt: float) -> void:
 		var old_rotation:=car.rotation
 		var local_player:=car.to_local(player.global_position)
 		var desired:=float(r["target_speed"])
-		if absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -20.0:
+		if absf(local_player.y)<2.4 and absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -20.0:
 			desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
 		for j in range(mini(density,active_budget)):
 			if i==j or not cars[j].visible:continue
 			var rel:=car.to_local(cars[j].global_position)
-			if absf(rel.x)<2.3 and rel.z<0.0 and rel.z> -16.0:
+			if absf(rel.y)<2.4 and absf(rel.x)<2.3 and rel.z<0.0 and rel.z> -16.0:
 				desired=minf(desired,maxf(0.0,(-rel.z-6.0)*0.70))
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:
@@ -265,6 +265,7 @@ func overlaps_traffic(i: int) -> bool:
 
 # Separating-axis test for oriented ground-plane vehicle rectangles.
 func rectangles_overlap(a: Vector3,ay: float,ad: Vector3,b: Vector3,by: float,bd: Vector3) -> bool:
+	if a.y+ad.y<=b.y or b.y+bd.y<=a.y:return false
 	var delta:=Vector2(b.x-a.x,b.z-a.z)
 	if delta.length_squared()>pow(ad.z+bd.z+ad.x+bd.x,2.0)*0.25:return false
 	var ax:=Vector2(cos(ay),-sin(ay))
@@ -284,7 +285,12 @@ func place(i: int,dt: float=0.0) -> void:
 	var dir:=(b-a).normalized()
 	var p:=a.lerp(b,clampf(float(r["progress"])/maxf(0.2,a.distance_to(b)),0.0,1.0))
 	p+=Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
-	var target:=Vector3(p.x,0.05,p.y)
+	var fraction:=clampf(float(r["progress"])/maxf(0.2,a.distance_to(b)),0.0,1.0)
+	var height:=lerpf(float(atlas.grades.heights.get(a,0.0)),float(atlas.grades.heights.get(b,0.0)),fraction)
+	if atlas.grades.heights.has(a) and atlas.grades.heights.has(b):
+		var sampled: float=atlas.grades.sample(p,height,0.9)
+		if is_finite(sampled):height=sampled
+	var target:=Vector3(p.x,0.05+height,p.y)
 	var yaw:=atan2(-dir.x,-dir.y)
 	if dt<=0.0:
 		cars[i].position=target
@@ -295,7 +301,6 @@ func place(i: int,dt: float=0.0) -> void:
 	var limit:=maxf(0.0,float(r["speed"]))*dt
 	if cars[i].position.distance_to(target)>limit+0.05:avoided_jumps+=1
 	cars[i].position=cars[i].position.move_toward(target,limit)
-	cars[i].position.y=0.05
 	cars[i].rotation.y=lerp_angle(cars[i].rotation.y,yaw,clampf(dt*5.0,0.0,1.0))
 
 func update_lod() -> void:

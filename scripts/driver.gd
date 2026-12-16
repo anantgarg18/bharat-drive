@@ -17,6 +17,7 @@ var lights: Array[SpotLight3D] = []
 var horn_audio: AudioStreamPlayer3D
 var speed := 0.0
 const ROAD_Y:=0.05
+var road_support := Callable()
 var collision_events:=0
 var last_valid_position:=Vector3(0,ROAD_Y,0)
 var impact_cooldown:=0.0
@@ -193,27 +194,45 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	if is_instance_valid(engine_audio):
 		engine_audio.pitch_scale = (0.65 + transmission.rpm/7800.0*1.8)*([1.05,0.94,0.88,0.82][model%4])
 		engine_audio.volume_db = (-23.0 if not gas else -15.0)+linear_to_db(maxf(sound_gain,0.001))
-	# Both current maps are flat. Collision recovery may push a floating body
-	# vertically, especially when AI traffic overlaps. Never allow that displacement.
-	position.y=ROAD_Y
+	if not road_support.is_valid():
+		position.y=ROAD_Y
 	rotation.x=0.0
 	rotation.z=0.0
 	var before:=position
 	var forward:=-global_transform.basis.z
 	forward.y=0.0
-	velocity=forward.normalized()*speed
-	var collision:=move_and_collide(velocity*delta,false,0.002,true)
+	var travel:=forward.normalized()*speed*delta
+	var support:=ROAD_Y
+	if road_support.is_valid():
+		var reference:=position.y-ROAD_Y
+		var next:=Vector2(position.x+travel.x,position.z+travel.z)
+		var height: float=road_support.call(next,reference,0.18+travel.length()*0.16)
+		if not is_finite(height):
+			# Staying on the support plane prevents driving off a deck edge
+			# into a different road level or through the terrain.
+			speed=0.0
+			travel=Vector3.ZERO
+			support=before.y
+		else:
+			support=ROAD_Y+height
+	travel.y=support-before.y
+	velocity=travel/delta
+	var collision:=move_and_collide(travel,false,0.002,true)
 	if collision!=null:
 		collision_events+=1
 		if impact_cooldown<=0.0 and previous_speed>2.0:
 			last_impact=maxf(0.0,previous_speed-2.0)*0.45
 			impact_cooldown=0.30
-		if not position.is_finite() or absf(position.y-ROAD_Y)>0.025 or position.distance_to(before)>velocity.length()*delta+0.25:
+		if not position.is_finite() or absf(position.y-before.y)>absf(travel.y)+0.025 or position.distance_to(before)>travel.length()+0.25:
 			position=before
 			rotation.y=prior_yaw
 		speed=0.0
 		velocity=Vector3.ZERO
-	position.y=ROAD_Y
+	if collision!=null and road_support.is_valid():
+		var height: float=road_support.call(Vector2(position.x,position.z),before.y-ROAD_Y,0.25+absf(travel.y))
+		position.y=ROAD_Y+height if is_finite(height) else before.y
+	else:
+		position.y=support
 	velocity.y=0.0
 	var flat := Vector2(position.x, position.z)
 	if flat.length() > world_limit:
@@ -231,8 +250,8 @@ func set_cockpit(on: bool) -> void:
 func reset_car() -> void:
 	teleport(Vector2(-5.0,830.0),0.0)
 
-func teleport(point: Vector2,yaw: float) -> void:
-	position = Vector3(point.x,ROAD_Y,point.y)
+func teleport(point: Vector2,yaw: float,height: float=0.0) -> void:
+	position = Vector3(point.x,ROAD_Y+height,point.y)
 	last_valid_position=position
 	impact_cooldown=0.0
 	rotation = Vector3(0,yaw,0)
@@ -250,7 +269,7 @@ func teleport(point: Vector2,yaw: float) -> void:
 func save_progress() -> void:
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"x": position.x, "z": position.z, "yaw": rotation.y, "automatic": transmission.automatic}))
+		file.store_string(JSON.stringify({"x": position.x, "height": position.y-ROAD_Y, "z": position.z, "yaw": rotation.y, "automatic": transmission.automatic}))
 
 func restore() -> void:
 	if not FileAccess.file_exists(save_path):
@@ -264,7 +283,12 @@ func restore() -> void:
 	var point := Vector2(float(data.get("x", -5)), float(data.get("z", 830)))
 	transmission.automatic = bool(data.get("automatic",true))
 	if point.is_finite() and point.length() <= world_limit:
-		position = Vector3(point.x, ROAD_Y, point.y)
+		var elevation:=0.0
+		if road_support.is_valid():
+			var saved_height:=float(data.get("height",0.0))
+			var current: float=road_support.call(point,saved_height,0.35)
+			if is_finite(current):elevation=current
+		position = Vector3(point.x, ROAD_Y+elevation, point.y)
 		last_valid_position=position
 		var yaw := float(data.get("yaw", 0))
 		if is_finite(yaw):

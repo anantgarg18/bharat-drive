@@ -39,3 +39,5 @@ Simple junction topology fixture verifies an orthogonal T-junction triangulates 
 Actual joined-surface capture completed with exit 0 on Godot 4.4.1 Compatibility/llvmpipe. Inspected the surface meeting each of the three trimmed approaches at (8690.53, -4562.65). No script or shader error was reported in /workspace/bharat-junction-render.log. This verifies one rendered T-junction, not the set of all intersections.
 
 Final integrated local run of the joined-junction checkpoint passed all 18 groups with Godot 4.4.1. Build 70 completed successfully. Build 71 was still running at the verification checkpoint.
+
+Sprint II pilot: real Cyber City corridor traversal through swept vehicle movement, ascent/descent at under 10% slope, deck edge stop, directed route and elevated traffic assertions passed. The pinned engine captured and rendered both flyover views locally, with no shader or script errors. The source-width audit detects parallel partial overlap and avoids duplicate pair counting across cell boundaries. Full local suite logs are in /workspace/bharat-sprint2-grade. No physical Android testing.

@@ -8,6 +8,7 @@ var ready := false
 const NODE_CELL:=100.0
 var node_bins: Dictionary={}
 var indexed_count:=0
+var grades = preload("res://scripts/road_grades.gd").new()
 
 func load_map() -> bool:
 	var f := FileAccess.open("res://assets/atlas.json",FileAccess.READ)
@@ -36,6 +37,7 @@ func load_map() -> bool:
 		else:
 			graph.connect_points(a,b,direction==0)
 	build_node_index()
+	grades.build(tiles,graph)
 	ready = graph.get_point_count()>1000
 	return ready
 
@@ -56,12 +58,31 @@ func search(query: String) -> Array:
 	for i in range(mini(20,ranked.size())):result.append(ranked[i][0])
 	return result
 
-func route(from: Vector2,to: Vector2) -> PackedVector2Array:
+func route(from: Vector2,to: Vector2,from_height: float=0.0,to_height: float=0.0) -> PackedVector2Array:
 	if not ready or not from.is_finite() or not to.is_finite():return PackedVector2Array()
-	var a := nearest_node(from)
-	var b := nearest_node(to)
+	var a := nearest_level_node(from,from_height)
+	var b := nearest_level_node(to,to_height)
 	if a<0 or b<0:return PackedVector2Array()
 	return graph.get_point_path(a,b)
+
+func nearest_level_node(point: Vector2,height: float) -> int:
+	var closest := nearest_node(point)
+	if not grades.bounds.has_point(point):
+		return closest
+	var center:=Vector2i(floori(point.x/NODE_CELL),floori(point.y/NODE_CELL))
+	var best:=INF
+	var result:=closest
+	for x in range(-2,3):
+		for y in range(-2,3):
+			for id in node_bins.get(center+Vector2i(x,y),[]):
+				if graph.is_point_disabled(id):continue
+				var p:=graph.get_point_position(id)
+				if absf(float(grades.heights.get(p,0.0))-height)>2.0:continue
+				var distance:=point.distance_squared_to(p)
+				if distance<best:
+					best=distance
+					result=id
+	return result
 
 func nearest(point: Vector2) -> Vector2:
 	var id := nearest_node(point)
@@ -145,7 +166,10 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 					var id:=nearest_node(mid)
 					if id<0 or graph.get_point_connections(id).is_empty():continue
 					score=value
-					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width}
+					var elevation:=0.0
+					if r[7]==grades.CORRIDOR and grades.heights.has(a) and grades.heights.has(b):
+						elevation=lerpf(grades.heights[a],grades.heights[b],0.5)
+					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width,"height":elevation}
 	if best.is_empty() and prefer_wide:return road_spawn(point,radius,false)
 	if best.is_empty():return {"position":nearest(point),"yaw":0.0,"width":0.0}
 	return best
@@ -192,13 +216,14 @@ func index_clearance(bins: Dictionary,low: Vector2,high: Vector2,record: Array,t
 			if not bins.has(key):bins[key]=[]
 			bins[key].append(record)
 
-func clear_street_point(p: Vector2,margin: float=0.25) -> bool:
+func clear_street_point(p: Vector2,margin: float=0.25,ignored_road: String="") -> bool:
 	var tile:=Vector2i(floori(p.x/400.0),floori(p.y/400.0))
 	var cell:=Vector2i(floori(p.x/20.0),floori(p.y/20.0))
 	var bins:=clearance_tile(tile)
 	for entry in bins.get(cell,[]):
 		var r: Array=entry[1]
 		if int(entry[0])==1:
+			if not ignored_road.is_empty() and String(r[7])==ignored_road:continue
 			var a:=Vector2(float(r[0]),float(r[1]))
 			var b:=Vector2(float(r[2]),float(r[3]))
 			if Geometry2D.get_closest_point_to_segment(p,a,b).distance_to(p)<float(r[4])*0.5+margin:return false

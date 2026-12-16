@@ -31,3 +31,5 @@
 - Recover validated streaming and blocked-traffic work. Recycle long-stalled cars far behind the player while preserving nearby queues.
 
 - Distinguish the Cyber City-inspired business district with bounded unmeasured glass towers and rooftop setbacks within existing footprint/material budgets. Keep New Colony and Delhi as separate viewpoints.
+
+- Add finite-width, cross-tile overlap auditing and a first drivable grade-separated NCR flyover with level-aware support, traffic and routing.
