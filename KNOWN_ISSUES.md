@@ -1,9 +1,11 @@
 # Current known issues
-- v0.35 acceptance is not met. No physical Android FPS/thermal/memory or installation test.
-- Flat ROAD_Y lock cannot support elevated drivable roads, slopes or underpasses.
-- OSM routing respects simple direction tags but not complex turn restrictions; geometry is approximate and not a real-world navigation guide.
-- Full per-file asset provenance/trademark audit remains outstanding; retain existing attribution.
-- Build 64 succeeds but its graphical editor import logs Vulkan capability errors. CPU import compression is being tested to remove them; do not suppress diagnostics.
-- New nearest-node index and route-fit work recovered from chatgpt-v35 requires integrated validation/build.
 
-Resolved in verified Build 64: missing local assets, wrong engine version, reproduced audio resource leaks, missing-atlas false test pass, sandbox loading career profile, explicit two-way direction override. Automated results do not cover every device or collision geometry.
+- v0.35 acceptance is open. Android installation workflows, touch ergonomics, sustained FPS, thermals and memory require physical-device measurements.
+- NCR has a drivable pilot on the Cyber City flyover. Most other bridges still use the flat simulation. The mapped Sikandarpur Underpass and other tunnels lack physical depth, portal clearance and depressed terrain. A tagged lower road beneath the pilot's low approach needs a clearance and height review.
+- Ground-level road overlap remains. The current width-aware audit flags 9,135 unjoined same-layer source strip pairs over 0.05 m² before junction trimming. Review mixed-width, close parallel, skewed and cross-chunk intersections on actual geometry.
+- The exported road graph uses basic direction rules. Complex turns, detailed intersection priority, overtaking and adaptive signal phases are not implemented. Signal timing and approach grouping are illustrative. The largest strongly connected group has 101,473 routable nodes; remaining directional components need source review.
+- District variation and fleet updates cover representative environments and the City Auto. The full map and vehicle visual acceptance checklist is still open.
+- Full per-file asset provenance and trademark audit remains outstanding. Keep the existing attribution and associated ODbL map artifact.
+- CI debug signing keys can differ between builds. An update over a previously installed development APK may fail signature matching. Keep device saves when testing upgrades.
+
+Previous blockers resolved through validated development builds include Godot version mismatch, missing generated assets, shutdown audio leaks, sandbox reading the career save, and Vulkan software-host import diagnostics.
