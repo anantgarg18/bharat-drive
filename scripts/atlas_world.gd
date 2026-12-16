@@ -575,14 +575,24 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 						frames.append(Transform3D(Basis.from_scale(Vector3(0.12,6.2,0.12)),lp+Vector3(0,3.1,0)))
 						frames.append(Transform3D(basis*Basis.from_scale(Vector3(1.5,0.13,0.22)),lp+Vector3(0,6.1,0)))
 		if width>=8.0 and surface_class!=2:
-			var count:=maxi(1,int(length/8.0))
-			for i in range(count):
-				var p:=a.lerp(b,(float(i)+0.5)/float(count))
-				for lane in range(1,lanes):
-					var lane_offset:=width*float(lane)/float(lanes)-width*0.5
-					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.12,0.008,minf(3.0,length*0.5))),p+side_dir*lane_offset+Vector3(0,0.036,0)))
-			for side in [-1.0,1.0]:
-				lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,length)),center+side_dir*float(side)*(width*0.5-0.35)+Vector3(0,0.037,0)))
+			# Keep lane paint outside the intersection throat. The same endpoint
+			# records drive pavement cutbacks and exclude other road levels.
+			var a_join: Array=road_endpoints[road_endpoint_key(Vector2(a.x,a.z),layer)]
+			var b_join: Array=road_endpoints[road_endpoint_key(Vector2(b.x,b.z),layer)]
+			var paint_start:=minf(float(a_join[1])*0.55,length) if int(a_join[0])>=3 else 0.0
+			var paint_end:=length-minf(float(b_join[1])*0.55,length) if int(b_join[0])>=3 else length
+			var paint_length:=paint_end-paint_start
+			if paint_length>=2.0:
+				var count:=maxi(1,int(paint_length/8.0))
+				for i in range(count):
+					var distance:=lerpf(paint_start,paint_end,(float(i)+0.5)/float(count))
+					var p:=a+direction*distance
+					for lane in range(1,lanes):
+						var lane_offset:=width*float(lane)/float(lanes)-width*0.5
+						lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.12,0.008,minf(3.0,paint_length*0.5))),p+side_dir*lane_offset+Vector3(0,0.036,0)))
+				var paint_center:=a+direction*((paint_start+paint_end)*0.5)
+				for side in [-1.0,1.0]:
+					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,paint_length)),paint_center+side_dir*float(side)*(width*0.5-0.35)+Vector3(0,0.037,0)))
 		if road_name!="" and not named_roads.has(road_name) and named_roads.size()<8 and length>12.0 and center.distance_to(origin)<200.0:
 			named_roads[road_name]=true
 			var sign_pos:=center+side_dir*(width*0.5+1.5)
