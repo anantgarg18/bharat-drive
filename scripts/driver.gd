@@ -105,6 +105,7 @@ func select_vehicle(index: int, paint: int) -> void:
 	speed = 0.0
 	transmission.gear = 1
 	transmission.reverse_selected=false
+	transmission.reverse_hold=0.0
 	parking_brake=false
 	update_lamps(0.0,false)
 
@@ -175,7 +176,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	if not is_finite(speed):speed=0.0
 	if not is_finite(rotation.y):rotation.y=0.0
 	var previous_speed := absf(speed)
-	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake)
+	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake and not handbrake)
 	if parking_brake:
 		speed=move_toward(speed,0.0,24.0*delta)
 	update_lamps(delta,brake or handbrake)
@@ -242,6 +243,7 @@ func teleport(point: Vector2,yaw: float) -> void:
 	if is_instance_valid(shell):shell.rotation=Vector3.ZERO
 	parking_brake=false
 	transmission.reverse_selected=false
+	transmission.reverse_hold=0.0
 	transmission.gear = 1
 	save_progress()
 

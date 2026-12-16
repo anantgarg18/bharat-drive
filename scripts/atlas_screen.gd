@@ -46,23 +46,22 @@ func layout() -> void:
 	var h := size.y
 	var w := size.x
 	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44),"signalleft":Rect2(26,h-335,48,44),"signalright":Rect2(142,h-335,48,44),"hazard":Rect2(84,h-335,48,44),"parking":Rect2(w-66,h-294,44,42),"handbrake":Rect2(w-120,h-294,44,42),"direction":Rect2(w-112,h-239,84,46)}
-	# Enlarged touch targets without overlapping gear, pedal or steering regions.
-	if large_controls:
-		buttons["wheel"]=Rect2(20,h-254,232,232)
-		buttons["left"]=Rect2(20,h-160,112,138)
-		buttons["right"]=Rect2(144,h-160,112,138)
-		buttons["gas"]=Rect2(w-142,h-222,120,200)
-		buttons["brake"]=Rect2(w-296,h-184,140,162)
-		buttons["gearup"]=Rect2(w-142,h-294,120,60)
-		buttons["geardown"]=Rect2(w-296,h-252,140,56)
-		buttons["direction"]=Rect2(w-142,h-294,120,60)
-		buttons["parking"]=Rect2(w-82,h-358,60,54)
-		buttons["handbrake"]=Rect2(w-150,h-358,60,54)
-		buttons["horn"]=Rect2(20,h-318,60,52)
-		buttons["lights"]=Rect2(92,h-318,60,52)
-		buttons["signalleft"]=Rect2(20,h-378,60,50)
-		buttons["hazard"]=Rect2(92,h-378,60,50)
-		buttons["signalright"]=Rect2(164,h-378,60,50)
+	var driving := preload("res://scripts/touch_layout.gd").driving(size,large_controls)
+	buttons.merge(driving,true)
+	var gas: Rect2=buttons["gas"]
+	var brake: Rect2=buttons["brake"]
+	var wheel: Rect2=buttons["wheel"]
+	var gear_row:=gas.position.y-64.0
+	buttons["gearup"]=Rect2(gas.position.x,gear_row,gas.size.x,54)
+	buttons["geardown"]=Rect2(brake.position.x,gear_row,brake.size.x,54)
+	buttons["direction"]=buttons["gearup"]
+	buttons["parking"]=Rect2(w-82,gear_row-62,60,52)
+	buttons["handbrake"]=Rect2(w-152,gear_row-62,60,52)
+	buttons["horn"]=Rect2(22,wheel.position.y-57,60,48)
+	buttons["lights"]=Rect2(94,wheel.position.y-57,60,48)
+	buttons["signalleft"]=Rect2(22,wheel.position.y-114,60,48)
+	buttons["hazard"]=Rect2(94,wheel.position.y-114,60,48)
+	buttons["signalright"]=Rect2(166,wheel.position.y-114,60,48)
 	buttons["map"]=Rect2(20,68,190,190)
 	if use_wheel:
 		buttons.erase("left")
@@ -92,7 +91,7 @@ func touch(index: int,pos: Vector2) -> void:
 		return
 	for k in buttons:
 		if k in ["gearup","geardown"] and game.car.transmission.automatic:continue
-		if k=="direction" and not game.car.transmission.automatic:continue
+		if k=="direction" and not game.car.transmission.explicit_direction:continue
 		if not buttons[k].has_point(pos):continue
 		match k:
 			"wheel":
@@ -117,8 +116,12 @@ func touch(index: int,pos: Vector2) -> void:
 			"photo":game.toggle_photo()
 			"map":
 				open_route_map()
-			"gearup":game.car.transmission.shift(1,game.car.speed)
-			"geardown":game.car.transmission.shift(-1,game.car.speed)
+			"gearup":
+				game.car.transmission.shift(1,game.car.speed)
+				queue_redraw()
+			"geardown":
+				game.car.transmission.shift(-1,game.car.speed)
+				queue_redraw()
 			_:fingers[index]=k
 		return
 
@@ -221,11 +224,11 @@ func _draw() -> void:
 	if game.camera_mode==1:draw_cockpit()
 	var bg := Color(0.045,0.055,0.065,0.73)
 	var accent := Color("80d6fa")
-	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"+","geardown":"-","horn":"H","lights":"L","signalleft":"<","signalright":">","hazard":"!","parking":"P","handbrake":"HB","direction":"R" if game.car.transmission.reverse_selected else "D"}
+	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"G+","geardown":"G−","horn":"H","lights":"L","signalleft":"<","signalright":">","hazard":"!","parking":"P","handbrake":"HB","direction":"R" if game.car.transmission.reverse_selected else "D"}
 	for key in buttons:
 		if key=="map":continue
 		if key in ["gearup","geardown"] and game.car.transmission.automatic:continue
-		if key=="direction" and not game.car.transmission.automatic:continue
+		if key=="direction" and not game.car.transmission.explicit_direction:continue
 		var r: Rect2=buttons[key]
 		if key=="wheel":
 			draw_wheel(r.get_center(),r.size.x*0.46,wheel_angle)

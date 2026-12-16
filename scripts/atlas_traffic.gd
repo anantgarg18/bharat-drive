@@ -22,6 +22,7 @@ var visible_detail_count:=0
 var proxy_count:=0
 var max_step_metres:=0.0
 var avoided_jumps:=0
+var recycled_blocked:=0
 var lanes: Dictionary={}
 var lane_tile:=Vector2i(99999,99999)
 
@@ -140,6 +141,7 @@ func spawn(index: int) -> void:
 		r["progress"]=progress
 		r["target_speed"]=rng.randf_range(6.0,13.0)
 		r["speed"]=float(r["target_speed"])
+		r["blocked_seconds"]=0.0
 		cars[index].visible=true
 		cars[index].collision_layer=4
 		place(index)
@@ -223,6 +225,19 @@ func tick(dt: float) -> void:
 			car.position=old_position
 			car.rotation=old_rotation
 			avoidance_blocks+=1
+		if float(r["speed"])<0.1 and float(r["target_speed"])>2.0:
+			r["blocked_seconds"]=float(r.get("blocked_seconds",0.0))+dt
+		else:
+			r["blocked_seconds"]=0.0
+		# Recycle only long-stalled cars far behind the player. Nearby queues
+		# keep their colliders and never jump to a different road to escape.
+		var behind: float=(car.position-player.position).dot(-player.global_basis.z)
+		if float(r["blocked_seconds"])>=25.0 and car.position.distance_squared_to(player.position)>180.0*180.0 and behind < -60.0:
+			r["a"]=-1
+			car.visible=false
+			car.collision_layer=0
+			recycled_blocked+=1
+			continue
 		max_step_metres=maxf(max_step_metres,old_position.distance_to(car.position))
 		if animate and is_instance_valid(r["detail"]) and r["detail"].visible:
 			for wheel in r["wheels"]:Art.animate_wheel(wheel,float(r["speed"]),spin_dt,0.0)

@@ -86,6 +86,7 @@ func run_test() -> void:
 	game.car.parking_brake=false
 	game.car.transmission.automatic=true
 	game.car.transmission.reverse_selected=false
+	game.car.transmission.explicit_direction=true
 	if not game.car.transmission.select_direction(0.0):
 		quit(1)
 		return
@@ -97,6 +98,7 @@ func run_test() -> void:
 	if game.car.transmission.step(0.0,0.2,false,true)!=0.0:
 		quit(1)
 		return
+	game.car.transmission.explicit_direction=false
 	game.save_profile()
 	if not FileAccess.file_exists(game.PROFILE):
 		quit(1)

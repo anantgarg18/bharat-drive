@@ -24,3 +24,8 @@
 
 - Add four original fictional shop-board designs using one 512x256 atlas and the existing one-batch sign geometry; still absent in Smooth. Add mandatory graphical shader/capture validation.
 - Diagnose import errors as Godot LightmapGI editor capability checks on hosts without a Vulkan ICD. Install the free Mesa software Vulkan driver in CI; keep strict error checks and CPU import compression.
+
+- Apply shared brake-to-reverse with a brief stop hold in NCR and the original map. Accelerator stops reverse movement before driving forward. Manual shifts use sequential R/N/forward gears with direction interlocks and neutral coast.
+- Enlarge and space wheel, pedals and shift buttons using shared layout dimensions, with Android driving-zone safe-area insets.
+- Remove coplanar straight road extension overlaps and tighten local junction matching. Add selective unmeasured Gurugram skyline variation while preserving sourced heights.
+- Recover validated streaming and blocked-traffic work. Recycle long-stalled cars far behind the player while preserving nearby queues.

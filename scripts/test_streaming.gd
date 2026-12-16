@@ -1,0 +1,52 @@
+extends SceneTree
+const Atlas = preload("res://scripts/atlas_data.gd")
+const World = preload("res://scripts/atlas_world.gd")
+func _initialize() -> void:
+	call_deferred("run_test")
+func run_test() -> void:
+	var atlas = Atlas.new()
+	if not atlas.load_map():
+		push_error("Streaming test requires offline map")
+		quit(1)
+		return
+	var world = World.new()
+	world.atlas = atlas
+	world.quality_level = 0
+	root.add_child(world)
+	var permanent := world.get_child_count()
+	var locations: Array[Vector3] = []
+	for name in ["Malviya Nagar Metro Station", "New Colony Gurugram"]:
+		var result = atlas.search(name)
+		if result.is_empty():
+			push_error("Streaming fixture location missing")
+			quit(1)
+			return
+		locations.append(Vector3(float(result[0][1]),0.05,float(result[0][2])))
+	var peak_chunks := 0
+	for cycle in range(8):
+		var position = locations[cycle%2]
+		world.update_around(position,true)
+		await process_frame
+		world.refresh_tree_lod(position)
+		peak_chunks = maxi(peak_chunks,world.chunks.size())
+		if world.chunks.size()>9 or not world.pending_chunks.is_empty() or world.get_child_count()!=permanent+world.chunks.size():
+			push_error("Retired streaming chunks remained resident")
+			quit(1)
+			return
+		for group in world.tree_lod_groups:
+			if not is_instance_valid(group) or not group.is_inside_tree():
+				push_error("Vegetation LOD retained a retired chunk")
+				quit(1)
+				return
+	var edge = locations[0]
+	edge.x = floorf(edge.x/400.0)*400.0+395.0
+	world.update_around(edge,true)
+	world.update_around(edge,false,Vector3(83.33,0,0))
+	if world.chunks.size()+world.pending_chunks.size()>12:
+		push_error("Smooth predictive strip exceeded twelve chunks")
+		quit(1)
+		return
+	world.queue_free()
+	await process_frame
+	print("PASS: eight distant streaming relocations; peak ",peak_chunks," chunks, retired nodes freed and prefetch bounded")
+	quit(0)

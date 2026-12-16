@@ -109,7 +109,6 @@ func _ready() -> void:
 		car.save_path = "user://atlas_drive_v5.json"
 		add_child(car)
 		car.select_vehicle(2,0)
-		car.transmission.explicit_direction=true
 		var hits := atlas.search("Malviya Nagar Metro Station")
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))

@@ -67,12 +67,24 @@ func layout() -> void:
 		"mode":Rect2(w-300,h-310,142,56),"handbrake":Rect2(w-144,h-286,118,54),
 		"down":Rect2(w-300,h-244,67,54),"up":Rect2(w-225,h-244,67,54)
 	}
+	var driving := preload("res://scripts/touch_layout.gd").driving(size,true)
+	areas.merge(driving,true)
+	var gas: Rect2=areas["gas"]
+	var brake: Rect2=areas["brake"]
+	var gear_y:=gas.position.y-64.0
+	var gear_w:=(brake.size.x-10.0)*0.5
+	areas["down"]=Rect2(brake.position.x,gear_y,gear_w,54)
+	areas["up"]=Rect2(brake.position.x+gear_w+10,gear_y,gear_w,54)
+	areas["handbrake"]=Rect2(gas.position.x,gear_y,gas.size.x,54)
+	areas["mode"]=Rect2(brake.position.x,gear_y-62,brake.size.x,52)
 	if wheel_mode:
 		areas.erase("left")
 		areas.erase("right")
-		areas["wheel"] = Rect2(28,h-214,192,192)
-		areas["horn"]=Rect2(28,h-270,54,45)
-		areas["lights"]=Rect2(92,h-270,54,45)
+		var wheel: Rect2=areas["wheel"]
+		areas["horn"]=Rect2(22,wheel.position.y-58,66,48)
+		areas["lights"]=Rect2(100,wheel.position.y-58,90,48)
+	else:
+		areas.erase("wheel")
 	queue_redraw()
 
 func held(action: String) -> bool:
@@ -271,7 +283,7 @@ func _draw() -> void:
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145,6)),Color("344451"))
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145*clampf(rpm/7800.0,0.0,1.0),6)),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
-	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
+	var names := ["SMOOTH 58%","BALANCED 72%","HIGH 100%"]
 	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"GAS","camera":camera_name,"menu":"MENU","photo":"PHOTO VIEW","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+","handbrake":"HANDBRAKE","wheel":"STEER"}
 	for key in areas:
 		if key=="photo" and not free_mode: continue

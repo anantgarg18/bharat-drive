@@ -256,6 +256,8 @@ func _switch_mode() -> void:
 
 func _shift(direction: int) -> void:
 	car.transmission.shift(direction,car.speed)
+	hud.gear = car.transmission.gear
+	hud.queue_redraw()
 
 func apply_quality() -> void:
 	# Native-resolution UI; scale the 3D buffer independently.

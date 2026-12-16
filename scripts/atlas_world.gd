@@ -402,6 +402,11 @@ func instance_parts(root: Node3D,parts: Array,transforms: Array[Transform3D]) ->
 		for t in transforms:combined.append(t*part[1])
 		batch(root,part[0],combined,quality_level>0,part[2])
 
+# Match the centimetre precision of the map extract. Half-metre snapping
+# could invent a junction between unrelated lanes or nearby road endpoints.
+static func road_endpoint_key(point: Vector2) -> Vector2i:
+	return Vector2i(roundi(point.x*100.0),roundi(point.y*100.0))
+
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
 	add_child(root)
@@ -464,9 +469,12 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var collision:=PackedVector3Array()
 	land_surfaces(root,data)
 	for r in data["r"]:
-		for p in [Vector2(float(r[0]),float(r[1])),Vector2(float(r[2]),float(r[3]))]:
-			var key:=Vector2i(roundi(p.x*2.0),roundi(p.y*2.0))
-			var e: Array=road_endpoints.get(key,[0,0.0,p,0])
+		var start := Vector2(float(r[0]),float(r[1]))
+		var end := Vector2(float(r[2]),float(r[3]))
+		for p in [start,end]:
+			var key:=road_endpoint_key(p)
+			var e: Array=road_endpoints.get(key,[0,0.0,p,0,[]])
+			e[4].append((end-start).normalized() if p==start else (start-end).normalized())
 			e[0]=int(e[0])+1
 			if float(r[4])>=float(e[1]):
 				e[1]=float(r[4])
@@ -474,9 +482,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			road_endpoints[key]=e
 	for e in road_endpoints.values():
 		if int(e[0])<2:continue
+		if int(e[0])==2 and e[4][0].dot(e[4][1]) < -0.9999:continue
 		var p: Vector2=e[2]
 		var width:=float(e[1])
-		var patch:=Transform3D(Basis.from_scale(Vector3(width,0.056,width)),Vector3(p.x,-0.002,p.y))
+		var patch:=Transform3D(Basis.from_scale(Vector3(width,0.060,width)),Vector3(p.x,0.005,p.y))
 		match int(e[3]):
 			1:concrete_joins.append(patch)
 			2:earth_joins.append(patch)
@@ -499,7 +508,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var road_tag:=String(r[9]) if r.size()>9 else ""
 		var surface_class:=road_surface_class(road_tag)
 		if road_tag!="":source_surface_count+=1
-		var road_transform:=Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length+0.35)),center)
+		var road_transform:=Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length)),center)
 		match surface_class:
 			1:concrete_roads.append(road_transform)
 			2:earth_roads.append(road_transform)
@@ -512,8 +521,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				var sign_side:=float(side)
 				var bit:=1 if sign_side<0.0 else 2
 				if sidewalk>=0 and (sidewalk & bit)==0:continue
-				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(a.x*2.0),roundi(a.z*2.0))][0])>=3 else 0.0
-				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(b.x*2.0),roundi(b.z*2.0))][0])>=3 else 0.0
+				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(a.x,a.z))][0])>=3 else 0.0
+				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(b.x,b.z))][0])>=3 else 0.0
 				var walk_length:=maxf(0.2,length-cut_a-cut_b)
 				var p:=center+direction*(cut_a-cut_b)*0.5+side_dir*sign_side*(width*0.5+0.8)+Vector3(0,0.07,0)
 				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
@@ -583,14 +592,23 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	root.add_child(obstacles)
 	for b in data["b"]:
 		var size:=Vector3(float(b[2]),float(b[4]),float(b[3]))
-		var p:=Vector3(float(b[0]),size.y*0.5,float(b[1]))
-		var angle:=float(b[5]) if b.size()>5 else 0.0
-		var basis:=Basis(Vector3.UP,angle)
-		var group:=posmod(int(p.x+p.z),4)
+		var district_point:=Vector2(float(b[0]),float(b[1]))
 		var building_kind:=String(b[7]) if b.size()>7 else "yes"
 		var material_tag:=String(b[8]) if b.size()>8 else ""
+		var seed_value:=posmod(floori(district_point.x*7.0)+floori(district_point.y*13.0),101)
+		var gurugram:=district_point.x < -4500.0 and district_point.y > 1000.0
+		var office:=building_kind in ["office","commercial","hotel"]
+		var measured: bool=b.size()>9 and bool(b[9])
+		if not measured and gurugram and office and minf(size.x,size.z)>12.0:
+			size.y=maxf(size.y,21.0+float(seed_value%12)*3.0)
+		elif not measured and gurugram and building_kind=="apartments" and minf(size.x,size.z)>11.0:
+			size.y=maxf(size.y,15.0+float(seed_value%9)*3.0)
+		var p:=Vector3(district_point.x,size.y*0.5,district_point.y)
+		var angle:=float(b[5]) if b.size()>5 else 0.0
+		var basis:=Basis(Vector3.UP,angle)
+		var group: int=seed_value%4 if gurugram else [0,1,2,2,3][seed_value%5]
 		if material_tag.contains("brick"):group=2
-		if material_tag.contains("glass") or building_kind in ["office","commercial","hotel"] and size.y>=15.0:group=4
+		elif material_tag.contains("glass") or (office and size.y>=15.0):group=4
 		elif building_kind in ["retail","supermarket","commercial"]:group=5
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
