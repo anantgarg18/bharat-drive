@@ -36,3 +36,5 @@
 
 - Add timed mapped NCR traffic heads and stop-line behaviour. Constrain inferred widths on verified opposing carriageways while preserving source measurements.
 - Rebuild the City Auto as an open-sided three-wheeler, and diversify Classic commercial and market profiles with terraces, balconies and adjusted collision shapes.
+
+- Persist separate NCR engine and horn volume choices. Stage profile writes before replacement and distinguish the elevated pilot on the map.

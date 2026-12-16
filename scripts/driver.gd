@@ -33,7 +33,12 @@ var save_path := SAVE_FILE
 var speed_cap := 300.0
 var world_limit := 995.0
 var steering_gain := 1.0
-var sound_gain := 1.0
+var sound_gain := 1.0:
+	set(value):
+		sound_gain=clampf(value,0.0,1.5)
+		if is_instance_valid(engine_audio):
+			engine_audio.volume_db=-23.0+linear_to_db(maxf(sound_gain,0.001))
+var horn_gain := 1.0
 var indicator_mode := 0
 var signal_phase := 0.0
 var parking_brake := false
@@ -160,7 +165,8 @@ func set_headlights(on: bool) -> void:
 			light.visible = on
 
 func honk() -> void:
-	if is_instance_valid(horn_audio):
+	if is_instance_valid(horn_audio) and horn_gain>0.0:
+		horn_audio.volume_db=-10.0+linear_to_db(horn_gain)
 		horn_audio.play()
 
 func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog: float = 0.0, handbrake: bool = false) -> void:

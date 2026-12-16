@@ -14,6 +14,10 @@ var weather:=0
 var traffic_level:=1
 var route_target:=Vector2.ZERO
 var route_target_height:=0.0
+const AUDIO_LEVELS: Array[float] = [1.0,0.45,0.0]
+var engine_volume:=0
+var horn_volume:=0
+
 var reroute_elapsed:=0.0
 var cockpit_visible:=false
 var photo_mode:=false
@@ -151,6 +155,10 @@ func _ready() -> void:
 			target_fps=60 if int(cfg.get_value("drive","fps",30))==60 else 30
 			Engine.max_fps=target_fps
 			adaptive_graphics=bool(cfg.get_value("drive","adaptive",true))
+			engine_volume=clampi(int(cfg.get_value("drive","engine_volume",0)),0,AUDIO_LEVELS.size()-1)
+			horn_volume=clampi(int(cfg.get_value("drive","horn_volume",0)),0,AUDIO_LEVELS.size()-1)
+			apply_audio_settings()
+
 			weather=posmod(int(cfg.get_value("drive","weather",0))-1,4)
 			cycle_weather()
 			traffic_level=clampi(int(cfg.get_value("drive","traffic",1)),0,3)
@@ -577,6 +585,10 @@ func apply_renderer_features() -> void:
 		environment.glow_intensity=0.30
 	print("RENDER PROFILE ",renderer," quality=",quality)
 
+func apply_audio_settings() -> void:
+	car.sound_gain=AUDIO_LEVELS[engine_volume]
+	car.horn_gain=AUDIO_LEVELS[horn_volume]
+
 func save_profile() -> void:
 	if not profile_ready or not loaded:return
 	if "--atlas-preview" in OS.get_cmdline_user_args() or "--graphics-preview" in OS.get_cmdline_user_args():return
@@ -590,6 +602,8 @@ func save_profile() -> void:
 	cfg.set_value("drive","quality",quality)
 	cfg.set_value("drive","fps",target_fps)
 	cfg.set_value("drive","adaptive",adaptive_graphics)
+	cfg.set_value("drive","engine_volume",engine_volume)
+	cfg.set_value("drive","horn_volume",horn_volume)
 	cfg.set_value("drive","camera",camera_mode)
 	cfg.set_value("drive","destination",route_target)
 	cfg.set_value("drive","destination_height",route_target_height)

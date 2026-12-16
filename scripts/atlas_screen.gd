@@ -645,6 +645,16 @@ func open_settings() -> void:
 		brake_opacity=(brake_opacity+1)%CONTROL_OPACITY.size()
 		save_controls()
 		open_settings())
+	add_button(grid,"Engine audio / "+["NORMAL","LOW","OFF"][game.engine_volume],func():
+		game.engine_volume=(game.engine_volume+1)%game.AUDIO_LEVELS.size()
+		game.apply_audio_settings()
+		game.save_profile()
+		open_settings())
+	add_button(grid,"Horn audio / "+["NORMAL","LOW","OFF"][game.horn_volume],func():
+		game.horn_volume=(game.horn_volume+1)%game.AUDIO_LEVELS.size()
+		game.apply_audio_settings()
+		game.save_profile()
+		open_settings())
 	add_button(grid,"FPS / "+str(game.target_fps),func():
 		game.target_fps=60 if game.target_fps==30 else 30
 		Engine.max_fps=game.target_fps

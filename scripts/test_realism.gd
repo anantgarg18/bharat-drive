@@ -113,7 +113,23 @@ func run_test() -> void:
 		quit(1)
 		return
 	game.car.transmission.explicit_direction=false
+	game.engine_volume=1
+	game.horn_volume=2
+	game.apply_audio_settings()
+	game.car.honk()
+	if game.car.horn_audio.playing or not is_equal_approx(game.car.sound_gain,0.45):
+		push_error("Independent NCR audio gain failed")
+		quit(1)
+		return
 	game.save_profile()
+	var audio_profile:=ConfigFile.new()
+	if audio_profile.load(game.PROFILE)!=OK or audio_profile.get_value("drive","engine_volume")!=1 or audio_profile.get_value("drive","horn_volume")!=2:
+		push_error("NCR audio choices did not persist")
+		quit(1)
+		return
+	game.engine_volume=0
+	game.horn_volume=0
+	game.apply_audio_settings()
 	if not FileAccess.file_exists(game.PROFILE):
 		quit(1)
 		return
