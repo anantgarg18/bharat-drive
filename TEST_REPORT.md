@@ -37,3 +37,5 @@ NCR opacity follow-up passed four landscape touch regions and complete realism i
 Simple junction topology fixture verifies an orthogonal T-junction triangulates to one four-corner surface meeting the three trimmed approaches, and that a short approach retains fallback geometry. Godot realism and eight-location streaming regression pass with the production mesh code. The offline atlas contains 6,995 candidates under the same eligibility rules. Actual render inspection of this follow-up and broader intersection acceptance remain pending.
 
 Actual joined-surface capture completed with exit 0 on Godot 4.4.1 Compatibility/llvmpipe. Inspected the surface meeting each of the three trimmed approaches at (8690.53, -4562.65). No script or shader error was reported in /workspace/bharat-junction-render.log. This verifies one rendered T-junction, not the set of all intersections.
+
+Final integrated local run of the joined-junction checkpoint passed all 18 groups with Godot 4.4.1. Build 70 completed successfully. Build 71 was still running at the verification checkpoint.
