@@ -404,8 +404,8 @@ func instance_parts(root: Node3D,parts: Array,transforms: Array[Transform3D]) ->
 
 # Match the centimetre precision of the map extract. Half-metre snapping
 # could invent a junction between unrelated lanes or nearby road endpoints.
-static func road_endpoint_key(point: Vector2) -> Vector2i:
-	return Vector2i(roundi(point.x*100.0),roundi(point.y*100.0))
+static func road_endpoint_key(point: Vector2, layer: int = 0) -> Vector3i:
+	return Vector3i(roundi(point.x*100.0),roundi(point.y*100.0),layer)
 
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
@@ -472,7 +472,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var start := Vector2(float(r[0]),float(r[1]))
 		var end := Vector2(float(r[2]),float(r[3]))
 		for p in [start,end]:
-			var key:=road_endpoint_key(p)
+			var key:=road_endpoint_key(p,int(r[14]) if r.size()>14 else 0)
 			var e: Array=road_endpoints.get(key,[0,0.0,p,0,[]])
 			e[4].append((end-start).normalized() if p==start else (start-end).normalized())
 			e[0]=int(e[0])+1
@@ -500,6 +500,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		if length<0.2:continue
 		var yaw:=atan2(direction.x,direction.z)
 		var width:=float(r[4])
+		var layer:=int(r[14]) if r.size()>14 else 0
 		var road_type:=String(r[6]) if r.size()>6 else ""
 		var road_name:=String(r[7]) if r.size()>7 else ""
 		var lanes:=clampi(int(r[8]),1,8) if r.size()>8 else 2
@@ -521,8 +522,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				var sign_side:=float(side)
 				var bit:=1 if sign_side<0.0 else 2
 				if sidewalk>=0 and (sidewalk & bit)==0:continue
-				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(a.x,a.z))][0])>=3 else 0.0
-				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(b.x,b.z))][0])>=3 else 0.0
+				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(a.x,a.z),layer)][0])>=3 else 0.0
+				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(b.x,b.z),layer)][0])>=3 else 0.0
 				var walk_length:=maxf(0.2,length-cut_a-cut_b)
 				var p:=center+direction*(cut_a-cut_b)*0.5+side_dir*sign_side*(width*0.5+0.8)+Vector3(0,0.07,0)
 				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))

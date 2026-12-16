@@ -4,6 +4,11 @@ const World = preload("res://scripts/atlas_world.gd")
 func _initialize() -> void:
 	call_deferred("run_test")
 func run_test() -> void:
+	var point := Vector2(500.0,-210.0)
+	if World.road_endpoint_key(point,0)==World.road_endpoint_key(point,1) or World.road_endpoint_key(point)==World.road_endpoint_key(point+Vector2(0.12,0.0)):
+		push_error("Junction key merged distinct grade layers or nearby endpoints")
+		quit(1)
+		return
 	var atlas = Atlas.new()
 	if not atlas.load_map():
 		push_error("Streaming test requires offline map")

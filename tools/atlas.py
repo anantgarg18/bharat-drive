@@ -1,7 +1,7 @@
 """Build the offline NCR map from OSM vector data. No Google tiles or fabricated geography."""
 import json, math, urllib.request, urllib.parse, time
 from pathlib import Path
-from road_rules import road_direction
+from road_rules import road_direction, vertical_road_tags
 P=Path('assets');P.mkdir(exist_ok=True)
 ORIGIN=(28.49,77.115)
 BBOX="28.435,77.005,28.55,77.23"
@@ -117,6 +117,7 @@ def main():
         try:width=max(3,min(24,float(t.get('width',width))))
         except (ValueError,TypeError):pass
         direction=road_direction(t)
+        bridge,tunnel,layer=vertical_road_tags(t)
         for a,b in zip(ids2,ids2[1:]):
             if a==b:continue
             edges.append([a,b,direction])
@@ -128,7 +129,7 @@ def main():
             for k in range(count):
                 f=k/count;h=(k+1)/count
                 p=[x+(u-x)*f,z+(v-z)*f,x+(u-x)*h,z+(v-z)*h,width]
-                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ,str(t.get('name','')),int(t.get('lanes','2')) if str(t.get('lanes','2')).isdigit() else 2,str(t.get('surface','')),sidewalk_mask(t),str(t.get('maxspeed','')),str(t.get('bridge',''))])
+                tile((p[0]+p[2])/2,(p[1]+p[3])/2)['r'].append([round(a,2) for a in p]+[direction,typ,str(t.get('name','')),int(t.get('lanes','2')) if str(t.get('lanes','2')).isdigit() else 2,str(t.get('surface','')),sidewalk_mask(t),str(t.get('maxspeed','')),bridge,tunnel,layer])
         if t.get('name') and ids2:add_place(t['name'],nodes[ids2[len(ids2)//2]],'Road')
     for obj in places_raw['elements']:
         t=obj.get('tags',{});p=obj.get('center',obj)

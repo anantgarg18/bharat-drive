@@ -1,5 +1,5 @@
 import unittest
-from road_rules import road_direction
+from road_rules import road_direction, vertical_road_tags
 
 class RoadDirectionTests(unittest.TestCase):
     def test_explicit_two_way_overrides_default(self):
@@ -15,6 +15,12 @@ class RoadDirectionTests(unittest.TestCase):
         self.assertEqual(road_direction({'highway': 'motorway'}), 1)
         self.assertEqual(road_direction({'junction': 'roundabout'}), 1)
         self.assertEqual(road_direction({'highway': 'residential'}), 0)
+
+    def test_vertical_tags_preserve_explicit_layers(self):
+        self.assertEqual(vertical_road_tags({'bridge': 'yes', 'layer': '2'}), ('yes', '', 2))
+        self.assertEqual(vertical_road_tags({'tunnel': 'yes'}), ('', 'yes', -1))
+        self.assertEqual(vertical_road_tags({'bridge': 'no', 'layer': 'invalid'}), ('no', '', 0))
+        self.assertEqual(vertical_road_tags({'bridge': 'yes', 'layer': '0'}), ('yes', '', 0))
 
 if __name__ == '__main__':
     unittest.main()
