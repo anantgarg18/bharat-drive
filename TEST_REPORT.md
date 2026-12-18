@@ -83,3 +83,5 @@ Sprint VI adds a four-lane median regression, real GLB import and draw-budget ch
 All 20 local Sprint VI integration groups passed, including strict cached import, the three rig/speed display checks, transmission, collision and streaming tests, and all four tunnel ramps. The source-only follow-up also passed scene and garage, road grade, four landscape touch layouts, three expanded cockpit configurations and the mixed-width T-junction regression. No physical Android testing took place.
 
 The targeted follow-up passed flyover/underpass, streaming, scene, realism and touch validation. Regression checks prove the Balanced tunnel pool illuminates in daylight, Smooth uses no dynamic tunnel lights, and eligible mixed-width junctions retain their narrow approach cross-sections.
+
+Build 79's Compatibility APK passed metadata and v1/v2/v3 signature validation. Build 79 and 78 Vulkan logs show signed packages followed by badging failure on the Godot 4.4.1 binary manifest feature types. The follow-up tests the two-feature manifest normalization. CI will now withhold the Vulkan artifact unless both signature and package metadata checks complete successfully.

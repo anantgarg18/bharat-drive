@@ -286,6 +286,7 @@ jobs:
             atlas-*.png
           if-no-files-found: ignore
       - name: Export experimental Vulkan Mobile edition
+        id: vulkan_export
         continue-on-error: true
         shell: bash
         run: |
@@ -297,10 +298,18 @@ jobs:
           sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
           godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
           test -s build/BharatDrive-Mobile.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-Mobile.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/BharatDrive-Mobile.apk > apk-mobile-info.txt
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          python3 tools/normalize_vulkan_manifest.py build/BharatDrive-Mobile.apk "$RUNNER_TEMP/vulkan-unsigned.apk"
+          "$build_tools/zipalign" -P 16 -f 4 "$RUNNER_TEMP/vulkan-unsigned.apk" "$RUNNER_TEMP/vulkan-aligned.apk"
+          "$build_tools/apksigner" sign --ks "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+            --ks-key-alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
+            --ks-pass env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD --key-pass env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD \
+            --out build/BharatDrive-Mobile.apk "$RUNNER_TEMP/vulkan-aligned.apk"
+          "$build_tools/apksigner" verify --verbose build/BharatDrive-Mobile.apk
+          "$build_tools/aapt" dump badging build/BharatDrive-Mobile.apk > apk-mobile-info.txt
           sed -n '1,15p' apk-mobile-info.txt
       - uses: actions/upload-artifact@v4
+        if: steps.vulkan_export.outcome == 'success'
         with:
           name: BharatDrive-Mobile-Vulkan-${{ github.ref_name }}-${{ github.run_number }}
           path: build/BharatDrive-Mobile.apk

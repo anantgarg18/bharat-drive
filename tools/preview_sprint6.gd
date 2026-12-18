@@ -30,6 +30,7 @@ func capture() -> void:
 	game.car.speed=11.1
 	game.car.set_cockpit(true)
 	game.update_camera(1.0)
+	game.screen.queue_redraw()
 	if not await save_frame("atlas-s6-cockpit.png"):return
 	await game.close_game()
 
