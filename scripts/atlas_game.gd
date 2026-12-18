@@ -124,8 +124,8 @@ func _ready() -> void:
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))
 		var spawn:=atlas.road_spawn(start,650.0,true)
-		var near: Vector2=spawn["position"]
-		car.rotation.y=float(spawn["yaw"])
+		var near: Vector2=spawn.get("position",start)
+		car.rotation.y=float(spawn.get("yaw",0.0))
 		car.position=Vector3(near.x,0.05+float(spawn.get("height",0.0)),near.y)
 		var cfg:=ConfigFile.new()
 		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args() and not "--graphics-preview" in OS.get_cmdline_user_args()
@@ -511,7 +511,12 @@ func cycle_weather() -> void:
 	(world.earth_road_mesh.material as StandardMaterial3D).albedo_color=Color("86755d") if weather==3 else Color("ab9477")
 
 func spawn_place(p: Array) -> void:
-	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0)
+	var reference:=-6.0 if p[0]==atlas.grades.UNDERPASS else 0.0
+	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0,false,reference)
+	if spawn.is_empty():
+		screen.notice="No road available on that level"
+		screen.close_panel()
+		return
 	car.teleport(spawn["position"],float(spawn["yaw"]),float(spawn.get("height",0.0)))
 	world.update_around(car.position,true)
 	traffic.reset_nearby()
@@ -524,7 +529,10 @@ func spawn_place(p: Array) -> void:
 	update_camera(1.0)
 
 func reset_to_road() -> void:
-	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0)
+	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0,false,car.position.y-car.ROAD_Y)
+	if spawn.is_empty():
+		screen.notice="No recovery road on this level"
+		return
 	car.teleport(spawn["position"],float(spawn["yaw"]),float(spawn.get("height",0.0)))
 	world.update_around(car.position,true)
 	traffic.reset_nearby()

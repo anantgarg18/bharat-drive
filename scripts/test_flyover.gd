@@ -175,6 +175,11 @@ func check_underpass(atlas,driver) -> bool:
 		var below: Vector2=(segment[0]+segment[1])*0.5
 		if not require_case(grades.sample(below,0.0,0.3)==0.0 and grades.sample(below,-6.0,0.3)==-6.0,
 			"Surface and covered roadway must retain independent support"):return false
+		var underground: Dictionary=atlas.road_spawn(below,130.0,false,-6.0)
+		var surface: Dictionary=atlas.road_spawn(below,130.0,false,0.0)
+		if not require_case(not underground.is_empty() and float(underground["height"])==-6.0
+			and (surface.is_empty() or absf(float(surface["height"]))<1.75),
+			"Road recovery moved the vehicle to a different level"):return false
 		var route: PackedVector2Array=atlas.route(below,portal[3],-6.0,0.0)
 		if not require_case(atlas.nearest_level_node(Vector2(8500,-4500),-6.0)==-1,
 			"GPS substituted the surface for a nonexistent underground destination"):return false

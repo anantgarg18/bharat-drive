@@ -133,7 +133,8 @@ func scenic_spawn(point: Vector2,radius: float) -> Vector2:
 
 # Place the car on the mapped road segment itself, aligned to its direction.
 # Lane positions are estimated from available road width, not surveyed lane geometry.
-func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> Dictionary:
+func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false,reference_height: float=0.0) -> Dictionary:
+	if not point.is_finite() or not is_finite(reference_height) or not is_finite(radius) or radius<=0.0:return {}
 	var best: Dictionary={}
 	var score:=-INF
 	var tile:=Vector2i(floori(point.x/400),floori(point.y/400))
@@ -161,6 +162,10 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 				var mid:=(a+b)*0.5
 				var distance:=mid.distance_to(point)
 				if distance>radius:continue
+				var elevation:=0.0
+				if grades.has_grade(r) and grades.heights.has(a) and grades.heights.has(b):
+					elevation=lerpf(grades.heights[a],grades.heights[b],0.5)
+				if absf(elevation-reference_height)>1.75:continue
 				var dir:=(b-a).normalized()
 				var one_way:=int(r[5]) if r.size()>5 else 0
 				if one_way==-1:dir=-dir
@@ -176,16 +181,20 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 						position=mid+Vector2(dir.y,-dir.x)*lane_offset
 					value+=minf(80.0,float(ahead))*7.5+minf(100.0,float(district_density(mid,density_bins)))*4.0
 				if value>score:
-					var id:=nearest_node(mid)
+					var id:=nearest_level_node(mid,elevation)
 					if id<0 or graph.get_point_connections(id).is_empty():continue
 					score=value
-					var elevation:=0.0
-					if grades.has_grade(r) and grades.heights.has(a) and grades.heights.has(b):
-						elevation=lerpf(grades.heights[a],grades.heights[b],0.5)
 					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width,"height":elevation}
-	if best.is_empty() and prefer_wide:return road_spawn(point,radius,false)
-	if best.is_empty():return {"position":nearest(point),"yaw":0.0,"width":0.0}
-	return best
+	if not best.is_empty():return best
+	if prefer_wide:return road_spawn(point,radius,false,reference_height)
+	var id:=nearest_level_node(point,reference_height)
+	if id<0:return {}
+	var start:=graph.get_point_position(id)
+	var elevation:=float(grades.heights.get(start,0.0))
+	if absf(elevation-reference_height)>1.75:return {}
+	var links:=graph.get_point_connections(id)
+	var direction:=start.direction_to(graph.get_point_position(links[0])) if not links.is_empty() else Vector2.UP
+	return {"position":start,"yaw":atan2(-direction.x,-direction.y),"width":0.0,"height":elevation}
 
 func district_density(point: Vector2,bins: Dictionary) -> int:
 	var key:=Vector2i(floori(point.x/50.0),floori(point.y/50.0))
