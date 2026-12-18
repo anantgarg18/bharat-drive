@@ -400,7 +400,7 @@ func run_test() -> void:
 		quit(1)
 		return
 	var summary: Dictionary=game.summarize_frames(PackedFloat32Array([16.0,16.0,16.0,64.0]))
-	if int(summary["hitches"])!=1 or absf(float(summary["p95_ms"])-64.0)>0.01:
+	if int(summary["hitches"])!=1 or absf(float(summary["p95_ms"])-64.0)>0.01 or absf(float(summary["p99_ms"])-64.0)>0.01:
 		push_error("Frame statistics regression")
 		quit(1)
 		return

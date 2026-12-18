@@ -317,7 +317,7 @@ func _draw() -> void:
 			center_text(Vector2(size.x*0.5,93),game.maneuver_text,19,Color.WHITE)
 	# Small feedback line, not a full dashboard.
 	if game.benchmark_active:
-		center_text(Vector2(size.x*0.5,124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,15.0-game.benchmark_elapsed),16,Color("ffe294"))
+		center_text(Vector2(size.x*0.5,124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
 	if notice!="" and game.dest_name=="":
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
 
@@ -712,6 +712,9 @@ func open_settings() -> void:
 	add_button(grid,"15-second performance test",func():
 		close_panel()
 		game.start_benchmark())
+	add_button(grid,"20-minute performance log",func():
+		close_panel()
+		game.start_benchmark(1200.0))
 	add_button(grid,"Back to pause menu",open_pause)
 	if not game.benchmark_result.is_empty():
 		body.add_child(make_label("Last device test: %.1f FPS average | %.1f ms p95 | %d slow frames"%[game.benchmark_result["mean_fps"],game.benchmark_result["p95_ms"],game.benchmark_result["hitches"]],14))

@@ -296,7 +296,10 @@ func courtyard_building(p: Vector2,size: Vector3,variant: int) -> void:
 		var x:=p.x+float(bay-1)*bay_width
 		item("shop",Vector3(x,1.58,front-0.08),Vector3(bay_width*0.88,2.65,0.13))
 		item("red" if (bay+variant)%2==0 else "sign",
-			Vector3(x,3.1,front-0.48),Vector3(bay_width*0.90,0.22,0.96))
+			Vector3(x,3.1,front-0.88),Vector3(bay_width*0.95,0.24,1.54))
+		for side in [-1.0,1.0]:
+			item("sandstone",Vector3(x+float(side)*bay_width*0.46,1.48,front-1.46),Vector3(0.21,2.96,0.24))
+		item("walk",Vector3(x,0.05,front-0.76),Vector3(bay_width*0.94,0.08,1.55))
 		if main_height>5.8:
 			item("glass",Vector3(x,4.8,front-0.07),Vector3(bay_width*0.54,1.35,0.12))
 			item("white",Vector3(x,4.0,front-0.37),Vector3(bay_width*0.64,0.22,0.74))

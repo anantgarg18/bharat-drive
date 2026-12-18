@@ -13,3 +13,5 @@ Sprint III facade patterns, terraced building profiles and Classic frontage geom
 The later Metro Bus exterior uses original project-authored geometry and materials. It uses no third-party model or company identity.
 
 Sprint IV tunnel geometry, podium and courtyard variants, and cargo truck body are original project-authored geometry. The tunnel follows attributed OpenStreetMap alignment with illustrative vertical profiles. Existing materials are reused.
+
+Sprint V adds original procedural compact-car, sedan fallback and SUV shells, inferred roof shapes, and Classic market shade structures. Existing materials and licensed detailed vehicles are retained.

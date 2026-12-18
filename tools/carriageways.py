@@ -33,6 +33,7 @@ def trim_inferred_carriageways(tiles):
     records = []
     bins = defaultdict(list)
     widths = []
+    cuts = []
     for tile in tiles.values():
         for road in tile["r"]:
             if road[5]==0 or road[15]:
@@ -56,7 +57,14 @@ def trim_inferred_carriageways(tiles):
                 desired = round(gap-0.15,2)
                 # Keep space for the tagged lanes. Flag tighter pairs in the
                 # surface audit instead of squeezing them into unusable roads.
-                if desired<max(3.0,2.45*max(road[8],other[8])):
+                minimum = max(3.0,2.45*max(road[8],other[8]))
+                if desired<minimum:
+                    # Retain the outside half of each road and keep the
+                    # mapped centreline inside both remaining paved strips.
+                    if (desired>=2.8 and identity[0] and road[14]==0
+                            and road[6]==other[6] and road[6] in ("primary","secondary")
+                            and not any(tag in identity[0].lower() for tag in ("flyover","underpass"))):
+                        cuts.append((len(records),index,desired*0.5))
                     continue
                 width=min(width,desired)
                 widths[index]=min(widths[index],desired)
@@ -68,5 +76,21 @@ def trim_inferred_carriageways(tiles):
     for road,width in zip(records,widths):
         if width<road[4]:
             road[4]=width
+            changed+=1
+    reductions = defaultdict(lambda: [0.0,0.0])
+    for a,b,inside in cuts:
+        for current,other in ((a,b),(b,a)):
+            road,opposing = records[current],records[other]
+            ax,ay,bx,by = road[:4]
+            cx,cy,dx,dy = opposing[:4]
+            cross = (bx-ax)*(cy+dy-2*ay)-(by-ay)*(cx+dx-2*ax)
+            side = 1 if cross>0 else 0
+            reductions[current][side] = max(reductions[current][side],road[4]*0.5-inside)
+    for index,edges in reductions.items():
+        road = records[index]
+        if road[4]-sum(edges)<max(3.0,2.45*road[8]):
+            continue
+        if any(edge>0.0 for edge in edges):
+            road.extend(round(edge,2) for edge in edges)
             changed+=1
     return changed

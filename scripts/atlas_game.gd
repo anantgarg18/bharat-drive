@@ -50,6 +50,10 @@ var frame_stats_elapsed:=0.0
 var last_draw_calls:=0
 var last_triangles:=0
 var benchmark_active:=false
+var benchmark_duration:=15.0
+var benchmark_peak_memory:=0
+var benchmark_peak_traffic:=0
+var benchmark_peak_chunks:=0
 var benchmark_last_usec:=0
 var pedestrian_budget:=12
 var mirror_elapsed:=0.0
@@ -187,8 +191,12 @@ func _ready() -> void:
 	elif "--graphics-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture_graphics")
 
-func start_benchmark() -> void:
+func start_benchmark(duration: float=15.0) -> void:
 	benchmark_active=true
+	benchmark_duration=clampf(duration,15.0,1200.0)
+	benchmark_peak_memory=0
+	benchmark_peak_traffic=0
+	benchmark_peak_chunks=0
 	benchmark_elapsed=0.0
 	benchmark_last_usec=0
 	benchmark_frames.clear()
@@ -210,11 +218,19 @@ func _process(_delta: float) -> void:
 	# Wall-clock intervals include stalls which a capped engine delta can hide.
 	var seconds:=float(now-benchmark_last_usec)/1000000.0
 	benchmark_last_usec=now
+	var old_second:=int(benchmark_elapsed)
 	benchmark_elapsed+=seconds
+	if int(benchmark_elapsed)!=old_second:
+		benchmark_peak_memory=maxi(benchmark_peak_memory,int(Performance.get_monitor(Performance.MEMORY_STATIC)))
+		benchmark_peak_chunks=maxi(benchmark_peak_chunks,world.chunks.size())
+		var visible_traffic:=0
+		for npc in traffic.cars:
+			if npc.visible:visible_traffic+=1
+		benchmark_peak_traffic=maxi(benchmark_peak_traffic,visible_traffic)
 	benchmark_frames.append(seconds*1000.0)
 	benchmark_peak_draws=maxi(benchmark_peak_draws,last_draw_calls)
 	benchmark_peak_primitives=maxi(benchmark_peak_primitives,last_triangles)
-	if benchmark_elapsed>=15.0:
+	if benchmark_elapsed>=benchmark_duration:
 		benchmark_active=false
 		benchmark_result=summarize_frames(benchmark_frames)
 		benchmark_result["profile"]=["Smooth","Balanced","High"][quality]
@@ -223,6 +239,10 @@ func _process(_delta: float) -> void:
 		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
 		benchmark_result["peak_primitives"]=benchmark_peak_primitives
 		benchmark_result["final_scale"]=live_scale
+		benchmark_result["duration_seconds"]=benchmark_elapsed
+		benchmark_result["peak_godot_static_bytes"]=benchmark_peak_memory
+		benchmark_result["peak_active_traffic"]=benchmark_peak_traffic
+		benchmark_result["peak_resident_chunks"]=benchmark_peak_chunks
 		benchmark_result["stream_peak_ms"]=world.stream_peak_ms
 		benchmark_result["stream_mean_ms"]=(world.stream_total_ms-benchmark_start_total_ms)/maxi(1,world.stream_count-benchmark_start_chunks)
 		benchmark_result["stream_chunks"]=world.stream_count-benchmark_start_chunks
@@ -233,7 +253,7 @@ func _process(_delta: float) -> void:
 		print("DEVICE PERFORMANCE REPORT ",benchmark_result)
 
 func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
-	if samples.is_empty():return {"mean_fps":0.0,"p95_ms":0.0,"hitches":0,"frames":0}
+	if samples.is_empty():return {"mean_fps":0.0,"p95_ms":0.0,"p99_ms":0.0,"hitches":0,"frames":0}
 	var ordered:=samples.duplicate()
 	ordered.sort()
 	var total:=0.0
@@ -241,7 +261,7 @@ func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
 	for ms in ordered:
 		total+=ms
 		if ms>=50.0:hitches+=1
-	return {"mean_fps":1000.0*float(ordered.size())/maxf(1.0,total),"p95_ms":ordered[clampi(ceili(float(ordered.size())*0.95)-1,0,ordered.size()-1)],"hitches":hitches,"frames":ordered.size()}
+	return {"mean_fps":1000.0*float(ordered.size())/maxf(1.0,total),"p95_ms":ordered[clampi(ceili(float(ordered.size())*0.95)-1,0,ordered.size()-1)],"p99_ms":ordered[clampi(ceili(float(ordered.size())*0.99)-1,0,ordered.size()-1)],"hitches":hitches,"frames":ordered.size()}
 
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return

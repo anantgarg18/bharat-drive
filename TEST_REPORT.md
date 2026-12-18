@@ -73,3 +73,5 @@ All 20 groups passed during the Sprint IV integration. Log directory /workspace/
 Build 76 run 50258445350 completed successfully. All CI regression and real-image gates passed. Compatibility 17209028073 and Vulkan 17209393651 passed apksigner and Android badging. Physical Android testing remains pending.
 
 Source follow-up checks passed for tall-vehicle clearance, signal phases, the fixed traffic pool, streamed tunnel walls and ceilings, and a 17 m/s impact into a production tunnel wall. Visual suspension changes preserve flat and ramp collision tests. The uphill cockpit test verifies headlight pitch and visibility.
+
+Sprint V updated road audit verifies that adjacent inferred pavement clips preserve source coordinates and remove the planar overlap on a synthetic two-lane fixture. Matched real views show the removed internal kerbs and corrected edge paint at Abdul Gaffar Khan Marg. The production map's nodes, edges and routable IDs match the baseline exactly. Existing verified Sikandarpur and prior flyover behaviour remains a regression gate.

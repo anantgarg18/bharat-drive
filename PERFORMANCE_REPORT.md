@@ -20,3 +20,6 @@ The grade builder now reuses the exact nearest-node index. On Linux headless God
 
 ## Sprint IV level-aware lookups
 Linux headless Godot 4.4.1, 2,650 seeded surface and tunnel queries around both Sikandarpur chains. The fast path returned identical node IDs to the local level scan. Median time declined from 84 to 19 µs and p95 from 131 to 69 µs in the controlled run. Reproduce with godot --headless --path . --script res://tools/benchmark_road_levels.gd. This measures CPU query cost on the Cloud Linux instance. Mobile frame time, thermals and sustained FPS are pending.
+
+### Sprint V handset logging
+Settings offers an optional 20-minute run alongside the 15-second check. The game samples wall-clock frame intervals while driving and records mean FPS, p95 and p99 frame time, slow frames, peak draw and primitive counts, streaming metrics, and once-per-second peaks of active traffic, resident chunks and Godot static memory. Static memory is the engine monitor and can depend on the build configuration. It does not measure Android process RSS. The summary is written to user://performance_report.json. Telemetry remains inactive by default. No physical Android results collected.

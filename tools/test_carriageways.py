@@ -28,3 +28,15 @@ class CarriagewayTests(unittest.TestCase):
         self.assertEqual(trim_inferred_carriageways(tiles),0)
         b[11]="40"
         self.assertEqual(trim_inferred_carriageways(tiles),2)
+
+    def test_close_pair_keeps_outside_width_and_separates_pavement(self):
+        from audit_road_surfaces import audit
+        a=[0,0,50,0,12,1,"primary","A",2,"",-1,"","","",0,False]
+        b=[50,3.5,0,3.5,12,1,"primary","A",2,"",-1,"","","",0,False]
+        tiles={"a":{"r":[a,b]}}
+        self.assertEqual(trim_inferred_carriageways(tiles),2)
+        self.assertEqual(a[:5],[0,0,50,0,12])
+        self.assertEqual(b[:5],[50,3.5,0,3.5,12])
+        self.assertEqual(a[16:], [0.0,4.33])
+        self.assertEqual(b[16:], [0.0,4.33])
+        self.assertFalse(audit({"tiles":tiles})["pair_counts"])

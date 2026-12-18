@@ -59,7 +59,14 @@ def audit(atlas):
             if a == b or road[4] <= 0:
                 continue
             layer = road[14] if len(road) > 14 else None
-            rect = rectangle(a, b, road[4])
+            if len(road)>17:
+                minus,plus=road[16:18]
+                length=hypot(*subtract(b,a))
+                ox=(a[1]-b[1])*(minus-plus)/(2*length)
+                oy=(b[0]-a[0])*(minus-plus)/(2*length)
+                rect=rectangle((a[0]+ox,a[1]+oy),(b[0]+ox,b[1]+oy),road[4]-minus-plus)
+            else:
+                rect = rectangle(a, b, road[4])
             xs, ys = zip(*rect)
             bounds = min(xs), min(ys), max(xs), max(ys)
             cells = [(i, j) for i in range(floor(bounds[0] / 32), floor(bounds[2] / 32) + 1)

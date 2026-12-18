@@ -177,14 +177,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	var w := width*0.5
 	var r := 0.48 if index in [4,5] else 0.35
 	if index in [1,2,3]:
-		var belt := height*0.65
-		loft(parent,[[-l,w*0.78,r,belt*0.70],[-l+0.22,w,r*0.7,belt],[-l*0.48,w,r*0.7,belt],[l*0.53,w,r*0.7,belt],[l-0.14,w*0.93,r*0.7,belt*0.94],[l,w*0.79,r,belt*0.80]],body)
-		loft(parent,[[-l*0.58,w*0.80,belt,belt+0.05],[-l*0.24,w*0.77,belt,height-0.12],[l*0.40,w*0.76,belt,height-0.12],[l*0.69,w*0.82,belt,belt+0.05]],glass)
-		loft(parent,[[-l*0.25,w*0.77,height-0.14,height-0.09],[-l*0.12,w*0.79,height-0.13,height],[l*0.36,w*0.78,height-0.13,height],[l*0.45,w*0.75,height-0.14,height-0.06]],body)
-		for side in [-1.0,1.0]:
-			box(parent,Vector3(side*w*0.8,height*0.77,l*0.08),Vector3(0.05,height*0.23,0.085),trim)
-			box(parent,Vector3(side*w,height*0.68,-l*0.30),Vector3(0.22,0.13,0.21),body)
-			box(parent,Vector3(side*w*0.96,belt-0.11,l*0.21),Vector3(0.04,0.05,0.24),trim)
+		compact_fleet_shell(parent,index,Vector3(w,height,l),body,glass,trim,rim,lamp,tail)
 	elif index==4:
 		city_bus(parent,body,glass,trim,rim,paint)
 	elif index==5:
@@ -210,8 +203,9 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 		box(parent,Vector3(0,1.73,l+0.01),Vector3(width*0.73,0.70,0.05),glass)
 	var wheels: Array[Node3D] = []
 	for side in [-1.0,1.0]:
-		box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
-		box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
+		if index not in [1,2,3]:
+			box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
+			box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
 		var zs: Array[float] = [-l*0.64,l*0.64]
 		if index==5: zs.append(l*0.27)
 		for z in zs:
@@ -222,6 +216,48 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 			disk(p,r*0.64,0.035,rim,side*r*0.39)
 			wheels.append(p)
 	return wheels
+
+# Match the catalog wheelbase while giving the hatchback, sedan and utility
+# vehicle different bonnet, roof and deck proportions. One surface per material.
+static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Material,glass: Material,trim: Material,metal: Material,lamp: Material,tail: Material) -> void:
+	var staging:=Node3D.new()
+	var w:=size.x
+	var h:=size.y
+	var l:=size.z
+	var utility:=index==3
+	var hatch:=index==1
+	var sill:=0.32 if utility else 0.26
+	var belt:=h*0.62
+	var front_roof:=-l*(0.28 if utility else 0.16)
+	var rear_roof:=l*(0.66 if utility else (0.53 if hatch else 0.30))
+	var rear_glass:=l*(0.87 if utility or hatch else 0.60)
+	loft(staging,[[-l,w*0.77,sill+0.10,belt*0.80],[-l+0.16,w*0.92,sill,belt*0.95],
+		[-l*0.58,w,sill,belt],[-l*0.10,w*0.96,sill,belt],
+		[l*0.56,w,sill,belt],[l-0.12,w*0.93,sill,belt*(1.0 if hatch else 0.94)],
+		[l,w*0.83,sill+0.07,belt*0.88]],body)
+	loft(staging,[[-l*0.63,w*0.81,belt,belt+0.036],[front_roof,w*0.76,belt,h-0.11],
+		[rear_roof,w*0.75,belt,h-0.13],[rear_glass,w*0.81,belt,belt+0.045]],glass)
+	loft(staging,[[front_roof-0.07,w*0.73,h-0.17,h-0.10],
+		[front_roof+0.16,w*0.79,h-0.12,h],[rear_roof-0.06,w*0.78,h-0.125,h-0.035],
+		[rear_roof+0.12,w*0.74,h-0.15,h-0.08]],body)
+	box(staging,Vector3(0,belt*0.49,-l-0.015),Vector3(w*1.24,0.19 if utility else 0.13,0.06),trim)
+	box(staging,Vector3(0,sill+0.04,l+0.01),Vector3(w*1.42,0.13,0.06),trim)
+	for side in [-1.0,1.0]:
+		box(staging,Vector3(side*w*0.773,belt+(h-belt)*0.47,l*0.15),
+			Vector3(0.04,(h-belt)*0.91,0.092),trim)
+		box(staging,Vector3(side*w*0.96,belt+0.12,-l*0.38),Vector3(0.24,0.10,0.18),body)
+		box(staging,Vector3(side*w*0.65,belt*0.77,-l-0.024),Vector3(w*0.31,0.08,0.055),lamp)
+		box(staging,Vector3(side*w*0.68,belt*0.78,l+0.015),Vector3(w*0.27,0.09,0.055),tail)
+		if hatch:
+			box(staging,Vector3(side*w*0.71,belt+0.15,rear_glass+0.1),Vector3(0.095,0.26,0.06),tail)
+		if utility:
+			box(staging,Vector3(side*w*0.94,sill+0.05,0),Vector3(0.19,0.15,l*1.24),trim)
+			box(staging,Vector3(side*w*0.49,h-0.024,rear_roof*0.32),Vector3(0.09,0.12,l*0.86),metal)
+	var exterior:=MeshInstance3D.new()
+	exterior.name="CompactFleetExterior"
+	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,lamp,tail])
+	staging.free()
+	parent.add_child(exterior)
 
 # Original low-floor city bus with left-side boarding and a separate roof cap.
 static func city_bus(parent: Node3D, body: Material, glass: Material, trim: Material, metal: Material, paint: Color) -> void:
