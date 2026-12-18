@@ -65,3 +65,5 @@ Build 75 passed CI import, regression, graphical captures, both Android exports 
 The portal audit regression detects intersecting ground strips at entries and ignores elevated strips. The mapped Sikandarpur audit found four portals. One approach intersects an unnamed surface strip in the first 23.91 m. NCR control regression verifies signal and digital steering button order in both handedness settings and four landscape viewports.
 
 Post-Build-75 Godot 4.4.1 integration passed all 20 groups in /workspace/bharat-sprint3-head, including the redesigned bus, touch corrections and tunnel-support fixture. Navigation and realism then passed again after removal of duplicate map route projection.
+
+Sprint IV targeted flyover test traverses both Sikandarpur carriageways using the production driver and sampler. It checks all four ramps, ground and tunnel support at the same projected point, tunnel-level routing, underground AI pose and all three prior flyovers. Genuine desktop Compatibility captures show the portal and covered section. Physical Android acceptance remains pending.

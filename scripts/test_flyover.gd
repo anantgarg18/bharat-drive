@@ -44,6 +44,7 @@ func run_test() -> void:
 
 	if not require_case(not ramp.is_empty(),"Missing collision test ramp"):return
 	if not await check_ramp_impacts(driver,grades,ramp):return
+	if not check_underpass(atlas,driver):return
 
 	driver.position=Vector3(deck_center.x,6.05,deck_center.y)
 	var across: Vector2=(deck[1]-deck[0]).orthogonal().normalized()
@@ -64,13 +65,22 @@ func run_test() -> void:
 	traffic.records[0]["progress"]=0.0
 	traffic.place(0)
 	if not require_case(traffic.cars[0].position.y>5.0,"Traffic spawned underneath the deck"):return
+	var portal: Array=grades.TUNNEL_PORTALS[0]
+	var tunnel_start:=atlas.nearest_level_node(portal[1],-6.0)
+	var tunnel_links: PackedInt64Array=atlas.graph.get_point_connections(tunnel_start)
+	if not require_case(not tunnel_links.is_empty(),"Tunnel traffic has no outgoing link"):return
+	traffic.records[0]["a"]=tunnel_start
+	traffic.records[0]["b"]=tunnel_links[0]
+	traffic.records[0]["progress"]=3.0
+	traffic.place(0)
+	if not require_case(traffic.cars[0].position.y<-5.9,"Tunnel traffic stayed at surface level"):return
 	if not require_case(not traffic.rectangles_overlap(Vector3(0,0,0),0.0,Vector3(2,2,4),Vector3(0,6,0),0.0,Vector3(2,2,4)),"Traffic overlap ignored height"):return
 	driver.stop_audio()
 	await create_timer(0.15).timeout
 	traffic.queue_free()
 	driver.queue_free()
 	await process_frame
-	print("PASS: three NCR flyovers, level-aware routing, swept support, ramp impacts and elevated traffic")
+	print("PASS: three flyovers, two Sikandarpur carriageways, level-aware GPS, swept support and ramp impacts")
 	quit()
 
 
@@ -79,6 +89,7 @@ func drive_corridor(driver, segments: Array, name: String) -> bool:
 	var endpoint: Vector2=segments.back()[1]
 	driver.position=Vector3(start.x,0.05,start.y)
 	var peak:=0.0
+	var trough:=0.0
 	for segment in segments:
 		var destination: Vector2=segment[1]
 		var span: float=segment[0].distance_to(destination)
@@ -93,8 +104,10 @@ func drive_corridor(driver, segments: Array, name: String) -> bool:
 			driver.speed=minf(10.0,offset.length()*60.0)
 			driver.drive(1.0/60.0,false,false,false,false)
 			peak=maxf(peak,driver.position.y)
+			trough=minf(trough,driver.position.y)
 		if not require_case(reached and absf(driver.position.y-0.05-segment[4])<0.10,"Ramp support lost: "+name):return false
-	return require_case(peak>6.0 and driver.position.distance_to(Vector3(endpoint.x,0.05,endpoint.y))<0.15,"Incomplete ground-to-ground traversal: "+name)
+	var reached_extreme:=trough<-5.9 if name.begins_with("Sikandarpur") else peak>6.0
+	return require_case(reached_extreme and driver.position.distance_to(Vector3(endpoint.x,0.05,endpoint.y))<0.15,"Incomplete ground-to-ground traversal: "+name)
 
 func check_ramp_impacts(driver, grades, ramp: Array) -> bool:
 	var a: Vector2=ramp[0]
@@ -142,3 +155,19 @@ func check_negative_support() -> bool:
 	return (fixture.sample(Vector2(10.0,0.0),-5.0,0.3)==-5.0
 		and fixture.sample(Vector2(10.0,0.0),0.0,0.3)==0.0
 		and is_nan(fixture.sample(Vector2(10.0,3.0),-5.0,0.3)))
+
+
+func check_underpass(atlas,driver) -> bool:
+	var grades=atlas.grades
+	if not require_case(grades.tunnel_segments.size()>48 and grades.portal_cuts.size()==12,"Both mapped tunnels and all four portal ramps must load"):return false
+	for portal in grades.TUNNEL_PORTALS:
+		var chain: Array=grades.corridors[grades.UNDERPASS+str(portal[0])]
+		if not drive_corridor(driver,chain,grades.UNDERPASS):return false
+		var segment: Array=chain[chain.size()/2]
+		var below: Vector2=(segment[0]+segment[1])*0.5
+		if not require_case(grades.sample(below,0.0,0.3)==0.0 and grades.sample(below,-6.0,0.3)==-6.0,
+			"Surface and covered roadway must retain independent support"):return false
+		var route: PackedVector2Array=atlas.route(below,portal[3],-6.0,0.0)
+		if not require_case(route.size()>4 and grades.heights.get(route[0],0.0)==-6.0,
+			"GPS snapped off the tunnel"):return false
+	return true

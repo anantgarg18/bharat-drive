@@ -197,11 +197,14 @@ func building(p: Vector2) -> void:
 		h = rng.randf_range(6,13)
 		kind = "sandstone" if rng.randf()<0.48 else "building1"
 	var figure:=posmod(floori(p.x/10.0)*31+floori(p.y/10.0)*17,7)
-	if kind=="glass" and figure in [0,2,4]:
+	if kind=="glass" and figure!=6:
 		terraced_building(p,Vector3(w,h,d),figure,true)
 		return
-	if p.x < -200.0 and figure in [1,3,5]:
-		terraced_building(p,Vector3(w,h,d),figure,false)
+	if p.x < -200.0:
+		if figure in [1,3,5]:
+			terraced_building(p,Vector3(w,h,d),figure,false)
+		else:
+			courtyard_building(p,Vector3(w,h,d),figure)
 		return
 	var s := Vector3(w,h,d)
 	var center := Vector3(p.x,h/2.0,p.y)
@@ -252,6 +255,38 @@ func terraced_building(p: Vector2,size: Vector3,figure: int,office: bool) -> voi
 			item("white",Vector3(x,plinth_height+0.18,facade-0.50),Vector3(upper.x*0.37,0.28,1.10))
 			item("kerb",Vector3(x,plinth_height+0.60,facade-0.96),Vector3(upper.x*0.37,0.62,0.12))
 		item("dark",Vector3(center.x+upper.x*0.20,size.y+0.47,center.z),Vector3(1.35,0.90,1.35))
+
+# Leave the rear court open and frame separate bays along the shopping street.
+# Components reuse the Classic material batches and stay inside the plot.
+func courtyard_building(p: Vector2,size: Vector3,variant: int) -> void:
+	var main_depth:=size.z*0.48
+	var main_height:=size.y*0.81
+	var front:=p.y-size.z*0.5
+	var plinth:=Vector3(p.x,main_height*0.5,front+main_depth*0.5)
+	var plinth_size:=Vector3(size.x,main_height,main_depth)
+	item("sandstone",plinth,plinth_size)
+	collider(plinth,plinth_size)
+	var wing_width:=size.x*(0.32 if variant%2==0 else 0.42)
+	var rear_depth:=size.z-main_depth
+	for side in [-1.0,1.0]:
+		var wing_height:=size.y*(0.68 if side<0.0 else 1.0)
+		var wing:=Vector3(p.x+float(side)*(size.x-wing_width)*0.5,wing_height*0.5,
+			front+main_depth+rear_depth*0.5)
+		var wing_size:=Vector3(wing_width,wing_height,rear_depth)
+		item("building1" if side<0.0 else "building2",wing,wing_size)
+		collider(wing,wing_size)
+		item("roof",Vector3(wing.x,wing_height+0.20,wing.z),Vector3(wing_width,0.36,rear_depth))
+		item("dark",Vector3(wing.x,wing_height+0.52,wing.z),Vector3(1.4,0.95,1.4))
+	var bay_width:=size.x/3.0
+	for bay in range(3):
+		var x:=p.x+float(bay-1)*bay_width
+		item("shop",Vector3(x,1.58,front-0.08),Vector3(bay_width*0.88,2.65,0.13))
+		item("red" if (bay+variant)%2==0 else "sign",
+			Vector3(x,3.1,front-0.48),Vector3(bay_width*0.90,0.22,0.96))
+		if main_height>5.8:
+			item("glass",Vector3(x,4.8,front-0.07),Vector3(bay_width*0.54,1.35,0.12))
+			item("white",Vector3(x,4.0,front-0.37),Vector3(bay_width*0.64,0.22,0.74))
+	item("white",Vector3(p.x,main_height+0.20,front),Vector3(size.x,0.4,0.24))
 
 func district_details() -> void:
 	# A fictional sandstone monument and a landscaped park west of the boulevard.

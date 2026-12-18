@@ -4,9 +4,21 @@ extends RefCounted
 # Build no deck if the source changes into a branch, loop, or broken chain.
 const CORRIDOR := "DLF Cyber City Flyover"
 const CORRIDORS := [CORRIDOR, "Mahipalpur Bypass Flyover", "Masoodpur Flyover"]
+const UNDERPASS := "Sikandarpur Underpass"
+const TUNNEL_DEPTH := 6.0
+# Ramp and cover limits on the source chains, in the direction of travel.
+const TUNNEL_PORTALS := [
+	[Vector2(-1958.35,415.21),Vector2(-1934.29,474.52),Vector2(-2063.45,1275.84),Vector2(-2060.81,1363.89)],
+	[Vector2(-2077.11,1408.84),Vector2(-2079.19,1276.21),Vector2(-1946.41,490.67),Vector2(-1975.05,422.77)],
+]
 const DECK_HEIGHT := 6.0
 const RAMP_LENGTH := 110.0
 var segments: Array[Array] = []
+var tunnel_lines: Array[PackedVector2Array]=[]
+var portal_cuts := PackedVector4Array()
+var portal_widths := PackedFloat32Array()
+var tunnel_segments: Dictionary = {}
+var tunnel_edges: Dictionary = {}
 var elevated_lines: Array[PackedVector2Array]=[]
 var heights: Dictionary = {}
 var bounds := Rect2()
@@ -16,17 +28,24 @@ var corridor_bounds: Dictionary = {}
 func build(tiles: Dictionary, graph: AStar2D, nearest_node: Callable) -> void:
 	segments.clear()
 	elevated_lines.clear()
+	tunnel_lines.clear()
+	portal_cuts.clear()
+	portal_widths.clear()
+	tunnel_segments.clear()
+	tunnel_edges.clear()
 	heights.clear()
 	bounds = Rect2()
 	corridors.clear()
 	corridor_bounds.clear()
 	var groups: Dictionary = {}
 	for name in CORRIDORS:groups[name]=[]
+	groups[UNDERPASS]=[]
 	for tile in tiles.values():
 		for road in tile["r"]:
 			if groups.has(road[7]):groups[road[7]].append(road)
 	for name in CORRIDORS:
 		build_corridor(name,groups[name],graph,nearest_node)
+	build_underpass(groups[UNDERPASS],graph,nearest_node)
 
 func build_corridor(name: String, roads: Array, graph: AStar2D, nearest_node: Callable) -> void:
 	var outgoing := {}
@@ -90,6 +109,83 @@ func build_corridor(name: String, roads: Array, graph: AStar2D, nearest_node: Ca
 	corridors[name]=corridor_segments
 	corridor_bounds[name]=area
 	if name==CORRIDOR:segments=corridor_segments
+
+func build_underpass(roads: Array, graph: AStar2D, nearest_node: Callable) -> void:
+	var outgoing := {}
+	for road in roads:
+		var a := first(road)
+		if int(road[5])!=1 or a==last(road) or outgoing.has(a):return
+		outgoing[a]=road
+	for portal in TUNNEL_PORTALS:
+		var points := PackedVector2Array([portal[0]])
+		var stations := PackedFloat32Array([0.0])
+		var widths := PackedFloat32Array()
+		var p: Vector2=portal[0]
+		var previous_node:=-1
+		while p!=portal[3]:
+			if not outgoing.has(p):return
+			var road: Array=outgoing[p]
+			outgoing.erase(p)
+			var node: int=nearest_node.call(p)
+			if node>=0 and graph.get_point_position(node).distance_squared_to(p)<0.0001:
+				if graph.get_point_connections(node).size()!=1:return
+				if previous_node>=0 and not graph.are_points_connected(previous_node,node,false):return
+				previous_node=node
+			var q:=last(road)
+			widths.append(float(road[4]))
+			stations.append(stations[-1]+p.distance_to(q))
+			points.append(q)
+			p=q
+		var covered_start:=points.find(portal[1])
+		var covered_end:=points.find(portal[2])
+		if covered_start<1 or covered_end<=covered_start or covered_end>=points.size()-1:return
+		var descent:=stations[covered_start]
+		var ascent:=stations[-1]-stations[covered_end]
+		if minf(descent,ascent)<TUNNEL_DEPTH/0.10:return
+		if portal_cuts.size()+covered_start+points.size()-1-covered_end>24:return
+		add_tunnel_chain(points,stations,widths,covered_start,covered_end)
+
+func add_tunnel_chain(points: PackedVector2Array,stations: PackedFloat32Array,widths: PackedFloat32Array,covered_start: int,covered_end: int) -> void:
+	var chain: Array[Array]=[]
+	var area:=Rect2(points[0],Vector2.ZERO)
+	var heights_at_points:=PackedFloat32Array()
+	var ascent:=stations[-1]-stations[covered_end]
+	for distance in stations:
+		var ratio:=minf(distance/stations[covered_start],(stations[-1]-distance)/ascent)
+		heights_at_points.append(-TUNNEL_DEPTH*clampf(ratio,0.0,1.0))
+	for i in range(points.size()):
+		var before:=points[maxi(0,i-1)]
+		var after:=points[mini(points.size()-1,i+1)]
+		var incoming:=before.direction_to(points[i]).orthogonal() if i>0 else points[i].direction_to(after).orthogonal()
+		var outgoing:=points[i].direction_to(after).orthogonal() if i<points.size()-1 else incoming
+		var bisector:=(incoming+outgoing).normalized()
+		var width:=minf(widths[mini(i,widths.size()-1)],widths[maxi(0,i-1)])
+		tunnel_edges[points[i]]=bisector*(width*0.5/maxf(0.8,bisector.dot(outgoing)))
+	for i in range(points.size()-1):
+		var a:=points[i]
+		var b:=points[i+1]
+		var covered:=i>=covered_start and i<covered_end
+		var segment: Array=[a,b,widths[i]*0.5,heights_at_points[i],heights_at_points[i+1],covered]
+		tunnel_segments[a]=segment
+		heights[a]=segment[3]
+		heights[b]=segment[4]
+		chain.append(segment)
+		tunnel_lines.append(PackedVector2Array([a,b]))
+		if not covered:
+			portal_cuts.append(Vector4(a.x,a.y,b.x,b.y))
+			portal_widths.append(widths[i]*0.5)
+		area=area.expand(a).expand(b)
+	area=area.grow(10.0)
+	var name:=UNDERPASS+str(points[0])
+	bounds=area if corridors.is_empty() else bounds.merge(area)
+	corridors[name]=chain
+	corridor_bounds[name]=area
+
+func has_grade(road: Array) -> bool:
+	if road[7]==UNDERPASS:
+		var segment: Array=tunnel_segments.get(first(road),[])
+		return not segment.is_empty() and segment[1]==last(road)
+	return corridors.has(road[7])
 
 func contains_point(point: Vector2) -> bool:
 	for area: Rect2 in corridor_bounds.values():

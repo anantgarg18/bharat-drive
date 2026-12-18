@@ -11,3 +11,5 @@ Sprint II adds no external vehicle or architecture sources. The City Auto, Class
 Sprint III facade patterns, terraced building profiles and Classic frontage geometry are original procedural work. The new flyover profiles use existing attributed OSM alignments and authored elevation. No new external assets.
 
 The later Metro Bus exterior uses original project-authored geometry and materials. It uses no third-party model or company identity.
+
+Sprint IV tunnel geometry, podium and courtyard variants, and cargo truck body are original project-authored geometry. The tunnel follows attributed OpenStreetMap alignment with illustrative vertical profiles. Existing materials are reused.

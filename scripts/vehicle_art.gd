@@ -188,14 +188,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	elif index==4:
 		city_bus(parent,body,glass,trim,rim,paint)
 	elif index==5:
-		box(parent,Vector3(0,0.75,0),Vector3(width,0.5,length),trim)
-		loft(parent,[[-l,w*0.85,0.8,height-0.15],[-l+0.20,w,0.75,height],[-l+2.10,w,0.75,height],[-l+2.25,w*0.9,0.8,height-0.1]],body)
-		box(parent,Vector3(0,2.4,-l-0.02),Vector3(width*0.76,0.94,0.05),glass)
-		for side in [-1.0,1.0]:
-			box(parent,Vector3(side*(w+0.01),2.38,-l+0.85),Vector3(0.04,0.85,1.05),glass)
-		box(parent,Vector3(0,2.02,1.15),Vector3(width*0.98,2.3,length-2.65),body)
-		for n in range(7):
-			box(parent,Vector3(0,1.20+float(n)*0.28,1.15),Vector3(width+0.04,0.05,length-2.60),trim)
+		cargo_truck(parent,body,glass,trim,rim,paint)
 	elif index==7:
 		# Open cargo bed, distinct double cab and side rails.
 		loft(parent,[[-l,w*0.82,0.38,0.84],[-l+0.25,w,0.30,1.12],[-0.75,w,0.30,1.13],[l-0.12,w,0.30,1.03],[l,w*0.92,0.38,1.03]],body)
@@ -261,6 +254,39 @@ static func city_bus(parent: Node3D, body: Material, glass: Material, trim: Mate
 	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,panel])
 	staging.free()
 	parent.add_child(exterior)
+
+# Separate the cab, open stake bed and underframe for a recognisable light
+# goods vehicle. The exterior is baked into five shared material surfaces.
+static func cargo_truck(parent: Node3D,body: Material,glass: Material,trim: Material,metal: Material,paint: Color) -> void:
+	var staging:=Node3D.new()
+	var bed:=mat(paint.darkened(0.30),0.75)
+	box(staging,Vector3(0,0.72,0.12),Vector3(1.77,0.36,7.52),trim)
+	loft(staging,[[-3.90,1.03,0.72,2.62],[-3.64,1.22,0.70,3.16],
+		[-1.91,1.19,0.75,3.28],[-1.62,1.08,0.78,3.17]],body)
+	var screen:=box(staging,Vector3(0,2.43,-3.82),Vector3(1.93,0.81,0.055),glass)
+	screen.rotation.x=-0.29
+	box(staging,Vector3(0,1.26,-3.91),Vector3(1.96,0.43,0.09),trim)
+	for slat in range(3):
+		box(staging,Vector3(0,1.13+float(slat)*0.12,-3.965),Vector3(1.68,0.035,0.035),metal)
+	box(staging,Vector3(0,1.07,1.12),Vector3(2.38,0.24,5.35),bed)
+	for side in [-1.0,1.0]:
+		box(staging,Vector3(side*1.23,2.40,-2.80),Vector3(0.05,0.68,1.48),glass)
+		box(staging,Vector3(side*1.20,1.65,-2.32),Vector3(0.06,0.07,0.28),metal)
+		box(staging,Vector3(side*1.22,1.45,1.10),Vector3(0.09,0.55,5.43),body)
+		for n in range(5):
+			var z:=-1.47+float(n)*1.30
+			box(staging,Vector3(side*1.21,2.13,z),Vector3(0.085,0.85,0.10),metal)
+		for height in [1.97,2.44]:
+			box(staging,Vector3(side*1.21,height,1.10),Vector3(0.085,0.09,5.43),bed)
+		box(staging,Vector3(side*1.11,1.80,3.81),Vector3(0.20,1.43,0.15),body)
+	box(staging,Vector3(0,1.47,3.82),Vector3(2.30,0.59,0.14),body)
+	box(staging,Vector3(0,2.35,-1.54),Vector3(2.37,1.94,0.13),bed)
+	var exterior:=MeshInstance3D.new()
+	exterior.name="CargoTruckExterior"
+	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,bed])
+	staging.free()
+	parent.add_child(exterior)
+
 
 # Original open-sided three-wheeler. Keep the existing catalog dimensions,
 # traffic proxy and vehicle ID so saved vehicles retain their selection.

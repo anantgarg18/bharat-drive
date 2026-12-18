@@ -262,6 +262,16 @@ jobs:
           timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_sprint3.gd 2>&1 | tee sprint3-preview.log
           test -s atlas-s3-delhi.png && test -s atlas-s3-gurugram.png && test -s atlas-s3-mahipalpur.png && test -s atlas-s3-masoodpur.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sprint3-preview.log; then exit 1; fi
+      - name: Render Sprint IV elevation and district views
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/sprint4-preview-data"
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_sprint4.gd 2>&1 | tee sprint4-preview.log
+          test -s atlas-s4-delhi.png && test -s atlas-s4-gurugram.png && test -s atlas-s4-portal.png && test -s atlas-s4-tunnel.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sprint4-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -288,6 +298,8 @@ jobs:
           godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
           test -s build/BharatDrive-Mobile.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-Mobile.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/BharatDrive-Mobile.apk > apk-mobile-info.txt
+          sed -n '1,15p' apk-mobile-info.txt
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-Mobile-Vulkan-${{ github.ref_name }}-${{ github.run_number }}
@@ -313,6 +325,9 @@ jobs:
             flyover-preview.log
             classic-preview.log
             sprint3-preview.log
+            sprint4-preview.log
             realism-test.log
             highend-export.log
+            apk-info.txt
+            apk-mobile-info.txt
           if-no-files-found: ignore

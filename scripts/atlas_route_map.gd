@@ -200,6 +200,7 @@ func _draw() -> void:
 	var grades = game.atlas.grades
 	if Rect2(mid-extent,extent*2.0).intersects(grades.bounds):
 		draw_roads(grades.elevated_lines,mid,angle,scale_value,center,radius,Color("e2b778"),3.0)
+		draw_roads(grades.tunnel_lines,mid,angle,scale_value,center,radius,Color("9b86d1"),3.0)
 	var route_lines: Array[PackedVector2Array]=[]
 	if game.route.size()>1:
 		var start:=maxi(0,game.cursor-1)
@@ -224,7 +225,7 @@ func _draw() -> void:
 		var n:=center+north*(radius-11)
 		draw_string(font,n+Vector2(-4,4),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
 	else:
-		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: heading  •  Blue: route  •  Amber: elevated road",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
+		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: heading  •  Blue: route  •  Amber: elevated  •  Violet: tunnel",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
 		draw_string(font,Vector2(14,size.y-14),"%.0f m  |  © OpenStreetMap contributors"%(span*2.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("d6e1e5"))
 
 # Liang-Barsky-style slab clipping. Preserve roads that cross the entire map,

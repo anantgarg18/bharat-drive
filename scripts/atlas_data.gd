@@ -45,7 +45,7 @@ func load_map() -> bool:
 			if record[2]!="traffic_signals" and record[3]!="traffic_signals":continue
 			var point:=Vector2(float(record[0]),float(record[1]))
 			var id:=nearest_node(point)
-			if id>=0 and graph.get_point_position(id).distance_squared_to(point)<9.0 and float(grades.heights.get(graph.get_point_position(id),0.0))<0.5:
+			if id>=0 and graph.get_point_position(id).distance_squared_to(point)<9.0 and absf(float(grades.heights.get(graph.get_point_position(id),0.0)))<0.5:
 				signal_nodes[id]=true
 	ready = graph.get_point_count()>1000
 	return ready
@@ -80,7 +80,7 @@ func nearest_level_node(point: Vector2,height: float) -> int:
 		return closest
 	var center:=Vector2i(floori(point.x/NODE_CELL),floori(point.y/NODE_CELL))
 	var best:=INF
-	var result:=closest
+	var result:=-1
 	for x in range(-2,3):
 		for y in range(-2,3):
 			for id in node_bins.get(center+Vector2i(x,y),[]):
@@ -91,7 +91,7 @@ func nearest_level_node(point: Vector2,height: float) -> int:
 				if distance<best:
 					best=distance
 					result=id
-	return result
+	return result if result>=0 or absf(height)>2.0 else closest
 
 func nearest(point: Vector2) -> Vector2:
 	var id := nearest_node(point)
@@ -176,7 +176,7 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 					if id<0 or graph.get_point_connections(id).is_empty():continue
 					score=value
 					var elevation:=0.0
-					if grades.corridors.has(r[7]) and grades.heights.has(a) and grades.heights.has(b):
+					if grades.has_grade(r) and grades.heights.has(a) and grades.heights.has(b):
 						elevation=lerpf(grades.heights[a],grades.heights[b],0.5)
 					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width,"height":elevation}
 	if best.is_empty() and prefer_wide:return road_spawn(point,radius,false)

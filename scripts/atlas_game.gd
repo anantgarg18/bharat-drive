@@ -170,7 +170,7 @@ func _ready() -> void:
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
-				route_target_height=clampf(float(cfg.get_value("drive","destination_height",0.0)),0.0,6.0)
+				route_target_height=clampf(float(cfg.get_value("drive","destination_height",0.0)),-6.0,6.0)
 				route=atlas.route(Vector2(car.position.x,car.position.z),route_target,car.position.y-0.05,route_target_height)
 				if not route.is_empty():
 						dest_name=str(cfg.get_value("drive","name","Saved destination"))
@@ -314,8 +314,9 @@ func set_destination(p: Array) -> void:
 	if not target.is_finite():return
 	route_target=target
 	route_target_height=0.0
-	if atlas.grades.corridors.has(p[0]):
-		var elevation: float=atlas.grades.sample(target,6.0,6.0)
+	if atlas.grades.corridors.has(p[0]) or p[0]==atlas.grades.UNDERPASS:
+		var reference:= -6.0 if p[0]==atlas.grades.UNDERPASS else 6.0
+		var elevation: float=atlas.grades.sample(target,reference,6.0)
 		if is_finite(elevation):route_target_height=elevation
 	route = atlas.route(start,target,car.position.y-0.05,route_target_height)
 	cursor = 0

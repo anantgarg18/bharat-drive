@@ -46,3 +46,7 @@
 
 - Make NCR stopping distances account for vehicle length and reuse the nearest-node index during flyover initialization.
 - Restyle the Metro Bus with a low-floor body, left-side boarding doors and a five-surface batched exterior.
+
+- Open the two Sikandarpur tunnel carriageways with authored ramps, retaining walls, overhead markers and tunnel-level navigation.
+- Expand NCR podium and setback variation and replace repetitive western Classic blocks with open-court market buildings.
+- Add an original batched cargo-truck body while retaining the existing drivetrain and collision dimensions.

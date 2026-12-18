@@ -79,6 +79,7 @@ var landscaped_trees:=0
 var street_detail_count:=0
 var commercial_fronts:=0
 var facade_style_counts: Array[int]=[0,0,0,0,0,0,0]
+var tunnel_lamp_mesh: BoxMesh
 var signal_housing: BoxMesh
 var signal_red: BoxMesh
 var signal_amber: BoxMesh
@@ -165,6 +166,9 @@ func _ready() -> void:
 	rail_mesh=make_mesh(Color("aaa9a0"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
 	rail_pillar_mesh=make_mesh(Color("96958c"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
 	entrance_mesh=make_mesh(Color("34626a"),"","",1)
+	tunnel_lamp_mesh=make_mesh(Color("ffe9ba"),"","",1.0)
+	(tunnel_lamp_mesh.material as StandardMaterial3D).emission_enabled=true
+	(tunnel_lamp_mesh.material as StandardMaterial3D).emission=Color("ffe9ba")
 	signal_housing=make_mesh(Color("252b2b"),"","",1)
 	signal_red=make_mesh(Color("e53424"),"","",1)
 	signal_amber=make_mesh(Color("e9aa2b"),"","",1)
@@ -228,6 +232,13 @@ func _ready() -> void:
 	ground_material.shader=preload("res://scripts/ground_blend.gdshader")
 	ground_material.set_shader_parameter("soil_tex",load("res://assets/realism/ground_color.jpg" if ResourceLoader.exists("res://assets/realism/ground_color.jpg") else "res://assets/ground.png"))
 	ground_material.set_shader_parameter("grass_tex",load("res://assets/realism/grass_color.jpg" if ResourceLoader.exists("res://assets/realism/grass_color.jpg") else "res://assets/ground.png"))
+	var cuts: PackedVector4Array=atlas.grades.portal_cuts.duplicate()
+	var widths: PackedFloat32Array=atlas.grades.portal_widths.duplicate()
+	ground_material.set_shader_parameter("cut_count",cuts.size())
+	cuts.resize(24)
+	widths.resize(24)
+	ground_material.set_shader_parameter("cuts",cuts)
+	ground_material.set_shader_parameter("cut_widths",widths)
 	ground.material_override=ground_material
 	ground.position.y=-0.12
 	add_child(ground)
@@ -381,18 +392,31 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,co
 	var facade_tint:=building_tint(b,p)
 	facade_tint.a=float(facade_pattern(b,Vector2(p.x,p.z)))/4.0
 	if terrace and style==0 and ring.size()==4 and Geometry2D.convex_hull(ring).size()==5:
+		var seed:=posmod(floori(p.x*3.0)+floori(p.z*7.0),12)
 		var center:=(ring[0]+ring[1]+ring[2]+ring[3])*0.25
-		var corner:=ring[posmod(floori(p.x)+floori(p.z),4)]
+		var corner:=ring[seed%4]
 		var upper:=PackedVector2Array()
+		var tower:=h>21.0
+		var inset:=0.62 if tower else 0.80
 		for vertex in ring:
-			upper.append(center.lerp(vertex,0.68)+(corner-center)*0.17)
-		var lower_height:=h*0.68
-		append_wall_ring(st,ring,0.0,lower_height,facade_tint,collision)
-		append_wall_ring(st,upper,lower_height,h,facade_tint,collision)
-		append_flat_roof(roof,ring,indices,lower_height)
-		append_flat_roof(roof,upper,indices,h)
-		terrace_count+=1
-		return true
+			upper.append(center.lerp(vertex,inset)+(corner-center)*(1.0-inset)*0.55)
+		if not tower and seed%2==0:
+			var a:=upper[1]
+			var c:=upper[2]
+			var inner_a:=a.lerp(upper[0],0.36)
+			var inner_c:=c.lerp(upper[3],0.36)
+			upper=PackedVector2Array([upper[0],a,a.lerp(c,0.31),
+				inner_a.lerp(inner_c,0.31),inner_a.lerp(inner_c,0.69),
+				a.lerp(c,0.69),c,upper[3]])
+		var upper_indices:=Geometry2D.triangulate_polygon(upper)
+		if not upper_indices.is_empty():
+			var lower_height:=minf(h*0.28,9.0) if tower else h*0.55
+			append_wall_ring(st,ring,0.0,lower_height,facade_tint,collision)
+			append_wall_ring(st,upper,lower_height,h,facade_tint,collision)
+			append_flat_roof(roof,ring,indices,lower_height)
+			append_flat_roof(roof,upper,upper_indices,h)
+			terrace_count+=1
+			return true
 	append_wall_ring(st,ring,0.0,eave,facade_tint,collision)
 	if style!=0:
 		build_tagged_roof(roof,ring,eave,h,style)
@@ -553,7 +577,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var collision:=PackedVector3Array()
 	land_surfaces(root,data)
 	for r in data["r"]:
-		if atlas.grades.corridors.has(r[7]):continue
+		if atlas.grades.has_grade(r):continue
 		var start := Vector2(float(r[0]),float(r[1]))
 		var end := Vector2(float(r[2]),float(r[3]))
 		for p in [start,end]:
@@ -599,6 +623,11 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			road_join_count+=joined_counts[i]
 	var has_geometry:=false
 	var flyover_piers: Array[Transform3D]=[]
+	var tunnel_walls: Array[Transform3D]=[]
+	var tunnel_surface:=SurfaceTool.new()
+	tunnel_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_tunnel_surface:=false
+	var tunnel_lamps: Array[Transform3D]=[]
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
 		var b:=Vector3(float(r[2]),0,float(r[3]))
@@ -615,7 +644,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var basis:=Basis(Vector3.UP,yaw)
 		var road_tag:=String(r[9]) if r.size()>9 else ""
 		var surface_class:=road_surface_class(road_tag)
-		if atlas.grades.corridors.has(road_name):
+		if atlas.grades.has_grade(r):
 			var low:=Vector2(a.x,a.z)
 			var high:=Vector2(b.x,b.z)
 			a.y=float(atlas.grades.heights[low])
@@ -623,14 +652,48 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			var sloped:=Basis.looking_at(b-a,Vector3.UP,true)
 			var span:=a.distance_to(b)
 			var midpoint:=(a+b)*0.5
+			var tunnel: Array=atlas.grades.tunnel_segments.get(low,[])
+			if not tunnel.is_empty() and road_name==atlas.grades.UNDERPASS:
+				var edge_a: Vector2=atlas.grades.tunnel_edges[low]
+				var edge_b: Vector2=atlas.grades.tunnel_edges[high]
+				var left:=Vector3(edge_a.x,0.0,edge_a.y)
+				var right:=Vector3(edge_b.x,0.0,edge_b.y)
+				var lift:=Vector3.UP*0.03
+				add_quad(tunnel_surface,a-left+lift,a+left+lift,b+right+lift,b-right+lift,sloped.y)
+				has_tunnel_surface=true
+				var covered: bool=tunnel[5]
+				var wall_height:=5.7 if covered else 6.4
+				for side in [-1.0,1.0]:
+					var wall_offset:=basis.x*float(side)*(width*0.5+0.15)
+					var wall_basis:=basis if covered else sloped
+					var wall:=Transform3D(wall_basis*Basis.from_scale(Vector3(0.30,wall_height,span+0.30)),
+						midpoint+wall_offset+Vector3.UP*(wall_height*0.5-0.25))
+					if not covered:
+						# Level coping caps the exposed retaining face at grade.
+						var wall_center_y:=-0.13+minf(a.y,b.y)*0.5
+						var open_height:=maxf(0.35,-minf(a.y,b.y)+0.55)
+						wall=Transform3D(basis*Basis.from_scale(Vector3(0.30,open_height,length+0.30)),
+							Vector3(midpoint.x,wall_center_y+0.15,midpoint.z)+wall_offset)
+					trims.append(wall)
+					tunnel_walls.append(wall)
+				if covered:
+					var ceiling:=Transform3D(basis*Basis.from_scale(Vector3(width+0.6,0.22,length+0.50)),
+						Vector3(midpoint.x,-0.25,midpoint.z))
+					trims.append(ceiling)
+					tunnel_walls.append(ceiling)
+					for lamp in range(maxi(1,roundi(length/14.0))):
+						var light_pos:=a.lerp(b,(float(lamp)+0.5)/maxi(1,roundi(length/14.0)))
+						tunnel_lamps.append(Transform3D(basis*Basis.from_scale(Vector3(0.65,0.08,2.4)),
+							Vector3(light_pos.x,-0.41,light_pos.z)))
 			if midpoint.y>2.0 and span>22.0 and atlas.clear_street_point(Vector2(midpoint.x,midpoint.z),1.6,road_name):
 				var size:=Vector3(1.2,midpoint.y-0.22,1.2)
 				var pier:=Transform3D(Basis.from_scale(size),Vector3(midpoint.x,size.y*0.5,midpoint.z))
 				flyover_piers.append(pier)
 				trims.append(pier)
 
-			roads.append(Transform3D(sloped*Basis.from_scale(Vector3(width,0.30,span+0.08)),midpoint-Vector3.UP*0.12))
-			for side in [-1.0,1.0]:
+			if tunnel.is_empty():
+				roads.append(Transform3D(sloped*Basis.from_scale(Vector3(width,0.30,span+0.08)),midpoint-Vector3.UP*0.12))
+			for side in ([] if not tunnel.is_empty() else [-1.0,1.0]):
 				var shoulder: Vector3=sloped.x*float(side)*(width*0.5-0.12)
 				trims.append(Transform3D(sloped*Basis.from_scale(Vector3(0.24,0.7,span+0.08)),midpoint+shoulder+Vector3.UP*0.35))
 			for lane in range(1,lanes):
@@ -733,16 +796,19 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			named_roads[road_name]=true
 			var sign_pos:=center+side_dir*(width*0.5+1.5)
 			make_road_sign(root,road_name,sign_pos,yaw)
+	if has_tunnel_surface:commit_surface(root,tunnel_surface,road_mesh.material)
+	batch(root,tunnel_lamp_mesh,tunnel_lamps,false)
 	var obstacles:=StaticBody3D.new()
 	obstacles.collision_layer=1
 	obstacles.collision_mask=0
 	root.add_child(obstacles)
-	for pier in flyover_piers:
+	for pier in flyover_piers+tunnel_walls:
 		var body_shape:=CollisionShape3D.new()
 		var box:=BoxShape3D.new()
 		box.size=pier.basis.get_scale()
 		body_shape.shape=box
 		body_shape.position=pier.origin
+		body_shape.basis=pier.basis.orthonormalized()
 		obstacles.add_child(body_shape)
 
 	for b in data["b"]:
@@ -767,10 +833,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		elif material_tag.contains("glass") or ((office or inferred_office) and size.y>=15.0):group=4
 		elif building_kind in ["retail","supermarket","commercial"]:group=5
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
-		var terrace:=quality_level>0 and not measured and group<4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and seed_value%3==0 and terrace_count-terraces_before<24
+		var terrace:=quality_level>0 and not measured and group<=4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and (group==4 or seed_value%2==0) and terrace_count-terraces_before<28
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace)
 		if valid_footprint:
-			if district==2 and group==4 and not measured and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
+			if district==2 and group==4 and not measured and not terrace and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
 				var crown_size:=Vector2(size.x*0.39,size.z*0.39)
 				var ring:=PackedVector2Array()
 				for vertex in b[6]:ring.append(Vector2(float(vertex[0]),float(vertex[1])))
