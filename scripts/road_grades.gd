@@ -13,7 +13,7 @@ var bounds := Rect2()
 var corridors: Dictionary = {}
 var corridor_bounds: Dictionary = {}
 
-func build(tiles: Dictionary, graph: AStar2D) -> void:
+func build(tiles: Dictionary, graph: AStar2D, nearest_node: Callable) -> void:
 	segments.clear()
 	elevated_lines.clear()
 	heights.clear()
@@ -26,9 +26,9 @@ func build(tiles: Dictionary, graph: AStar2D) -> void:
 		for road in tile["r"]:
 			if groups.has(road[7]):groups[road[7]].append(road)
 	for name in CORRIDORS:
-		build_corridor(name,groups[name],graph)
+		build_corridor(name,groups[name],graph,nearest_node)
 
-func build_corridor(name: String, roads: Array, graph: AStar2D) -> void:
+func build_corridor(name: String, roads: Array, graph: AStar2D, nearest_node: Callable) -> void:
 	var outgoing := {}
 	var incoming := {}
 	for road in roads:
@@ -57,7 +57,7 @@ func build_corridor(name: String, roads: Array, graph: AStar2D) -> void:
 	var actual: Array[int] = []
 	for i in range(ordered.size()+1):
 		var p := first(ordered[i]) if i<ordered.size() else point
-		var id := graph.get_closest_point(p)
+		var id: int = nearest_node.call(p)
 		if id >= 0 and graph.get_point_position(id).distance_squared_to(p) < 0.0001:
 			if i>0 and i<ordered.size() and graph.get_point_connections(id).size()!=1:
 				return

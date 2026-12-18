@@ -38,7 +38,7 @@ func load_map() -> bool:
 		else:
 			graph.connect_points(a,b,direction==0)
 	build_node_index()
-	grades.build(tiles,graph)
+	grades.build(tiles,graph,nearest_node)
 	signal_nodes.clear()
 	for tile in tiles.values():
 		for record in tile.get("street_nodes",[]):

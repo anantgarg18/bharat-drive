@@ -19,10 +19,12 @@ func run_test() -> void:
 	var first: Array=grades.segments.front()
 	var last: Array=grades.segments.back()
 	var deck: Array=[]
+	var ramp: Array=[]
 	for segment in grades.segments:
 		var span: float=segment[0].distance_to(segment[1])
 		if not require_case(absf(segment[4]-segment[3])/span<0.10,"Ramp slope exceeds 10 percent"):return
 		if segment[3]==6.0 and segment[4]==6.0:deck=segment
+		if segment[3]>0.5 and segment[4]-segment[3]>0.5 and span>15.0:ramp=segment
 	if not require_case(first[3]==0.0 and last[4]==0.0 and not deck.is_empty(),"Both approaches must meet ground and reach the deck"):return
 	var deck_center: Vector2=(deck[0]+deck[1])*0.5
 	if not require_case(grades.sample(deck_center,0.0,0.3)==0.0 and grades.sample(deck_center,6.0,0.3)==6.0,"Crossing traffic snapped to the wrong level"):return
@@ -38,6 +40,9 @@ func run_test() -> void:
 	for name in grades.CORRIDORS:
 		if not require_case(grades.corridors.has(name),"Missing authorised flyover: "+name):return
 		if not drive_corridor(driver,grades.corridors[name],name):return
+
+	if not require_case(not ramp.is_empty(),"Missing collision test ramp"):return
+	if not await check_ramp_impacts(driver,grades,ramp):return
 
 	driver.position=Vector3(deck_center.x,6.05,deck_center.y)
 	var across: Vector2=(deck[1]-deck[0]).orthogonal().normalized()
@@ -64,7 +69,7 @@ func run_test() -> void:
 	traffic.queue_free()
 	driver.queue_free()
 	await process_frame
-	print("PASS: three NCR flyovers, level-aware routing, swept support and elevated traffic")
+	print("PASS: three NCR flyovers, level-aware routing, swept support, ramp impacts and elevated traffic")
 	quit()
 
 
@@ -89,3 +94,40 @@ func drive_corridor(driver, segments: Array, name: String) -> bool:
 			peak=maxf(peak,driver.position.y)
 		if not require_case(reached and absf(driver.position.y-0.05-segment[4])<0.10,"Ramp support lost: "+name):return false
 	return require_case(peak>6.0 and driver.position.distance_to(Vector3(endpoint.x,0.05,endpoint.y))<0.15,"Incomplete ground-to-ground traversal: "+name)
+
+func check_ramp_impacts(driver, grades, ramp: Array) -> bool:
+	var a: Vector2=ramp[0]
+	var b: Vector2=ramp[1]
+	var direction:=a.direction_to(b)
+	var yaw:=atan2(-direction.x,-direction.y)
+	var start:=a.lerp(b,0.2)
+	var stop:=start+direction*7.5
+	var stop_fraction:=a.distance_to(stop)/a.distance_to(b)
+	var wall:=StaticBody3D.new()
+	var collision:=CollisionShape3D.new()
+	var box:=BoxShape3D.new()
+	box.size=Vector3(8.0,4.0,0.2)
+	collision.shape=box
+	wall.add_child(collision)
+	root.add_child(wall)
+	wall.position=Vector3(stop.x,lerpf(ramp[3],ramp[4],stop_fraction)+2.0,stop.y)
+	wall.rotation.y=yaw
+	for test in [[8.0,0.0],[28.0,0.15]]:
+		driver.position=Vector3(start.x,lerpf(ramp[3],ramp[4],0.2)+0.05,start.y)
+		driver.rotation.y=yaw+test[1]
+		driver.speed=test[0]
+		driver.collision_events=0
+		await physics_frame
+		for tick in range(120):
+			driver.drive(1.0/60.0,false,false,false,false)
+			var point:=Vector2(driver.position.x,driver.position.z)
+			var expected: float=grades.sample(point,driver.position.y-0.05,0.35)
+			if not require_case(is_finite(expected) and absf(expected+0.05-driver.position.y)<0.025,
+				"Impact fixture lost ramp support"):return false
+			if driver.collision_events>0:break
+		var endpoint:=Vector2(driver.position.x,driver.position.z)
+		if not require_case(driver.collision_events>0 and driver.speed==0.0 and (endpoint-stop).dot(direction)<0.0,
+			"Ramp impact %s events %d speed %.2f remaining %.2f" % [test,driver.collision_events,driver.speed,(stop-endpoint).dot(direction)]):return false
+	wall.queue_free()
+	await physics_frame
+	return true
