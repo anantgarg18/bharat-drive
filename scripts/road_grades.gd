@@ -106,7 +106,7 @@ static func profile(distance: float,total: float) -> float:
 	return DECK_HEIGHT*smoothstep(0.0,RAMP_LENGTH,minf(distance,total-distance))
 
 func sample(point: Vector2, reference: float, max_step: float) -> float:
-	var fallback := 0.0 if reference <= max_step else NAN
+	var fallback := 0.0 if absf(reference) <= max_step else NAN
 	if not bounds.has_point(point):
 		return fallback
 	var best_error := INF

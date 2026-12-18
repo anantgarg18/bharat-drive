@@ -9,3 +9,5 @@
 - CI debug signing keys can differ between builds. An update over a previously installed development APK may fail signature matching. Keep device saves when testing upgrades.
 
 Previous blockers resolved through validated development builds include Godot version mismatch, missing generated assets, shutdown audio leaks, sandbox reading the career save, and Vulkan software-host import diagnostics.
+
+The first Sikandarpur portal audit flags an unnamed surface-road overlap at the northbound entrance footprint near (-1958.35, 415.21). Review the affected crossing and full ramp footprint before building cutouts. The negative-height support test exercises a synthetic fixture. Sikandarpur remains an unmodelled tunnel in gameplay.

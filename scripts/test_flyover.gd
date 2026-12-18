@@ -13,6 +13,7 @@ func require_case(condition: bool, message: String) -> bool:
 	return false
 
 func run_test() -> void:
+	if not require_case(check_negative_support(),"Unsupported below-grade poses snapped to the surface"):return
 	var atlas = Atlas.new()
 	if not require_case(atlas.load_map() and atlas.grades.segments.size()>10,"Pilot flyover must load its complete chain"):return
 	var grades = atlas.grades
@@ -131,3 +132,13 @@ func check_ramp_impacts(driver, grades, ramp: Array) -> bool:
 	wall.queue_free()
 	await physics_frame
 	return true
+
+func check_negative_support() -> bool:
+	var fixture := preload("res://scripts/road_grades.gd").new()
+	var footprint := Rect2(-5.0,-2.0,30.0,4.0)
+	fixture.bounds=footprint
+	fixture.corridor_bounds["test tunnel"]=footprint
+	fixture.corridors["test tunnel"]=[[Vector2.ZERO,Vector2(20.0,0.0),1.5,-5.0,-5.0]]
+	return (fixture.sample(Vector2(10.0,0.0),-5.0,0.3)==-5.0
+		and fixture.sample(Vector2(10.0,0.0),0.0,0.3)==0.0
+		and is_nan(fixture.sample(Vector2(10.0,3.0),-5.0,0.3)))

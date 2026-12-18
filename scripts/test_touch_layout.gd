@@ -15,6 +15,19 @@ func run_test() -> void:
 		classic.layout()
 		for mirrored in [false,true]:
 			atlas.right_wheel = mirrored
+			atlas.use_wheel=true
+			atlas.layout()
+			if atlas.buttons["signalleft"].position.x>=atlas.buttons["signalright"].position.x:
+				push_error("Indicator controls draw in the wrong order")
+				quit(1)
+				return
+			atlas.use_wheel=false
+			atlas.layout()
+			if atlas.buttons["left"].position.x>=atlas.buttons["right"].position.x:
+				push_error("Digital steering controls draw in the wrong order")
+				quit(1)
+				return
+			atlas.use_wheel=true
 			atlas.layout()
 			for regions in [classic.areas,atlas.buttons]:
 				for key in ["gas","brake","wheel"]:

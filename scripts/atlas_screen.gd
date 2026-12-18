@@ -64,27 +64,34 @@ func layout() -> void:
 	buttons["gearup"]=Rect2(gas.position.x,gear_row,gas.size.x,54)
 	buttons["geardown"]=Rect2(brake.position.x,gear_row,brake.size.x,54)
 	buttons["direction"]=buttons["gearup"]
-	buttons["parking"]=Rect2(w-82,gear_row-62,60,52)
-	buttons["handbrake"]=Rect2(w-152,gear_row-62,60,52)
-	buttons["horn"]=Rect2(22,wheel.position.y-57,60,48)
-	buttons["lights"]=Rect2(94,wheel.position.y-57,60,48)
-	buttons["signalleft"]=Rect2(22,wheel.position.y-114,60,48)
-	buttons["hazard"]=Rect2(94,wheel.position.y-114,60,48)
-	buttons["signalright"]=Rect2(166,wheel.position.y-114,60,48)
+	var left_edge:=wheel.position.x
+	var right_edge:=gas.end.x
+	buttons["parking"]=Rect2(right_edge-60,gear_row-62,60,52)
+	buttons["handbrake"]=Rect2(right_edge-130,gear_row-62,60,52)
+	buttons["horn"]=Rect2(left_edge,wheel.position.y-57,60,48)
+	buttons["lights"]=Rect2(left_edge+72,wheel.position.y-57,60,48)
+	buttons["signalleft"]=Rect2(left_edge,wheel.position.y-114,60,48)
+	buttons["hazard"]=Rect2(left_edge+72,wheel.position.y-114,60,48)
+	buttons["signalright"]=Rect2(left_edge+144,wheel.position.y-114,60,48)
 	buttons["map"]=Rect2(20,68,190,190)
 	if use_wheel:
 		buttons.erase("left")
 		buttons.erase("right")
-	else:buttons.erase("wheel")
+	else:
+		buttons.erase("wheel")
+		buttons["left"]=Rect2(left_edge,wheel.end.y-108,94,108)
+		buttons["right"]=Rect2(left_edge+106,wheel.end.y-108,94,108)
 	if right_wheel:
 		for key in ["wheel","left","right","gas","brake","gearup","geardown","direction","horn","lights","signalleft","signalright","hazard","parking","handbrake"]:
 			if buttons.has(key):
 				var r: Rect2=buttons[key]
 				r.position.x=w-r.end.x
 				buttons[key]=r
-		var left_rect: Rect2=buttons["signalleft"]
-		buttons["signalleft"]=buttons["signalright"]
-		buttons["signalright"]=left_rect
+		for pair in [["signalleft","signalright"],["left","right"]]:
+			if buttons.has(pair[0]):
+				var left_rect: Rect2=buttons[pair[0]]
+				buttons[pair[0]]=buttons[pair[1]]
+				buttons[pair[1]]=left_rect
 	var size_keys := ["wheel","gas","brake"]
 	for index in range(size_keys.size()):
 		var key: String=size_keys[index]
