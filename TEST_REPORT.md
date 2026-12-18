@@ -89,3 +89,5 @@ Build 79's Compatibility APK passed metadata and v1/v2/v3 signature validation. 
 The Nelson Mandela follow-up passed production streaming, the narrow mixed-width junction fixture, and a same-direction branch fixture that rejects opposing-carriageway and exterior-edge matches. Matched desktop renders show the inferred kerbs and solid paint removed from the shared pavement. Routing and collisions were unchanged by this cosmetic correction.
 
 Targeted recovery validation checked matching surface and underground road spawns at both covered Sikandarpur carriageways. No unrelated road level was substituted. Flyover, Realism and Navigation suites passed.
+
+Build 80 Actions run 50317001389 finished successfully. Real desktop screenshot, strict regression, Android badging and v1/v2/v3 apksigner steps passed for both APKs. Build 79 Vulkan's manifest defect is corrected. The latest source checkpoint adds targeted-tested Nelson merge styling and road-level reset. No handset test was executed.
