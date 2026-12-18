@@ -194,6 +194,12 @@ func check_tunnel_geometry(atlas,driver) -> bool:
 	var point: Vector2=(segment[0]+segment[1])*0.5
 	var wall_normal: Vector2=(segment[1]-segment[0]).normalized().orthogonal()
 	world.update_around(Vector3(point.x,-5.95,point.y),true)
+	if not require_case(world.night_lights.size()==2 and world.night_lights[0].visible and not world.night_lights[0].shadow_enabled,
+		"Balanced tunnel lighting exceeded its pool or stayed dark in daytime"):return false
+	world.quality_level=0
+	world.refresh_night_lights(Vector3(point.x,-5.95,point.y))
+	if not require_case(not world.night_lights[0].visible and not world.night_lights[1].visible,
+		"Smooth tunnel lighting spent dynamic-light budget"):return false
 	await physics_frame
 	var space:=world.get_world_3d().direct_space_state
 	var center:=Vector3(point.x,-4.0,point.y)

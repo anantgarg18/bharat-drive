@@ -417,7 +417,8 @@ func update_camera(delta: float) -> void:
 	if camera_mode==1:offset=car.cabin.eye if is_instance_valid(car.cabin) else Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
 	elif camera_mode==2:offset=Vector3(0,dimensions.y*0.70,-dimensions.z*0.48)
 	elif camera_mode==3:offset=Vector3(dimensions.z*1.1,dimensions.y+1.8,dimensions.z*0.7)
-	var desired:=car.global_transform*offset
+	var camera_frame: Transform3D=car.cabin.global_transform if camera_mode==1 and is_instance_valid(car.cabin) else car.global_transform
+	var desired:=camera_frame*offset
 	if camera_mode in [0,3]:
 		var anchor:=car.global_position+Vector3(0,dimensions.y*0.8,0)
 		if camera_mode==3:
@@ -438,7 +439,7 @@ func update_camera(delta: float) -> void:
 	var target:=Vector3(0,dimensions.y*0.60,-9)
 	if camera_mode==1:target=Vector3(offset.x,offset.y,-20)
 	elif camera_mode==3:target=Vector3(0,dimensions.y*0.5,0)
-	camera.look_at(car.global_transform*target,Vector3.UP)
+	camera.look_at(camera_frame*target,Vector3.UP)
 	update_mirror()
 
 func camera_clearance(anchor: Vector3,desired: Vector3) -> Vector3:

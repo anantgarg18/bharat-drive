@@ -217,8 +217,9 @@ func _update_camera(delta: float) -> void:
 		offset = Vector3(0,dimensions.y*0.67,-dimensions.z*0.50)
 	elif camera_mode==3:
 		offset = Vector3(0,dimensions.y+6.0,dimensions.z+6.0)
-	var desired: Vector3 = car.global_transform * offset
-	var target: Vector3 = car.global_transform * (Vector3(0,dimensions.y*0.65,-7) if camera_mode in [0,3] else Vector3(offset.x,offset.y-0.05,-35))
+	var camera_frame: Transform3D=car.cabin.global_transform if camera_mode==1 and is_instance_valid(car.cabin) else car.global_transform
+	var desired: Vector3 = camera_frame * offset
+	var target: Vector3 = camera_frame * (Vector3(0,dimensions.y*0.65,-7) if camera_mode in [0,3] else Vector3(offset.x,offset.y-0.05,-35))
 	if camera_mode in [1,2]:
 		camera.global_position = desired
 	else:

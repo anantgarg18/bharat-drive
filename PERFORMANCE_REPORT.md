@@ -26,3 +26,5 @@ Settings offers an optional 20-minute run alongside the 15-second check. The gam
 
 ## Sprint VI map projection
 Recovered the Sprint V route projection work. In a Godot 4.4.1 Linux headless benchmark over 475 Delhi map segments, visible endpoints agree within 0.002 pixels and median projection time fell from 256.62 to 217.92 µs. Run tools/benchmark_map_projection.gd. This measures CPU projection only. Three new GLBs total about 52 KiB on disk. Vehicle exteriors remain at up to six material surfaces. Device frame rates remain unmeasured.
+
+The Sprint VI rerun matched projected endpoints and measured 353.80 to 300.87 µs median per 475-strip workload, approximately 15% lower in the measured Linux runs under local workload. Absolute timing varies with host load. The follow-up retains no cockpit allocations before first opening the view, renders static garage previews once or on resize, and caps shadow-free tunnel lighting at zero, two and three lights by graphics preset.

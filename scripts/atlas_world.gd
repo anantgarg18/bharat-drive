@@ -69,6 +69,8 @@ var railing_mesh: BoxMesh
 var door_mesh: BoxMesh
 var ledge_mesh: BoxMesh
 var night_lights: Array[OmniLight3D]=[]
+var previous_light_pos:=Vector3(INF,INF,INF)
+var stream_player_pos:=Vector3.ZERO
 var facade_shaders: Array[ShaderMaterial]=[]
 var collision_face_count:=0
 var rail_segment_count:=0
@@ -303,6 +305,7 @@ func load_parts(path: String,height: float) -> Array:
 # Keep the current neighbourhood resident and prefetch one neighbouring strip
 # before crossing a tile boundary. No simultaneous construction of a whole strip.
 func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZERO) -> void:
+	stream_player_pos=pos
 	lod_elapsed+=get_physics_process_delta_time()
 	if immediate or lod_elapsed>=0.35:
 		lod_elapsed=0.0
@@ -353,6 +356,8 @@ func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZE
 			stream_elapsed=0.0
 			load_next_chunk(pos)
 			if pending_chunks.is_empty():refresh_night_lights(pos)
+	if (pos.y<-2.0)!=(previous_light_pos.y<-2.0) or ((pos.y<-2.0 or active_weather==2) and pos.distance_squared_to(previous_light_pos)>24.0*24.0):
+		refresh_night_lights(pos)
 
 func tile_distance(key: String,pos: Vector3) -> float:
 	var values:=key.split(",")
@@ -492,14 +497,15 @@ static func junction_boundary(point: Vector2, arms: Array, width: float) -> Pack
 	for i in range(arms.size()):
 		var arm: Array=arms[i]
 		var heading: Vector2=arm[0]
-		if float(arm[1]) < width*2.0 or absf(float(arm[2])-width)>0.12:
+		var approach_width:=float(arm[2])
+		if float(arm[1])<width*2.0 or approach_width<2.6 or approach_width>width+0.12:
 			return PackedVector2Array()
 		for j in range(i):
 			var alignment:=heading.dot(arms[j][0])
 			if alignment > 0.12 or (alignment < -0.12 and alignment > -0.99):
 				return PackedVector2Array()
 		var edge := point+heading*width*0.5
-		var offset := Vector2(-heading.y,heading.x)*width*0.5
+		var offset := Vector2(-heading.y,heading.x)*approach_width*0.5
 		corners.append(edge+offset)
 		corners.append(edge-offset)
 	var outline:=Geometry2D.convex_hull(corners)
@@ -1000,6 +1006,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	build_transit(root,data,origin)
 	build_street_details(root,data,origin)
 	root.set_meta("streetlights",streetlight_positions)
+	if not tunnel_lamps.is_empty():
+		var positions:=PackedVector3Array()
+		for fixture in tunnel_lamps:positions.append(fixture.origin)
+		root.set_meta("tunnel_lights",positions)
 	return root
 
 func batch(root: Node3D,mesh: Mesh,transforms: Array[Transform3D],shadow: bool,material: Material=null) -> void:
@@ -1079,7 +1089,7 @@ func make_road_sign(root: Node3D,name: String,point: Vector3,yaw: float) -> void
 func apply_weather(index: int) -> void:
 	active_weather=index
 	for facade in facade_shaders:facade.set_shader_parameter("night_amount",1.0 if index==2 else (0.12 if index==1 else 0.0))
-	if is_instance_valid(ground):refresh_night_lights(ground.position)
+	if is_instance_valid(ground):refresh_night_lights(stream_player_pos)
 	for mat in night_materials:mat.emission_energy_multiplier=1.25 if index==2 else (0.15 if index==1 else 0.0)
 
 func set_quality(level: int,pos: Vector3) -> void:
@@ -1155,24 +1165,30 @@ func facade_detail(b: Array,p: Vector3,size: Vector3,windows: Array[Transform3D]
 	return count
 
 func refresh_night_lights(pos: Vector3) -> void:
-	for lamp in night_lights:
-		if is_instance_valid(lamp):lamp.queue_free()
-	night_lights.clear()
-	if active_weather!=2:return
+	previous_light_pos=pos
+	var tunnel:=pos.y<-2.0
+	var budget: int=([0,2,3][quality_level] if tunnel else (8 if quality_level==2 else 4))
 	var candidates: Array[Vector3]=[]
-	for chunk in chunks.values():
-		for p in chunk.get_meta("streetlights",[]):
-			if pos.distance_to(p)<90.0:candidates.append(p)
-	candidates.sort_custom(func(a: Vector3,b: Vector3):return a.distance_squared_to(pos)<b.distance_squared_to(pos))
-	for i in range(mini(candidates.size(),8 if quality_level==2 else 4)):
+	if budget>0 and (tunnel or active_weather==2):
+		var key:="tunnel_lights" if tunnel else "streetlights"
+		for chunk in chunks.values():
+			for point in chunk.get_meta(key,[]):
+				if pos.distance_squared_to(point)<(32.0*32.0 if tunnel else 90.0*90.0):candidates.append(point)
+		candidates.sort_custom(func(a: Vector3,b: Vector3):return a.distance_squared_to(pos)<b.distance_squared_to(pos))
+	var count:=mini(candidates.size(),budget)
+	while night_lights.size()<count:
 		var lamp:=OmniLight3D.new()
-		lamp.position=candidates[i]
-		lamp.light_color=Color("ffd5a1")
-		lamp.light_energy=1.8
-		lamp.omni_range=16.0
 		lamp.shadow_enabled=false
 		add_child(lamp)
 		night_lights.append(lamp)
+	for index in range(night_lights.size()):
+		var lamp:=night_lights[index]
+		lamp.visible=index<count
+		if not lamp.visible:continue
+		lamp.position=candidates[index]
+		lamp.light_color=Color("ffe8c6" if tunnel else "ffd5a1")
+		lamp.light_energy=1.35 if tunnel else 1.8
+		lamp.omni_range=12.0 if tunnel else 16.0
 
 func build_transit(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 	var decks: Array[Transform3D]=[]

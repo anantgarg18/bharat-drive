@@ -20,6 +20,13 @@ func run_test() -> void:
 			push_error("Junction surface failed to meet the trimmed approaches")
 			quit(1)
 			return
+	arms[0][2]=7.0
+	arms[2][2]=5.5
+	var mixed:=World.junction_boundary(Vector2.ZERO,arms,10.0)
+	if Geometry2D.triangulate_polygon(mixed).is_empty() or not mixed.has(Vector2(5,3.5)) or not Geometry2D.is_point_in_polygon(Vector2(-2.75,-5),mixed):
+		push_error("Mixed-width junction disconnected a narrow approach")
+		quit(1)
+		return
 	arms[2][1]=8.0
 	if not World.junction_boundary(Vector2.ZERO,arms,10.0).is_empty():
 		push_error("Short junction did not preserve its fallback geometry")

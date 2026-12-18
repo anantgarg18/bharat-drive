@@ -602,5 +602,15 @@ func verify_original_vehicle_meshes(game) -> bool:
 		game.car.set_cockpit(true,false)
 		if game.car.cabin.visible:return false
 		game.car.set_cockpit(false)
-	print("PASS: 3 original Blender exteriors, right-hand wheel rigs and live cockpit speed displays")
+	for model in [2,11,22]:
+		game.car.select_vehicle(model,0)
+		if is_instance_valid(game.car.cabin):return false
+		game.camera_mode=1
+		game.car.set_cockpit(true)
+		if not is_instance_valid(game.car.cabin) or not game.car.cabin.visible:return false
+		game.car.cabin.rotation.x=0.08
+		game.update_camera(1.0)
+		if game.camera.global_position.distance_to(game.car.cabin.to_global(game.car.cabin.eye))>0.001:return false
+		game.car.set_cockpit(false)
+	print("PASS: 3 original Blender exteriors and 6 lazy right-hand cockpits with grade-aligned cameras")
 	return true

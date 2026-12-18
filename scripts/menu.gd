@@ -266,7 +266,10 @@ func garage_preview(parent: Control) -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(960,300)
 	vp.own_world_3d = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# The showroom is static. Refresh for a newly selected vehicle or a
+	# resized window and leave the preview texture cached between changes.
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	container.resized.connect(func(): vp.render_target_update_mode=SubViewport.UPDATE_ONCE)
 	vp.msaa_3d = Viewport.MSAA_2X
 	container.add_child(vp)
 	var root := Node3D.new()

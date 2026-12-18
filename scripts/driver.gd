@@ -4,6 +4,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
 const Interior = preload("res://scripts/vehicle_interior.gd")
+const INTERIOR_MODELS := [1,2,3,10,11,22]
 const Catalog = preload("res://scripts/catalog.gd")
 var transmission := Gearbox.new()
 var collision_shape: BoxShape3D
@@ -96,11 +97,7 @@ func select_vehicle(index: int, paint: int) -> void:
 		remove_child(cabin)
 		cabin.queue_free()
 	cabin=null
-	if Art.CITY_SHELLS.has(model):
-		cabin=Interior.new()
-		cabin.build(Catalog.SIZES[model],model==3)
-		add_child(cabin)
-		cabin.visible=interior_active
+	if interior_active:ensure_cabin()
 	if is_instance_valid(contact_shadow):
 		remove_child(contact_shadow)
 		contact_shadow.queue_free()
@@ -284,12 +281,23 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		position.z = flat.y
 		speed = 0.0
 	last_valid_position=position
-	if is_instance_valid(cabin) and cabin.visible:cabin.update_instruments(speed,steer_smoothed)
+	if is_instance_valid(cabin) and cabin.visible:
+		cabin.rotation.x=road_pitch
+		cabin.update_instruments(speed,steer_smoothed)
 	for wheel in wheels:
 		Art.animate_wheel(wheel,speed,delta,steering_angle)
 
+func ensure_cabin() -> void:
+	if is_instance_valid(cabin) or model not in INTERIOR_MODELS:return
+	cabin=Interior.new()
+	cabin.build(Catalog.SIZES[model],model in [3,22])
+	add_child(cabin)
+	cabin.rotation.x=road_pitch
+	cabin.show()
+
 func set_cockpit(on: bool,show_interior: bool=true) -> void:
 	shell.visible = not on
+	if on and show_interior:ensure_cabin()
 	if is_instance_valid(cabin):
 		cabin.visible=on and show_interior
 		if cabin.visible:cabin.update_instruments(speed,steer_smoothed)
@@ -308,6 +316,7 @@ func teleport(point: Vector2,yaw: float,height: float=0.0) -> void:
 	body_lean=0.0
 	road_pitch=0.0
 	if is_instance_valid(headlight_mount):headlight_mount.rotation.x=0.0
+	if is_instance_valid(cabin):cabin.rotation.x=0.0
 	if is_instance_valid(shell):shell.rotation=Vector3.ZERO
 	parking_brake=false
 	transmission.reverse_selected=false
