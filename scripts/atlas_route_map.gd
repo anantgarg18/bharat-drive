@@ -171,16 +171,25 @@ func draw_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale
 
 func project_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale_value: float,center: Vector2,radius: float) -> PackedVector2Array:
 	var points:=PackedVector2Array()
+	var circle_radius:=radius-3.0
+	var circle_limit:=circle_radius*circle_radius
+	var half:=center+Vector2.ONE*4.0
+	var box:=Rect2(-half,half*2.0)
+	# Transform each endpoint once. The common visible case needs no
+	# intermediate clipped pair, while straddling lines still use the exact tests.
+	var transform:=Transform2D(-angle,Vector2.ZERO).scaled(Vector2.ONE*scale_value)
 	for segment in lines:
-		var a:=point(segment[0],mid,angle,scale_value)
-		var b:=point(segment[1],mid,angle,scale_value)
+		var a:=transform*(segment[0]-mid)
+		var b:=transform*(segment[1]-mid)
 		if small_map:
-			var clipped:=clip_circle(a,b,radius-3.0)
-			if clipped.size()!=2:continue
-			a=clipped[0]
-			b=clipped[1]
-		else:
-			var clipped:=clip_rect(a,b,center+Vector2.ONE*4.0)
+			if a.distance_squared_to(b)<0.00001:continue
+			if a.length_squared()>circle_limit or b.length_squared()>circle_limit:
+				var clipped:=clip_circle(a,b,circle_radius)
+				if clipped.size()!=2:continue
+				a=clipped[0]
+				b=clipped[1]
+		elif not box.has_point(a) or not box.has_point(b):
+			var clipped:=clip_rect(a,b,half)
 			if clipped.size()!=2:continue
 			a=clipped[0]
 			b=clipped[1]

@@ -43,6 +43,7 @@ var distance_km := 0.0
 var speed := 0.0
 var reverse := false
 var cockpit := false
+var physical_cockpit := false
 var fps_limit := 30
 var location := Vector2.ZERO
 var heading := 0.0
@@ -226,7 +227,7 @@ func _draw() -> void:
 		text_at(Vector2(35,48),"NCR  /  WORLD MAP",26,accent)
 		text_at(Vector2(35,80),("Tap a road to set destination; outside map to return" if free_mode else "Tap anywhere to return"),18,light)
 		return
-	if cockpit:
+	if cockpit and not physical_cockpit:
 		var dash_y := size.y*0.79
 		draw_colored_polygon(PackedVector2Array([Vector2(0,size.y),Vector2(0,dash_y+20),Vector2(size.x*0.22,dash_y-18),Vector2(size.x*0.78,dash_y-18),Vector2(size.x,dash_y+20),Vector2(size.x,size.y)]),Color("19222b"))
 		draw_arc(Vector2(size.x*0.65,size.y*0.97),95,0,TAU,48,Color("090f17"),17,true)

@@ -170,7 +170,7 @@ func _ready() -> void:
 			quality=posmod(int(cfg.get_value("drive","quality",1))-1,3)
 			toggle_quality()
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
-			car.set_cockpit(camera_mode in [1,2])
+			car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
@@ -414,7 +414,7 @@ func update_mirror() -> void:
 func update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[car.model]
 	var offset := Vector3(0,dimensions.y+1.65,dimensions.z+2.15)
-	if camera_mode==1:offset=Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
+	if camera_mode==1:offset=car.cabin.eye if is_instance_valid(car.cabin) else Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
 	elif camera_mode==2:offset=Vector3(0,dimensions.y*0.70,-dimensions.z*0.48)
 	elif camera_mode==3:offset=Vector3(dimensions.z*1.1,dimensions.y+1.8,dimensions.z*0.7)
 	var desired:=car.global_transform*offset
@@ -454,7 +454,7 @@ func camera_clearance(anchor: Vector3,desired: Vector3) -> Vector3:
 
 func toggle_camera() -> void:
 	camera_mode = (camera_mode+1)%4
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	update_camera(1.0)
 
 func toggle_photo() -> void:
@@ -467,7 +467,7 @@ func toggle_photo() -> void:
 		car.set_cockpit(false)
 		orbit_photo(0.0)
 	else:
-		car.set_cockpit(camera_mode in [1,2])
+		car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 		update_camera(1.0)
 	update_mirror()
 	screen.queue_redraw()
@@ -532,7 +532,7 @@ func reset_to_road() -> void:
 
 func choose_vehicle(index: int,paint: int) -> void:
 	car.select_vehicle(index,paint)
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	update_camera(1.0)
 
 func toggle_quality() -> void:

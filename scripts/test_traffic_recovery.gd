@@ -14,6 +14,10 @@ func run_test() -> void:
 		push_error("Following clearance must account for long vehicles")
 		quit(1)
 		return
+	if Traffic.following_speed(14.0,4.5,4.5,0.70,9.0)<9.5 or Traffic.following_speed(6.0,4.5,4.5,0.70,9.0)!=0.0:
+		push_error("Following controller failed to match a moving leader while maintaining a stop gap")
+		quit(1)
+		return
 	var atlas = Atlas.new()
 	atlas.graph.add_point(0,Vector2(0,100))
 	atlas.graph.add_point(1,Vector2(0,-100))

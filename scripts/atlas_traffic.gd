@@ -234,7 +234,9 @@ func tick(dt: float) -> void:
 			if absf(rel.x)<2.3 and rel.z<0.0 and rel.z>-16.0:
 				var other_size: Vector3=records[j]["size"]
 				if vertical_overlap(rel.y,size.y,other_size.y,0.25):
-					desired=minf(desired,following_speed(-rel.z,size.z,other_size.z,0.70))
+					var alignment:=car_transform.basis.z.dot(cars[j].global_basis.z)
+					var leader_speed:=float(records[j]["speed"]) if alignment>0.85 else 0.0
+					desired=minf(desired,following_speed(-rel.z,size.z,other_size.z,0.70,leader_speed))
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:
 			r["progress"]=float(r["progress"])+minf(stop_distance,float(r["speed"])*dt)
@@ -295,9 +297,13 @@ func tick(dt: float) -> void:
 static func vertical_overlap(offset: float,height: float,other_height: float,margin: float=0.0) -> bool:
 	return offset<height+margin and offset+other_height>-margin
 
-static func following_speed(distance: float,length: float,other_length: float,response: float) -> float:
+static func following_speed(distance: float,length: float,other_length: float,response: float,leader_speed: float=0.0) -> float:
 	var standstill_distance:=maxf(6.0,(length+other_length)*0.5+1.5)
-	return maxf(0.0,(distance-standstill_distance)*response)
+	var clear_gap:=maxf(0.0,distance-standstill_distance)
+	# Match a moving leader when there is time headway, but brake
+	# progressively inside its preferred gap and stop at the minimum.
+	var pace:=leader_speed+(clear_gap-leader_speed*0.7)*response
+	return clampf(pace,0.0,clear_gap/0.45)
 
 func overlaps_player(i: int) -> bool:
 	var car:=cars[i]

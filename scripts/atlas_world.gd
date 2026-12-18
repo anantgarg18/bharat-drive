@@ -641,12 +641,14 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			commit_surface(root,joined_surfaces[i],junction_materials[i])
 			road_join_count+=joined_counts[i]
 	var has_geometry:=false
+	var office_entries:=0
 	var flyover_piers: Array[Transform3D]=[]
 	var tunnel_walls: Array[Transform3D]=[]
 	var tunnel_surface:=SurfaceTool.new()
 	tunnel_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var has_tunnel_surface:=false
 	var tunnel_lamps: Array[Transform3D]=[]
+	var tunnel_markers: Array[Transform3D]=[]
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
 		var b:=Vector3(float(r[2]),0,float(r[3]))
@@ -695,6 +697,12 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 							Vector3(midpoint.x,wall_center_y+0.15,midpoint.z)+wall_offset)
 					trims.append(wall)
 					tunnel_walls.append(wall)
+					var count:=maxi(1,int(length/8.0))
+					for index in range(count):
+						var marker:=a.lerp(b,(float(index)+0.50)/float(count))
+						marker+=basis.x*float(side)*(width*0.5-0.026)+Vector3.UP*0.66
+						if covered or marker.y<0.16:
+							tunnel_markers.append(Transform3D(basis*Basis.from_scale(Vector3(0.05,0.17,0.80)),marker))
 				if covered:
 					var ceiling:=Transform3D(basis*Basis.from_scale(Vector3(width+0.6,0.22,length+0.50)),
 						Vector3(midpoint.x,-0.25,midpoint.z))
@@ -824,6 +832,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			make_road_sign(root,road_name,sign_pos,yaw)
 	if has_tunnel_surface:commit_surface(root,tunnel_surface,road_mesh.material)
 	batch(root,tunnel_lamp_mesh,tunnel_lamps,false)
+	batch(root,tunnel_lamp_mesh,tunnel_markers,false)
 	var obstacles:=StaticBody3D.new()
 	obstacles.collision_layer=1
 	obstacles.collision_mask=0
@@ -862,6 +871,19 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var terrace:=quality_level>0 and not measured and group<=4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and (group==4 or seed_value%2==0) and terrace_count-terraces_before<28
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace)
 		if valid_footprint:
+			if quality_level>0 and group==4 and p.distance_to(origin)<190.0 and office_entries<8:
+				var entry:=streetfront_transform(b,p,data["r"])
+				if not entry.is_empty():
+					var placement: Transform3D=entry["transform"]
+					var front:=placement.basis.orthonormalized()
+					var base:=placement.origin
+					frames.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.21,1.6)),
+						base+front.z*0.55+Vector3.UP*3.05))
+					windows.append(Transform3D(front*Basis.from_scale(Vector3(3.8,2.35,0.09)),
+						base+Vector3.UP*1.31))
+					entrance_steps.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.14,1.05)),
+						base+front.z*0.52+Vector3.UP*0.07))
+					office_entries+=1
 			if district==2 and group==4 and not measured and not terrace and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
 				var crown_size:=Vector2(size.x*0.39,size.z*0.39)
 				var ring:=PackedVector2Array()

@@ -15,3 +15,5 @@ The later Metro Bus exterior uses original project-authored geometry and materia
 Sprint IV tunnel geometry, podium and courtyard variants, and cargo truck body are original project-authored geometry. The tunnel follows attributed OpenStreetMap alignment with illustrative vertical profiles. Existing materials are reused.
 
 Sprint V adds original procedural compact-car, sedan fallback and SUV shells, inferred roof shapes, and Classic market shade structures. Existing materials and licensed detailed vehicles are retained.
+
+Sprint VI City Compact, Terrain SUV and Metro Mini exteriors in assets/garage are original project-authored meshes. tools/model_city_fleet.py regenerates the three GLBs in Blender. No external vehicle model, texture or manufacturer branding was used. Cockpit components are original project geometry. Existing licensed vehicles are unchanged.

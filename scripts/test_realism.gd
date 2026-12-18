@@ -505,6 +505,10 @@ func run_test() -> void:
 		push_error("Live Sikandarpur ramp, cockpit or save/restore regression")
 		quit(1)
 		return
+	if not verify_original_vehicle_meshes(game):
+		push_error("Original vehicle mesh, cockpit instruments or wheel rig regression")
+		quit(1)
+		return
 	game.car.stop_audio()
 	await create_timer(0.15).timeout
 	game.queue_free()
@@ -575,3 +579,28 @@ func verify_live_tunnel_portals(game) -> bool:
 			tested+=1
 	print("PASS: ",tested," streamed Sikandarpur ramps with bus/truck cockpit lights, live AI and below-grade save/reload")
 	return tested==4
+
+func verify_original_vehicle_meshes(game) -> bool:
+	var art=preload("res://scripts/vehicle_art.gd")
+	for model in [1,3,10]:
+		var source: Node3D=art.CITY_SHELLS[model].instantiate()
+		var imported_parts:=source.get_child_count()
+		source.free()
+		game.car.select_vehicle(model,0)
+		var exterior:=game.car.shell.get_node_or_null("CompactFleetExterior") as MeshInstance3D
+		if imported_parts!=3 or exterior==null or exterior.mesh.get_surface_count()>6:return false
+		if exterior.mesh.get_faces().size()/3>2800 or game.car.wheels.size()!=4:return false
+		game.car.teleport(Vector2(1200,1200),0.0)
+		game.camera_mode=1
+		game.car.set_cockpit(true)
+		game.car.cabin.update_instruments(10.0,0.4)
+		game.update_camera(1.0)
+		if game.car.cabin.speed_readout.text!="36 km/h" or game.car.cabin.steering.rotation.z<0.6:return false
+		var front: Node3D=game.car.wheels[0]
+		art.animate_wheel(front,8.0,0.1,0.25)
+		if absf(front.rotation.x)<0.1 or absf(front.get_parent().rotation.y-0.25)>0.001:return false
+		game.car.set_cockpit(true,false)
+		if game.car.cabin.visible:return false
+		game.car.set_cockpit(false)
+	print("PASS: 3 original Blender exteriors, right-hand wheel rigs and live cockpit speed displays")
+	return true

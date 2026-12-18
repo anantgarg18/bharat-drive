@@ -23,3 +23,6 @@ Linux headless Godot 4.4.1, 2,650 seeded surface and tunnel queries around both 
 
 ### Sprint V handset logging
 Settings offers an optional 20-minute run alongside the 15-second check. The game samples wall-clock frame intervals while driving and records mean FPS, p95 and p99 frame time, slow frames, peak draw and primitive counts, streaming metrics, and once-per-second peaks of active traffic, resident chunks and Godot static memory. Static memory is the engine monitor and can depend on the build configuration. It does not measure Android process RSS. The summary is written to user://performance_report.json. Telemetry remains inactive by default. No physical Android results collected.
+
+## Sprint VI map projection
+Recovered the Sprint V route projection work. In a Godot 4.4.1 Linux headless benchmark over 475 Delhi map segments, visible endpoints agree within 0.002 pixels and median projection time fell from 256.62 to 217.92 µs. Run tools/benchmark_map_projection.gd. This measures CPU projection only. Three new GLBs total about 52 KiB on disk. Vehicle exteriors remain at up to six material surfaces. Device frame rates remain unmeasured.

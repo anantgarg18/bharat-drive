@@ -3,6 +3,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
+const Interior = preload("res://scripts/vehicle_interior.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 var transmission := Gearbox.new()
 var collision_shape: BoxShape3D
@@ -27,6 +28,7 @@ var impact_cooldown:=0.0
 var steer_smoothed := 0.0
 var engine_audio: AudioStreamPlayer
 var shell: Node3D
+var cabin: Interior
 var wheels: Array[Node3D] = []
 var contact_shadow: MeshInstance3D
 const Contact=preload("res://scripts/contact_shadow.gd")
@@ -89,6 +91,16 @@ func select_vehicle(index: int, paint: int) -> void:
 		shell.remove_child(child)
 		child.queue_free()
 	wheels = Art.fleet(shell,model,Catalog.PAINTS[paint_index])
+	var interior_active:=is_instance_valid(cabin) and cabin.visible
+	if is_instance_valid(cabin):
+		remove_child(cabin)
+		cabin.queue_free()
+	cabin=null
+	if Art.CITY_SHELLS.has(model):
+		cabin=Interior.new()
+		cabin.build(Catalog.SIZES[model],model==3)
+		add_child(cabin)
+		cabin.visible=interior_active
 	if is_instance_valid(contact_shadow):
 		remove_child(contact_shadow)
 		contact_shadow.queue_free()
@@ -272,11 +284,15 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		position.z = flat.y
 		speed = 0.0
 	last_valid_position=position
+	if is_instance_valid(cabin) and cabin.visible:cabin.update_instruments(speed,steer_smoothed)
 	for wheel in wheels:
 		Art.animate_wheel(wheel,speed,delta,steering_angle)
 
-func set_cockpit(on: bool) -> void:
+func set_cockpit(on: bool,show_interior: bool=true) -> void:
 	shell.visible = not on
+	if is_instance_valid(cabin):
+		cabin.visible=on and show_interior
+		if cabin.visible:cabin.update_instruments(speed,steer_smoothed)
 
 func reset_car() -> void:
 	teleport(Vector2(-5.0,830.0),0.0)

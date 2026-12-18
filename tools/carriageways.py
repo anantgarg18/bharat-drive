@@ -1,6 +1,6 @@
 """Resolve inferred width conflicts between mapped opposing carriageways."""
 from collections import defaultdict
-from math import floor, hypot
+from math import ceil, floor, hypot
 
 
 def carriageway_clearance(a, b):
@@ -88,9 +88,15 @@ def trim_inferred_carriageways(tiles):
             reductions[current][side] = max(reductions[current][side],road[4]*0.5-inside)
     for index,edges in reductions.items():
         road = records[index]
-        if road[4]-sum(edges)<max(3.0,2.45*road[8]):
-            continue
+        edges = [round(edge, 2) for edge in edges]
+        shortfall = round(max(3.0, 2.45*road[8]) - (road[4]-sum(edges)), 4)
+        if shortfall > 0.0:
+            # Preserve the lane floor by moving a single exterior edge by
+            # at most 12 cm. Larger corrections require a surveyed approach.
+            if shortfall > 0.12 or sum(edge > 0.0 for edge in edges) != 1:
+                continue
+            edges[0 if edges[0]==0.0 else 1] = -ceil(shortfall*100-1e-6)/100
         if any(edge>0.0 for edge in edges):
-            road.extend(round(edge,2) for edge in edges)
+            road.extend(edges)
             changed+=1
     return changed

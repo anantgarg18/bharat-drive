@@ -40,3 +40,13 @@ class CarriagewayTests(unittest.TestCase):
         self.assertEqual(a[16:], [0.0,4.33])
         self.assertEqual(b[16:], [0.0,4.33])
         self.assertFalse(audit({"tiles":tiles})["pair_counts"])
+
+    def test_tiny_outer_allowance_preserves_four_tagged_lanes(self):
+        from audit_road_surfaces import audit
+        a=[0,0,50,0,12,1,"secondary","A",4,"",-1,"","","",0,False]
+        b=[50,7.596,0,7.596,12,1,"secondary","A",4,"",-1,"","","",0,False]
+        tiles={"a":{"r":[a,b]}}
+        self.assertEqual(trim_inferred_carriageways(tiles),2)
+        self.assertEqual(a[16:],[-0.07,2.27])
+        self.assertAlmostEqual(a[4]-sum(a[16:]),9.8)
+        self.assertFalse(audit({"tiles":tiles})["pair_counts"])

@@ -1,5 +1,10 @@
 extends RefCounted
 const Catalog = preload("res://scripts/catalog.gd")
+const CITY_SHELLS := {
+	1: preload("res://assets/garage/compact.glb"),
+	3: preload("res://assets/garage/terrain.glb"),
+	10: preload("res://assets/garage/metro.glb"),
+}
 
 static func mat(color: Color, roughness: float, metal: float = 0.0, glow: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -161,7 +166,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	if high_detail and index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
 		var imported:=concept_car(parent,paint)
 		if not imported.is_empty():return imported
-	if index>=10:
+	if index>=10 and not CITY_SHELLS.has(index):
 		return sculpted_car(parent,index,paint)
 	var body := mat(paint,0.30,0.35)
 	var glass := mat(Color("284653"),0.20,0.22)
@@ -170,13 +175,15 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	var tire := mat(Color("17191b"),0.93)
 	var tail := mat(Color("ea2938"),0.32,0.0,0.9)
 	var lamp := mat(Color("e8f0f1"),0.22,0.0,0.8)
-	var length: float = [4.5,3.6,4.8,4.8,9.0,7.8,2.8,5.25,5.0][index]
-	var width: float = [2.0,1.75,1.92,2.1,2.5,2.5,1.45,2.05,1.95][index]
-	var height: float = [1.55,1.55,1.6,1.95,3.25,3.3,1.85,1.9,2.35][index]
-	var l := length*0.5
-	var w := width*0.5
-	var r := 0.48 if index in [4,5] else 0.35
-	if index in [1,2,3]:
+	var dimensions:=Catalog.SIZES[index]
+	var length:=dimensions.z
+	var width:=dimensions.x
+	var height:=dimensions.y
+	var l:=length*0.5
+	var w:=width*0.5
+	var r:=0.48 if index in [4,5] else (0.32 if index==10 else 0.35)
+	var compact:=index in [1,2,3,10]
+	if compact:
 		compact_fleet_shell(parent,index,Vector3(w,height,l),body,glass,trim,rim,lamp,tail)
 	elif index==4:
 		city_bus(parent,body,glass,trim,rim,paint)
@@ -203,7 +210,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 		box(parent,Vector3(0,1.73,l+0.01),Vector3(width*0.73,0.70,0.05),glass)
 	var wheels: Array[Node3D] = []
 	for side in [-1.0,1.0]:
-		if index not in [1,2,3]:
+		if not compact:
 			box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
 			box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
 		var zs: Array[float] = [-l*0.64,l*0.64]
@@ -212,9 +219,17 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 			var p := Node3D.new()
 			p.position = Vector3(side*(w-0.035),r,z)
 			parent.add_child(p)
-			disk(p,r,r*0.72,tire)
-			disk(p,r*0.64,0.035,rim,side*r*0.39)
-			wheels.append(p)
+			if CITY_SHELLS.has(index):
+				var spin:=Node3D.new()
+				p.add_child(spin)
+				spin.set_meta("front",z<0.0)
+				spin.set_meta("radius",r)
+				styled_wheel(spin,r,float(side),tire,rim,trim)
+				wheels.append(spin)
+			else:
+				disk(p,r,r*0.72,tire)
+				disk(p,r*0.64,0.035,rim,side*r*0.39)
+				wheels.append(p)
 	return wheels
 
 # Match the catalog wheelbase while giving the hatchback, sedan and utility
@@ -225,29 +240,48 @@ static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Ma
 	var h:=size.y
 	var l:=size.z
 	var utility:=index==3
-	var hatch:=index==1
+	var hatch:=index==1 or index==10
 	var sill:=0.32 if utility else 0.26
-	var belt:=h*0.62
+	var belt:=h*float({1:0.60,3:0.66,10:0.57}.get(index,0.62))
 	var front_roof:=-l*(0.28 if utility else 0.16)
 	var rear_roof:=l*(0.66 if utility else (0.53 if hatch else 0.30))
 	var rear_glass:=l*(0.87 if utility or hatch else 0.60)
-	loft(staging,[[-l,w*0.77,sill+0.10,belt*0.80],[-l+0.16,w*0.92,sill,belt*0.95],
-		[-l*0.58,w,sill,belt],[-l*0.10,w*0.96,sill,belt],
-		[l*0.56,w,sill,belt],[l-0.12,w*0.93,sill,belt*(1.0 if hatch else 0.94)],
-		[l,w*0.83,sill+0.07,belt*0.88]],body)
-	loft(staging,[[-l*0.63,w*0.81,belt,belt+0.036],[front_roof,w*0.76,belt,h-0.11],
-		[rear_roof,w*0.75,belt,h-0.13],[rear_glass,w*0.81,belt,belt+0.045]],glass)
-	loft(staging,[[front_roof-0.07,w*0.73,h-0.17,h-0.10],
-		[front_roof+0.16,w*0.79,h-0.12,h],[rear_roof-0.06,w*0.78,h-0.125,h-0.035],
-		[rear_roof+0.12,w*0.74,h-0.15,h-0.08]],body)
+	if CITY_SHELLS.has(index):
+		var source: Node3D=CITY_SHELLS[index].instantiate()
+		for part in source.get_children():
+			if part is MeshInstance3D:
+				var piece:=MeshInstance3D.new()
+				piece.mesh=part.mesh
+				piece.transform=part.transform
+				piece.material_override=glass if part.name=="Glazing" else body
+				staging.add_child(piece)
+		source.free()
+	else:
+		loft(staging,[[-l,w*0.77,sill+0.10,belt*0.80],[-l+0.16,w*0.92,sill,belt*0.95],
+			[-l*0.58,w,sill,belt],[-l*0.10,w*0.96,sill,belt],
+			[l*0.56,w,sill,belt],[l-0.12,w*0.93,sill,belt*(1.0 if hatch else 0.94)],
+			[l,w*0.83,sill+0.07,belt*0.88]],body)
+		loft(staging,[[-l*0.63,w*0.81,belt,belt+0.036],[front_roof,w*0.76,belt,h-0.11],
+			[rear_roof,w*0.75,belt,h-0.13],[rear_glass,w*0.81,belt,belt+0.045]],glass)
+		loft(staging,[[front_roof-0.07,w*0.73,h-0.17,h-0.10],
+			[front_roof+0.16,w*0.79,h-0.12,h],[rear_roof-0.06,w*0.78,h-0.125,h-0.035],
+			[rear_roof+0.12,w*0.74,h-0.15,h-0.08]],body)
 	box(staging,Vector3(0,belt*0.49,-l-0.015),Vector3(w*1.24,0.19 if utility else 0.13,0.06),trim)
 	box(staging,Vector3(0,sill+0.04,l+0.01),Vector3(w*1.42,0.13,0.06),trim)
+	if CITY_SHELLS.has(index):
+		for slat in range(3 if utility else 2):
+			box(staging,Vector3(0,belt*(0.46+slat*0.065),-l-0.049),Vector3(w*1.06,0.024,0.020),metal)
+		box(staging,Vector3(0,belt*0.29,-l+0.008),Vector3(w*1.25,0.075,0.05),trim)
 	for side in [-1.0,1.0]:
 		box(staging,Vector3(side*w*0.773,belt+(h-belt)*0.47,l*0.15),
 			Vector3(0.04,(h-belt)*0.91,0.092),trim)
 		box(staging,Vector3(side*w*0.96,belt+0.12,-l*0.38),Vector3(0.24,0.10,0.18),body)
 		box(staging,Vector3(side*w*0.65,belt*0.77,-l-0.024),Vector3(w*0.31,0.08,0.055),lamp)
 		box(staging,Vector3(side*w*0.68,belt*0.78,l+0.015),Vector3(w*0.27,0.09,0.055),tail)
+		if CITY_SHELLS.has(index):
+			for door in [-0.06,0.46]:
+				box(staging,Vector3(side*w*0.988,belt*0.83,l*door),Vector3(0.042,0.032,0.15),metal)
+			box(staging,Vector3(side*w*1.02,belt+0.12,-l*0.29),Vector3(0.14,0.10,0.06),trim)
 		if hatch:
 			box(staging,Vector3(side*w*0.71,belt+0.15,rear_glass+0.1),Vector3(0.095,0.26,0.06),tail)
 		if utility:
@@ -258,6 +292,30 @@ static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Ma
 	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,lamp,tail])
 	staging.free()
 	parent.add_child(exterior)
+
+static func styled_wheel(parent: Node3D,r: float,side: float,tire: Material,rim: Material,trim: Material) -> void:
+	var tread:=CylinderMesh.new()
+	tread.radial_segments=20
+	tread.rings=0
+	tread.top_radius=r
+	tread.bottom_radius=r
+	tread.height=r*0.69
+	var sidewall:=MeshInstance3D.new()
+	sidewall.mesh=tread
+	sidewall.rotation.z=PI*0.5
+	sidewall.material_override=tire
+	parent.add_child(sidewall)
+	var staging:=Node3D.new()
+	for i in range(5):
+		var angle:=float(i)*TAU/5.0
+		var bar:=box(staging,Vector3(side*r*0.36,sin(angle)*r*0.36,cos(angle)*r*0.36),
+			Vector3(0.041,r*0.16,r*0.57),rim)
+		bar.rotation.x=-angle
+	box(staging,Vector3(side*r*0.40,0,0),Vector3(0.052,r*0.35,r*0.35),trim)
+	var face:=MeshInstance3D.new()
+	face.mesh=batch_meshes(staging,[rim,trim])
+	staging.free()
+	parent.add_child(face)
 
 # Original low-floor city bus with left-side boarding and a separate roof cap.
 static func city_bus(parent: Node3D, body: Material, glass: Material, trim: Material, metal: Material, paint: Color) -> void:

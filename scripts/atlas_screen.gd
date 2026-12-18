@@ -287,20 +287,26 @@ func _draw() -> void:
 		var title: String=labels[key]
 		if key in ["menu","camera","garage","photo","reset","horn","lights"]:draw_action_icon(r.get_center(),key)
 		else:center_text(r.get_center(),title,22 if key!="search" else 16,Color.WHITE)
-	var dial := Vector2(size.x*0.5,size.y-67)
-	draw_circle(dial,61,Color(0.025,0.035,0.04,0.83),true,-1,true)
-	draw_arc(dial,55,PI*0.75,PI*2.25,60,Color("63727b"),3,true)
-	var top: float=Catalog.TOPS[game.car.model]
-	var speed_kmh:=absf(float(game.car.speed))*3.6
-	draw_arc(dial,55,PI*0.75,PI*0.75+PI*1.5*maxf(0.001,clampf(speed_kmh/top,0.0,1.0)),60,accent,5,true)
-	for i in range(13):
-		var a:=PI*0.75+PI*1.5*float(i)/12.0
-		var d:=Vector2(cos(a),sin(a))
-		draw_line(dial+d*45,dial+d*51,Color("d9e2e7"),1.5,true)
-	center_text(dial-Vector2(0,4),str(int(speed_kmh)),32,Color.WHITE)
-	center_text(dial+Vector2(0,20),"km/h",13,Color("b7c6ce"))
 	var gear: int=game.car.transmission.gear
-	center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
+	if game.camera_mode==1 and is_instance_valid(game.car.cabin):
+		var gear_label: String=("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear))))
+		var indicator:=Rect2(size.x*0.5+124,size.y-70,45,34)
+		card(indicator,bg)
+		center_text(indicator.get_center(),gear_label,16,accent)
+	else:
+		var dial := Vector2(size.x*0.5,size.y-67)
+		draw_circle(dial,61,Color(0.025,0.035,0.04,0.83),true,-1,true)
+		draw_arc(dial,55,PI*0.75,PI*2.25,60,Color("63727b"),3,true)
+		var top: float=Catalog.TOPS[game.car.model]
+		var speed_kmh:=absf(float(game.car.speed))*3.6
+		draw_arc(dial,55,PI*0.75,PI*0.75+PI*1.5*maxf(0.001,clampf(speed_kmh/top,0.0,1.0)),60,accent,5,true)
+		for i in range(13):
+			var a:=PI*0.75+PI*1.5*float(i)/12.0
+			var d:=Vector2(cos(a),sin(a))
+			draw_line(dial+d*45,dial+d*51,Color("d9e2e7"),1.5,true)
+		center_text(dial-Vector2(0,4),str(int(speed_kmh)),32,Color.WHITE)
+		center_text(dial+Vector2(0,20),"km/h",13,Color("b7c6ce"))
+		center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
 	card(Rect2(220,238,184,24),bg)
 	label_at(Vector2(230,254),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
 	if show_diagnostics:
@@ -329,23 +335,24 @@ func draw_cockpit() -> void:
 	# Instrument fascia for all cars; not an exact manufacturer cabin.
 	var w:=size.x
 	var h:=size.y
-	var dash_y:=h*0.83
-	draw_colored_polygon(PackedVector2Array([Vector2(0,dash_y-22),Vector2(w*0.22,dash_y-45),Vector2(w*0.78,dash_y-45),Vector2(w,dash_y-22),Vector2(w,h),Vector2(0,h)]),Color(0.035,0.041,0.047,0.95))
-	draw_line(Vector2(0,dash_y-21),Vector2(w,dash_y-21),Color("62696a"),3,true)
-	# Keep the windshield clear; generic narrow pillars instead of clipping the imported shell.
-	draw_colored_polygon(PackedVector2Array([Vector2(0,0),Vector2(w*0.035,0),Vector2(w*0.075,dash_y-24),Vector2(0,dash_y)]),Color(0.055,0.065,0.073,0.94))
-	draw_colored_polygon(PackedVector2Array([Vector2(w,0),Vector2(w*0.965,0),Vector2(w*0.925,dash_y-24),Vector2(w,dash_y)]),Color(0.055,0.065,0.073,0.94))
-	draw_line(Vector2(w*0.32,dash_y+8),Vector2(w*0.68,dash_y+8),Color("91999b"),2,true)
-	var rpm_center:=Vector2(w*0.5-103,h-66)
-	draw_circle(rpm_center,43,Color("101719"),true,-1,true)
-	draw_arc(rpm_center,37,PI*0.75,PI*2.25,50,Color("536266"),3,true)
-	var rpm_fraction:=clampf(float(game.car.transmission.rpm)/7800.0,0.0,1.0)
-	draw_arc(rpm_center,37,PI*0.75,PI*0.75+maxf(0.01,rpm_fraction)*PI*1.5,50,Color("e6b165"),4,true)
-	center_text(rpm_center-Vector2(0,3),"%.1f"%(float(game.car.transmission.rpm)/1000.0),22,Color.WHITE)
-	center_text(rpm_center+Vector2(0,18),"RPM x1000",10,Color("c4c9cb"))
-	var info:=Vector2(w*0.5+103,h-66)
-	center_text(info-Vector2(0,10),"%.1f km"%float(game.trip_km),18,Color.WHITE)
-	center_text(info+Vector2(0,13),"TRIP",11,Color("b8c6ca"))
+	if not is_instance_valid(game.car.cabin):
+		var dash_y:=h*0.83
+		draw_colored_polygon(PackedVector2Array([Vector2(0,dash_y-22),Vector2(w*0.22,dash_y-45),Vector2(w*0.78,dash_y-45),Vector2(w,dash_y-22),Vector2(w,h),Vector2(0,h)]),Color(0.035,0.041,0.047,0.95))
+		draw_line(Vector2(0,dash_y-21),Vector2(w,dash_y-21),Color("62696a"),3,true)
+		# Keep the windshield clear; generic narrow pillars instead of clipping the imported shell.
+		draw_colored_polygon(PackedVector2Array([Vector2(0,0),Vector2(w*0.035,0),Vector2(w*0.075,dash_y-24),Vector2(0,dash_y)]),Color(0.055,0.065,0.073,0.94))
+		draw_colored_polygon(PackedVector2Array([Vector2(w,0),Vector2(w*0.965,0),Vector2(w*0.925,dash_y-24),Vector2(w,dash_y)]),Color(0.055,0.065,0.073,0.94))
+		draw_line(Vector2(w*0.32,dash_y+8),Vector2(w*0.68,dash_y+8),Color("91999b"),2,true)
+		var rpm_center:=Vector2(w*0.5-103,h-66)
+		draw_circle(rpm_center,43,Color("101719"),true,-1,true)
+		draw_arc(rpm_center,37,PI*0.75,PI*2.25,50,Color("536266"),3,true)
+		var rpm_fraction:=clampf(float(game.car.transmission.rpm)/7800.0,0.0,1.0)
+		draw_arc(rpm_center,37,PI*0.75,PI*0.75+maxf(0.01,rpm_fraction)*PI*1.5,50,Color("e6b165"),4,true)
+		center_text(rpm_center-Vector2(0,3),"%.1f"%(float(game.car.transmission.rpm)/1000.0),22,Color.WHITE)
+		center_text(rpm_center+Vector2(0,18),"RPM x1000",10,Color("c4c9cb"))
+		var info:=Vector2(w*0.5+103,h-66)
+		center_text(info-Vector2(0,10),"%.1f km"%float(game.trip_km),18,Color.WHITE)
+		center_text(info+Vector2(0,13),"TRIP",11,Color("b8c6ca"))
 	if game.mirror_enabled and is_instance_valid(game.mirror):
 		var r:=Rect2(w*0.5-126,81,252,78)
 		card(r.grow(5),Color("181d20"))

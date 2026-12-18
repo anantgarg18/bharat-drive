@@ -196,6 +196,7 @@ func _physics_process(delta: float) -> void:
 	hud.gear = car.transmission.gear
 	hud.rpm = car.transmission.rpm
 	hud.distance_km += absf(car.speed)*delta/1000.0
+	hud.physical_cockpit = is_instance_valid(car.cabin) and car.cabin.visible
 	hud.actual_fps = Engine.get_frames_per_second()
 	hud.location = Vector2(car.position.x, car.position.z)
 	hud.heading = car.rotation.y
@@ -211,7 +212,7 @@ func _update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[career.vehicle]
 	var offset := Vector3(0,dimensions.y+1.25,dimensions.z+2.3)
 	if camera_mode==1:
-		offset = Vector3(0.0 if career.vehicle==9 else 0.32,dimensions.y*0.96,-dimensions.z*0.22)
+		offset = car.cabin.eye if is_instance_valid(car.cabin) else Vector3(0.0 if career.vehicle==9 else 0.32,dimensions.y*0.96,-dimensions.z*0.22)
 	elif camera_mode==2:
 		offset = Vector3(0,dimensions.y*0.67,-dimensions.z*0.50)
 	elif camera_mode==3:
@@ -235,7 +236,7 @@ func _switch_camera() -> void:
 	cockpit = camera_mode==1
 	hud.cockpit = cockpit
 	hud.camera_name = ["CHASE","COCKPIT","BUMPER","HIGH VIEW"][camera_mode]
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 
 func _reset_car() -> void:
 	if career.sandbox:
@@ -326,7 +327,7 @@ func _set_play_mode(free: bool) -> void:
 	else:
 		car.transmission.automatic = true
 		car.reset_car()
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	quality = career.quality
 	Engine.max_fps = career.fps_cap
 	hud.fps_limit = career.fps_cap
@@ -381,7 +382,7 @@ func _spawn_at(index: int) -> void:
 func _photo_mode() -> void:
 	if not career.sandbox or menu.visible: return
 	hud.photo_mode = not hud.photo_mode
-	car.set_cockpit(false if hud.photo_mode else camera_mode in [1,2])
+	car.set_cockpit(false if hud.photo_mode else camera_mode in [1,2],camera_mode==1)
 	photo_yaw = 0.0
 	if hud.photo_mode: _orbit_photo(0.0)
 	else: _update_camera(1.0)
@@ -420,7 +421,7 @@ func _select_vehicle(index: int,paint: int) -> void:
 	career.vehicle = index
 	career.paint = paint
 	car.select_vehicle(index,paint)
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	# Spawn on a clear part of the wide boulevard when changing vehicle.
 	if career.sandbox:
 		_spawn_at(career.spawn_index)
