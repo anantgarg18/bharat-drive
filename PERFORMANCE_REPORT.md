@@ -28,3 +28,9 @@ Settings offers an optional 20-minute run alongside the 15-second check. The gam
 Recovered the Sprint V route projection work. In a Godot 4.4.1 Linux headless benchmark over 475 Delhi map segments, visible endpoints agree within 0.002 pixels and median projection time fell from 256.62 to 217.92 µs. Run tools/benchmark_map_projection.gd. This measures CPU projection only. Three new GLBs total about 52 KiB on disk. Vehicle exteriors remain at up to six material surfaces. Device frame rates remain unmeasured.
 
 The Sprint VI rerun matched projected endpoints and measured 353.80 to 300.87 µs median per 475-strip workload, approximately 15% lower in the measured Linux runs under local workload. Absolute timing varies with host load. The follow-up retains no cockpit allocations before first opening the view, renders static garage previews once or on resize, and caps shadow-free tunnel lighting at zero, two and three lights by graphics preset.
+
+## Sprint VII geometry and collision-check cost
+
+The imported Smooth Executive Sedan has 1,560 total vehicle-mesh triangles and 18 surfaces including the animated wheels. The licensed Balanced/High sedan has 137,812 triangles and 93 surfaces in the corresponding scene subtree. The Urban Van has 1,352 triangles and 18 surfaces, including wheels. The original sedan and van exteriors account for 952 and 744 triangles respectively. These are mesh counts, with no FPS measurement inferred.
+
+Linux Godot 4.4.1, 100,000 identical seeded oriented vehicle collision checks, three runs each. Median baseline 193.16 ms, candidate 109.08 ms (43.5% reduction for this operation). All three run pairs returned the same result hash. Five minutes of simulated Smooth traffic used the same fixed pool and registered 1,794 active pose checks without overlap. The SAT timing is a focused CPU microbenchmark. Mobile frame pacing, memory and thermal results remain pending the 20-minute reference handset tests.

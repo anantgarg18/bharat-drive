@@ -56,3 +56,7 @@
 - Clip inferred kerbs and solid edge markings at the Nelson Mandela Marg merge so exposed sections remain visible.
 - Add original curved Urban Van and Smooth-mode Executive Sedan meshes with batched exteriors and animated wheels.
 - Give compact, utility and heavy vehicles distinct accelerator, service-brake and steering responses while retaining both gearbox modes.
+- Correct overlapping opposing asphalt strips and internal kerbs on the reviewed Pataudi corridor.
+- Add original modular Delhi entrance arches, Gurugram office canopies and Classic vaulted market shelters.
+- Slow simulated cars and heavy vehicles before sharp turns. Reduce oriented collision-check calculation cost.
+- Ease the NCR minimap zoom into an upcoming turn and show surface, flyover and tunnel route segments with different colours.

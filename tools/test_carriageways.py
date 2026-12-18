@@ -4,6 +4,19 @@ from carriageways import trim_inferred_carriageways
 
 
 class CarriagewayTests(unittest.TestCase):
+    def test_reviewed_pataudi_pair_uses_source_names_and_keeps_outer_edges(self):
+        east = [-10058.27, 4064.81, -10021.11, 4047.16, 12.0, 1, "primary", "Pataudi Road", 2, "asphalt", -1, "", "", "", 0, False]
+        west = [-10014.94, 4051.58, -10055.39, 4070.73, 12.0, 1, "primary", "Gurgaon Rewari Narnaul Singhana Road", 2, "asphalt", -1, "", "", "", 0, False]
+        displaced = [[r[0]+600, r[1], r[2]+600, *r[3:]] for r in (east, west)]
+        tiles = {"reviewed": {"r": [east, west]}, "unreviewed": {"r": displaced}}
+        self.assertEqual(trim_inferred_carriageways(tiles), 2)
+        self.assertEqual([r[7] for r in (east, west)], ["Pataudi Road", "Gurgaon Rewari Narnaul Singhana Road"])
+        for road in (east, west):
+            self.assertEqual(road[4], 12.0)
+            self.assertEqual(sum(edge > 0 for edge in road[16:]), 1)
+            self.assertGreater(road[4]-sum(road[16:]), 4.9)
+        self.assertTrue(all(len(road) == 16 for road in displaced))
+
     def test_opposing_named_inferred_widths_trim_both_sides(self):
         a=[0,0,50,0,12,1,"primary","A",2,"",-1,"","","",0,False]
         b=[50,6,0,6,12,1,"primary","A",2,"",-1,"","","",0,False]

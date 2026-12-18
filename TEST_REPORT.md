@@ -91,3 +91,7 @@ The Nelson Mandela follow-up passed production streaming, the narrow mixed-width
 Targeted recovery validation checked matching surface and underground road spawns at both covered Sikandarpur carriageways. No unrelated road level was substituted. Flyover, Realism and Navigation suites passed.
 
 Build 80 Actions run 50317001389 finished successfully. Real desktop screenshot, strict regression, Android badging and v1/v2/v3 apksigner steps passed for both APKs. Build 79 Vulkan's manifest defect is corrected. The latest source checkpoint adds targeted-tested Nelson merge styling and road-level reset. No handset test was executed.
+
+## Sprint VII
+
+Build 81 (2ba220f) passed all 20 Godot 4.4.1 local validation groups. GitHub Actions run 50340034796 passed all steps, including the build, render and both APK metadata and v1/v2/v3 signature gates. The latest road/architecture follow-up adds a reviewed directional-alias unit case, original architecture import budgets, rotated vehicle clearance and turning-speed checks, and route elevation/zoom tests. The local review uses matched 1280×720 Compatibility screenshots in /workspace/bd7/{before,after}. The final groups and run are recorded in PROGRESS.md. Physical Android acceptance remains pending.

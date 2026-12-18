@@ -11,3 +11,5 @@
 Previous blockers resolved through validated development builds include Godot version mismatch, missing generated assets, shutdown audio leaks, sandbox reading the career save, and Vulkan software-host import diagnostics.
 
 The Sikandarpur surface conflict near (-1958.35, 415.21) remains visible as overlapping source strips at grade. The descent starts after that crossing. The south ramps begin or end away from the cluster of crossings. Validate live handset traffic and cameras at both portals.
+
+The Pataudi corrections reduce the finite-width same-layer unjoined strip inventory to 8,715. Nelson's mapped shared pavement and genuine source intersections still contribute candidates. Traffic now brakes for planned turns, with junction priority and overtaking still incomplete. The district entrances and Classic vaults are reusable and bounded, with map-wide silhouette changes still partial. Handset performance, thermal behaviour and actual Android touch acceptance remain unverified.

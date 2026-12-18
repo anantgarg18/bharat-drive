@@ -252,16 +252,16 @@ jobs:
           timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_classic_districts.gd 2>&1 | tee classic-preview.log
           test -s classic-market.png && test -s classic-office.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' classic-preview.log; then exit 1; fi
-      - name: Render Sprint V carriageway and district views
+      - name: Render Sprint VII street architecture and Pataudi views
         continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
           export LIBGL_ALWAYS_SOFTWARE=1
-          export XDG_DATA_HOME="$RUNNER_TEMP/sprint5-preview-data"
-          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_sprint5.gd 2>&1 | tee sprint5-preview.log
-          test -s atlas-s5-road-delhi.png && test -s atlas-s5-road-gurugram.png && test -s atlas-s5-delhi-district.png
-          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sprint5-preview.log; then exit 1; fi
+          export XDG_DATA_HOME="$RUNNER_TEMP/sprint7-street-data"
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_sprint7_streets.gd 2>&1 | tee sprint7-street-preview.log
+          test -s atlas-s7-delhi.png && test -s atlas-s7-gurugram.png && test -s atlas-s7-classic.png && test -s atlas-s7-pataudi.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sprint7-street-preview.log; then exit 1; fi
       - name: Render Sprint VII merge and playable fleet views
         continue-on-error: true
         shell: bash

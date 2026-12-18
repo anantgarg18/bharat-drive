@@ -42,6 +42,10 @@ func _ready() -> void:
 	register_box("lamp",material(Color("a0b1b9")))
 	register_box("sign",material(Color("214f61")))
 	register_box("grass",material(Color("708e52")))
+	for color in ["red","sign","rooflight"]:
+		var key:String="market_vault_"+color
+		meshes[key]=market_vault(meshes[color].material)
+		batches[key]=[]
 	for group in ["ns","ew"]:
 		for color in [Color("ff3038"),Color("ffc33d"),Color("3cf080")]:
 			var mat := material(color)
@@ -450,9 +454,9 @@ func street_district_furniture() -> void:
 					item("walk",origin+Vector3(0,0.03,0),Vector3(1.5,0.11,8.2))
 					for side in [-1.0,1.0]:
 						item("dark",origin+Vector3(0,1.33,float(side)*3.7),Vector3(0.075,2.66,0.075))
-					item(cloth,origin+Vector3(0,2.68,0),Vector3(1.6,0.13,7.9))
-					for stripe in range(-3,4):
-						item("rooflight",origin+Vector3(0,2.76,float(stripe)),Vector3(1.59,0.05,0.10))
+					item("market_vault_"+cloth,origin+Vector3(0,2.66,0),Vector3(1.75,0.55,7.9))
+					for bar in [-3.4,0.0,3.4]:
+						item("dark",origin+Vector3(0,2.68,float(bar)),Vector3(1.7,0.075,0.065))
 				else:
 					var origin:=Vector3(x,0.0,z)
 					item("sandstone",origin+Vector3(0,0.26,0),Vector3(1.6,0.52,7.1))
@@ -460,6 +464,24 @@ func street_district_furniture() -> void:
 					for side in [-1.0,1.0]:
 						item("foliage",origin+Vector3(0,1.08,float(side)*2.15),Vector3(1.24,1.13,2.2))
 					item("lamp",origin+Vector3(0,0.65,0),Vector3(1.7,0.12,0.18))
+
+# A two-sided cloth barrel vault, one surface per colour.
+func market_vault(source: StandardMaterial3D) -> ArrayMesh:
+	var cloth:=source.duplicate() as StandardMaterial3D
+	cloth.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(cloth)
+	for panel in range(8):
+		var left:=float(panel)/8.0
+		var right:=float(panel+1)/8.0
+		var a:=Vector3(left-0.5,sin(left*PI),-0.5)
+		var b:=Vector3(right-0.5,sin(right*PI),-0.5)
+		var c:=b+Vector3.BACK
+		var d:=a+Vector3.BACK
+		for vertex in [a,c,b,a,d,c]:surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
 
 func set_wet(on: bool) -> void:
 	if wet_material!=null:

@@ -29,6 +29,15 @@ def carriageway_clearance(a, b):
     return min(abs(l0),abs(l1))
 
 
+def reviewed_pataudi_pair(road):
+    """Local, visually confirmed dual carriageway whose names differ by direction."""
+    x = (road[0] + road[2]) * 0.5
+    z = (road[1] + road[3]) * 0.5
+    return (road[7] in ("Pataudi Road", "Gurgaon Rewari Narnaul Singhana Road")
+            and road[6] == "primary" and road[14] == 0
+            and -10300.0 <= x <= -9850.0 and 3900.0 <= z <= 4180.0)
+
+
 def trim_inferred_carriageways(tiles):
     records = []
     bins = defaultdict(list)
@@ -38,7 +47,10 @@ def trim_inferred_carriageways(tiles):
         for road in tile["r"]:
             if road[5]==0 or road[15]:
                 continue
-            if road[7]:
+            reviewed = reviewed_pataudi_pair(road)
+            if reviewed:
+                identity = ("Pataudi Road", "reviewed opposing approaches")
+            elif road[7]:
                 identity = (road[7],)
             elif road[6] in ("primary", "trunk", "motorway") and road[9] and road[11]:
                 identity = ("", road[6], road[9], road[11])
@@ -58,6 +70,9 @@ def trim_inferred_carriageways(tiles):
                 # Keep space for the tagged lanes. Flag tighter pairs in the
                 # surface audit instead of squeezing them into unusable roads.
                 minimum = max(3.0,2.45*max(road[8],other[8]))
+                if reviewed and desired>=2.8 and min(road[4], other[4])*0.5+desired*0.5>=minimum:
+                    cuts.append((len(records), index, desired*0.5))
+                    continue
                 if desired<minimum:
                     # Retain the outside half of each road and keep the
                     # mapped centreline inside both remaining paved strips.

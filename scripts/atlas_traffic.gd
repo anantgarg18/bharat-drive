@@ -141,6 +141,7 @@ func spawn(index: int) -> void:
 		r["target_speed"]=rng.randf_range(6.0,13.0)
 		r["speed"]=float(r["target_speed"])
 		r["blocked_seconds"]=0.0
+		r["plan_a"]=-1
 		cars[index].visible=true
 		cars[index].collision_layer=4
 		place(index)
@@ -167,6 +168,31 @@ func edge_height(a: Vector2,b: Vector2,point: Vector2,fraction: float) -> float:
 		var sampled: float=atlas.grades.sample(point,height,0.9)
 		if is_finite(sampled):return sampled
 	return height
+
+# Plan each exit once, so a driver can brake before changing direction.
+func plan_turn(r: Dictionary, a: int, b: int, vehicle_length: float) -> void:
+	if int(r.get("plan_a",-1))==a and int(r.get("plan_b",-1))==b:return
+	var start:=atlas.graph.get_point_position(a)
+	var corner:=atlas.graph.get_point_position(b)
+	var links:=atlas.graph.get_point_connections(b)
+	var exits:=PackedInt32Array()
+	for node in links:
+		if node!=a:exits.append(node)
+	var next:=-1
+	if not exits.is_empty():next=exits[rng.randi_range(0,exits.size()-1)]
+	elif not links.is_empty():next=links[0]
+	r["plan_a"]=a
+	r["plan_b"]=b
+	r["next"]=next
+	r["edge_length"]=start.distance_to(corner)
+	r["corner_speed"]=turn_speed(corner-start,atlas.graph.get_point_position(next)-corner,vehicle_length) if next>=0 else INF
+
+static func turn_speed(approach: Vector2, exit: Vector2, vehicle_length: float) -> float:
+	var alignment:=approach.normalized().dot(exit.normalized())
+	if alignment>=0.96:return INF
+	var turn:=sqrt(clampf((1.0-alignment)*0.5,0.0,1.0))
+	var speed:=lerpf(13.0,3.8,turn)
+	return speed if vehicle_length<6.0 else speed*0.78
 
 func tick(dt: float) -> void:
 	if not is_finite(dt) or dt<=0.0:return
@@ -206,6 +232,12 @@ func tick(dt: float) -> void:
 		var world_to_car:=car_transform.affine_inverse()
 		var size: Vector3=r["size"]
 		var desired:=float(r["target_speed"])
+		plan_turn(r,old_a,old_b,size.z)
+		var edge_length:=float(r["edge_length"])
+		var corner_speed:=float(r["corner_speed"])
+		if is_finite(corner_speed):
+			var room:=maxf(0.0,edge_length-old_progress-size.z*0.5)
+			desired=minf(desired,sqrt(corner_speed*corner_speed+7.0*room))
 		var stop_distance:=INF
 		if atlas.signal_nodes.has(old_b):
 			var approach:=atlas.graph.get_point_position(old_b)-atlas.graph.get_point_position(old_a)
@@ -240,25 +272,19 @@ func tick(dt: float) -> void:
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:
 			r["progress"]=float(r["progress"])+minf(stop_distance,float(r["speed"])*dt)
-			var a:=int(r["a"])
-			var b:=int(r["b"])
-			var length:=atlas.graph.get_point_position(a).distance_to(atlas.graph.get_point_position(b))
-			if float(r["progress"])>=maxf(0.2,length):
-				var links:=atlas.graph.get_point_connections(b)
-				var choices: Array[int]=[]
-				for n in links:
-					if int(n)!=a:choices.append(int(n))
-				if choices.is_empty():
-					if links.is_empty():
-						r["a"]=-1
-						car.visible=false
-						car.collision_layer=0
-						continue
-					choices.append(int(links[0]))
-				r["a"]=b
-				r["b"]=choices[rng.randi_range(0,choices.size()-1)]
-				r["progress"]=minf(maxf(0.0,float(r["progress"])-length),atlas.graph.get_point_position(b).distance_to(atlas.graph.get_point_position(int(r["b"]))))
-				r["offset"]=lane_offset(atlas.graph.get_point_position(b),atlas.graph.get_point_position(int(r["b"])))
+			if float(r["progress"])>=maxf(0.2,edge_length):
+				var next:=int(r["next"])
+				if next<0:
+					r["a"]=-1
+					car.visible=false
+					car.collision_layer=0
+					continue
+				var corner:=atlas.graph.get_point_position(old_b)
+				var exit:=atlas.graph.get_point_position(next)
+				r["a"]=old_b
+				r["b"]=next
+				r["progress"]=clampf(float(r["progress"])-edge_length,0.0,corner.distance_to(exit))
+				r["offset"]=lane_offset(corner,exit)
 			place(i,dt)
 		# Never move a kinematic traffic collider into the player or another car.
 		# The candidate pose is rejected, not pushed through the road.
@@ -324,16 +350,22 @@ func overlaps_traffic(i: int) -> bool:
 func rectangles_overlap(a: Vector3,ay: float,ad: Vector3,b: Vector3,by: float,bd: Vector3) -> bool:
 	if not vertical_overlap(b.y-a.y,ad.y,bd.y):return false
 	var delta:=Vector2(b.x-a.x,b.z-a.z)
-	if delta.length_squared()>pow(ad.z+bd.z+ad.x+bd.x,2.0)*0.25:return false
-	var ax:=Vector2(cos(ay),-sin(ay))
-	var az:=Vector2(sin(ay),cos(ay))
-	var bx:=Vector2(cos(by),-sin(by))
-	var bz:=Vector2(sin(by),cos(by))
-	for axis in [ax,az,bx,bz]:
-		var ar:=absf(ax.dot(axis))*ad.x*0.5+absf(az.dot(axis))*ad.z*0.5
-		var br:=absf(bx.dot(axis))*bd.x*0.5+absf(bz.dot(axis))*bd.z*0.5
-		if absf(delta.dot(axis))>=ar+br+0.12:return false
-	return true
+	var radius:=(ad.z+bd.z+ad.x+bd.x)*0.5
+	if delta.length_squared()>radius*radius:return false
+	var local:=delta.rotated(ay)
+	var relative:=by-ay
+	var cosine:=cos(relative)
+	var sine:=sin(relative)
+	var ax:=ad.x*0.5
+	var az:=ad.z*0.5
+	var bx:=bd.x*0.5
+	var bz:=bd.z*0.5
+	var parallel:=absf(cosine)
+	var cross:=absf(sine)
+	if absf(local.x)>=ax+parallel*bx+cross*bz+0.12:return false
+	if absf(local.y)>=az+cross*bx+parallel*bz+0.12:return false
+	return (absf(local.x*cosine-local.y*sine)<bx+parallel*ax+cross*az+0.12
+		and absf(local.x*sine+local.y*cosine)<bz+cross*ax+parallel*az+0.12)
 
 func place(i: int,dt: float=0.0) -> void:
 	var r:=records[i]

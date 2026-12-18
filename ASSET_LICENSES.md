@@ -19,3 +19,5 @@ Sprint V adds original procedural compact-car, sedan fallback and SUV shells, in
 Sprint VI City Compact, Terrain SUV and Metro Mini exteriors in assets/garage are original project-authored meshes. tools/model_city_fleet.py regenerates the three GLBs in Blender. No external vehicle model, texture or manufacturer branding was used. Cockpit components are original project geometry. Existing licensed vehicles are unchanged.
 
 Sprint VII adds original Executive Sedan and Urban Van GLBs in assets/garage, generated with tools/model_city_fleet.py. They use project-authored geometry and paint materials. Existing attributed detailed vehicles are retained.
+
+The original Delhi terracotta doorway and Gurugram steel-and-glass entrance in assets/architecture are authored in Blender using tools/model_street_entries.py. Classic barrel-vault market canopies are original generated geometry. No external sources were added.

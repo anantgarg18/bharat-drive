@@ -30,6 +30,24 @@ func run_test() -> void:
 			push_error("Invalid traffic timestep changed state")
 			quit(1)
 			return
+	var bend:=Traffic.turn_speed(Vector2.RIGHT,Vector2.DOWN,4.0)
+	if not is_inf(Traffic.turn_speed(Vector2.RIGHT,Vector2.RIGHT,4.0)) or bend>=13.0 or Traffic.turn_speed(Vector2.RIGHT,Vector2.DOWN,9.0)>=bend:
+		push_error("Traffic turn-speed planning failed to distinguish straight, car and bus turns")
+		quit(1)
+		return
+	var wide:=Vector3(2.1,1.95,4.8)
+	var bus:=Vector3(2.5,3.25,9.0)
+	for yaw in [0.0,PI/5,PI/2,PI]:
+		var close:=Vector3(2.6,0.05,0.0).rotated(Vector3.UP,yaw)
+		var far:=Vector3(12,0.05,0.0).rotated(Vector3.UP,yaw)
+		if not traffic.rectangles_overlap(Vector3.ZERO,yaw,wide,close,yaw+PI/2,bus) or traffic.rectangles_overlap(Vector3.ZERO,yaw,wide,far,yaw+PI/2,bus):
+			push_error("Angled bus clearance changed with world heading")
+			quit(1)
+			return
+		if traffic.rectangles_overlap(Vector3.ZERO,yaw,wide,close+Vector3.UP*4.0,yaw+PI/2,bus):
+			push_error("Elevated traffic was mistaken for a surface collision")
+			quit(1)
+			return
 	var active_samples := 0
 	for frame in range(9000):
 		traffic.tick(1.0/30.0)

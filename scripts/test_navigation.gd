@@ -1,4 +1,5 @@
 extends SceneTree
+const RouteMap = preload("res://scripts/atlas_route_map.gd")
 const Atlas = preload("res://scripts/atlas_data.gd")
 func _initialize() -> void:
 	var atlas = Atlas.new()
@@ -24,6 +25,17 @@ func _initialize() -> void:
 	atlas.graph.disconnect_points(2, 3, false)
 	if not atlas.route(Vector2(20, 0), Vector2.ZERO).is_empty():
 		push_error("Disconnected destination produced a route")
+		quit(1)
+		return
+	if RouteMap.route_paint_level(0.0,0.0)!=0 or RouteMap.route_paint_level(2.0,5.0)!=1 or RouteMap.route_paint_level(-2.0,-5.0)!=-1:
+		push_error("Surface, flyover and tunnel route colours are ambiguous")
+		quit(1)
+		return
+	var near:=RouteMap.navigation_span(20.0,40.0)
+	var middle:=RouteMap.navigation_span(20.0,85.0)
+	var far:=RouteMap.navigation_span(20.0,INF)
+	if not near<middle or not middle<far or RouteMap.navigation_span(0.0,15.0)!=115.0:
+		push_error("Minimap zoom does not transition smoothly into a turn")
 		quit(1)
 		return
 	print("PASS: directed roads, disconnected destinations and invalid GPS endpoints")

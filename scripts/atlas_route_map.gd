@@ -20,6 +20,11 @@ var last_draw_span:=-1.0
 var last_draw_cursor:=-1
 var last_draw_route_size:=-1
 var last_draw_route_revision:=-1
+var route_paint_revision:=-1
+var route_paint_cursor:=-1
+var route_paint_surface: Array[PackedVector2Array]=[]
+var route_paint_elevated: Array[PackedVector2Array]=[]
+var route_paint_tunnel: Array[PackedVector2Array]=[]
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE if small_map else MOUSE_FILTER_STOP
@@ -41,14 +46,44 @@ func _process(dt: float) -> void:
 		if refresh_elapsed<0.12:return
 		refresh_elapsed=0.0
 		if automatic_zoom:
-			var target:=clampf(115.0+absf(float(game.car.speed))*6.0,115.0,420.0)
-			if game.cursor<game.route.size()-1 and game.maneuver_distance<95.0:
-				target=minf(target,145.0)
-			span=lerpf(span,target,0.45)
+			var distance: float=game.maneuver_distance if game.cursor<game.route.size()-1 else INF
+			span=lerpf(span,navigation_span(game.car.speed,distance),0.45)
 		var p:=vehicle_position()
 		var heading:=vehicle_heading()
 		if p.distance_to(last_draw_pos)>1.0 or heading.distance_to(last_draw_heading)>0.025 or absf(span-last_draw_span)>1.0 or last_draw_cursor!=game.cursor or last_draw_route_size!=game.route.size() or last_draw_route_revision!=game.route_revision:
 			queue_redraw()
+
+static func navigation_span(speed: float, turn_distance: float) -> float:
+	var pace:=absf(speed)
+	var normal:=clampf(115.0+pace*6.0,115.0,420.0)
+	var lookahead:=clampf(pace*6.0,115.0,220.0)
+	var advance:=smoothstep(40.0,lookahead,turn_distance)
+	return lerpf(minf(normal,132.0),normal,advance)
+
+static func route_paint_level(a_height: float,b_height: float) -> int:
+	var midpoint:=(a_height+b_height)*0.5
+	if midpoint>=1.5:return 1
+	if midpoint<=-1.5:return -1
+	return 0
+
+func rebuild_route_paint() -> void:
+	if route_paint_revision==game.route_revision and route_paint_cursor==game.cursor:return
+	route_paint_revision=game.route_revision
+	route_paint_cursor=game.cursor
+	route_paint_surface.clear()
+	route_paint_elevated.clear()
+	route_paint_tunnel.clear()
+	var start:=maxi(0,game.cursor-1)
+	var stop: int=mini(start+120,game.route.size()-1) if small_map else game.route.size()-1
+	var heights: Dictionary=game.atlas.grades.heights
+	for i in range(start,stop):
+		var a: Vector2=game.route[i]
+		var b: Vector2=game.route[i+1]
+		var segment:=PackedVector2Array([a,b])
+		match route_paint_level(heights.get(a,0.0),heights.get(b,0.0)):
+			1: route_paint_elevated.append(segment)
+			-1: route_paint_tunnel.append(segment)
+			_: route_paint_surface.append(segment)
 
 func zoom(factor: float) -> void:
 	if not is_finite(factor) or factor<=0.0:return
@@ -223,14 +258,14 @@ func _draw() -> void:
 	if Rect2(mid-extent,extent*2.0).intersects(grades.bounds):
 		draw_roads(grades.elevated_lines,mid,angle,scale_value,center,radius,Color("e2b778"),3.0)
 		draw_roads(grades.tunnel_lines,mid,angle,scale_value,center,radius,Color("9b86d1"),3.0)
-	var route_lines: Array[PackedVector2Array]=[]
-	if game.route.size()>1:
-		var start:=maxi(0,game.cursor-1)
-		var stop: int=mini(start+120,game.route.size()-1) if small_map else game.route.size()-1
-		for i in range(start,stop):
-			route_lines.append(PackedVector2Array([game.route[i],game.route[i+1]]))
-		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("10222d"),7.0)
-		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("58c7ff"),4.0)
+	rebuild_route_paint()
+	for paint in [[route_paint_surface,Color("58c7ff")],[route_paint_elevated,Color("ffd187")],[route_paint_tunnel,Color("c6afff")]]:
+		var lines: Array[PackedVector2Array]=paint[0]
+		if lines.is_empty():continue
+		var projected:=project_roads(lines,mid,angle,scale_value,center,radius)
+		if projected.size()>1:
+			draw_multiline(projected,Color("10222d"),7.0,true)
+			draw_multiline(projected,paint[1],4.0,true)
 	if not game.route.is_empty():
 		var destination:=point(game.route[-1],mid,angle,scale_value)
 		if not small_map or destination.length()<radius-10.0:draw_circle(center+destination,7,Color("ffc15f"),true,-1,true)
@@ -249,7 +284,7 @@ func _draw() -> void:
 	else:
 		draw_line(center-Vector2(12,0),center+Vector2(12,0),Color("fff3c0"),1.5,true)
 		draw_line(center-Vector2(0,12),center+Vector2(0,12),Color("fff3c0"),1.5,true)
-		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: heading  •  Blue: route  •  Amber: elevated  •  Violet: tunnel",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
+		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: heading  •  Blue: surface route  •  Amber: elevated  •  Violet: tunnel",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
 		draw_string(font,Vector2(14,size.y-14),"%.0f m  |  © OpenStreetMap contributors"%(span*2.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("d6e1e5"))
 
 # Liang-Barsky-style slab clipping. Preserve roads that cross the entire map,

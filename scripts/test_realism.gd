@@ -202,6 +202,17 @@ func run_test() -> void:
 		quit(1)
 		return
 	game.car.select_vehicle(0,0)
+	for module in [game.world.delhi_entry_parts,game.world.gurugram_entry_parts]:
+		if module.size()!=1:
+			push_error("A district entrance was not imported as a single batchable mesh")
+			quit(1)
+			return
+		var mesh: Mesh=module[0][0]
+		if mesh.get_surface_count()!=2 or mesh.get_faces().size()>840:
+			push_error("District entrance exceeded its geometry budget")
+			quit(1)
+			return
+	print("PASS: original district entrances, one mesh and two materials each")
 	var imported_count:=0
 	for index in [0,15,21]:
 		var path: String=preload("res://scripts/vehicle_art.gd").external_car_path(index)

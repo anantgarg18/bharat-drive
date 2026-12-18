@@ -100,6 +100,8 @@ var shutter_mesh: BoxMesh
 var shop_sign_mesh: BoxMesh
 var entrance_step_mesh: BoxMesh
 var frontage_count:=0
+var delhi_entry_parts: Array=[]
+var gurugram_entry_parts: Array=[]
 
 func _ready() -> void:
 	shutter_mesh=make_mesh(Color("777d79"),"","",1.0)
@@ -226,6 +228,8 @@ func _ready() -> void:
 	balcony_parts=load_parts("res://assets/realism/facade_balcony.glb",3.0)
 	cage_parts=load_parts("res://assets/realism/facade_cage.glb",3.0)
 	service_parts=load_parts("res://assets/realism/facade_services.glb",3.0)
+	delhi_entry_parts=load_parts("res://assets/architecture/delhi_portal.glb",2.75)
+	gurugram_entry_parts=load_parts("res://assets/architecture/gurugram_entry.glb",3.14)
 	ground=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2(2600,2600)
@@ -698,7 +702,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			commit_surface(root,joined_surfaces[i],junction_materials[i])
 			road_join_count+=joined_counts[i]
 	var has_geometry:=false
-	var office_entries:=0
+	var office_entries: Array[Transform3D]=[]
+	var colony_entries: Array[Transform3D]=[]
+	var office_entry_count:=0
 	var flyover_piers: Array[Transform3D]=[]
 	var tunnel_walls: Array[Transform3D]=[]
 	var tunnel_surface:=SurfaceTool.new()
@@ -949,19 +955,25 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var terrace:=quality_level>0 and not measured and group<=4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and (group==4 or seed_value%2==0) and terrace_count-terraces_before<28
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace)
 		if valid_footprint:
-			if quality_level>0 and group==4 and p.distance_to(origin)<190.0 and office_entries<8:
+			if quality_level>0 and group==4 and p.distance_to(origin)<190.0 and office_entry_count<8:
 				var entry:=streetfront_transform(b,p,data["r"])
 				if not entry.is_empty():
 					var placement: Transform3D=entry["transform"]
-					var front:=placement.basis.orthonormalized()
-					var base:=placement.origin
-					frames.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.21,1.6)),
-						base+front.z*0.55+Vector3.UP*3.05))
-					windows.append(Transform3D(front*Basis.from_scale(Vector3(3.8,2.35,0.09)),
-						base+Vector3.UP*1.31))
-					entrance_steps.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.14,1.05)),
-						base+front.z*0.52+Vector3.UP*0.07))
-					office_entries+=1
+					office_entry_count+=1
+					if district>0:
+						office_entries.append(placement)
+					else:
+						var front:=placement.basis.orthonormalized()
+						var base:=placement.origin
+						frames.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.21,1.6)),
+							base+front.z*0.55+Vector3.UP*3.05))
+						windows.append(Transform3D(front*Basis.from_scale(Vector3(3.8,2.35,0.09)),
+							base+Vector3.UP*1.31))
+						entrance_steps.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.14,1.05)),
+							base+front.z*0.52+Vector3.UP*0.07))
+			if quality_level>0 and district==0 and group<4 and size.y>=3.0 and seed_value%5==0 and colony_entries.size()<[0,10,18][quality_level] and p.distance_to(origin)<[0.0,110.0,165.0][quality_level] and building_kind in ["yes","house","residential","apartments"]:
+				var entry:=streetfront_transform(b,p,data["r"])
+				if not entry.is_empty():colony_entries.append(entry["transform"])
 			if district==2 and group==4 and not measured and not terrace and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
 				var crown_size:=Vector2(size.x*0.39,size.z*0.39)
 				var ring:=PackedVector2Array()
@@ -1075,6 +1087,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	instance_parts(root,balcony_parts,balcony_modules)
 	instance_parts(root,cage_parts,cage_modules)
 	instance_parts(root,service_parts,service_modules)
+	instance_parts(root,delhi_entry_parts,colony_entries)
+	instance_parts(root,gurugram_entry_parts,office_entries)
+	root.set_meta("district_entries",Vector2i(colony_entries.size(),office_entries.size()))
 	build_transit(root,data,origin)
 	build_street_details(root,data,origin)
 	root.set_meta("streetlights",streetlight_positions)
@@ -1448,6 +1463,7 @@ func streetfront_transform(b: Array,p: Vector3,roads: Array) -> Dictionary:
 		var outward:=Vector2(tangent.y,-tangent.x)
 		var mid:=(a+c)*0.5
 		for r in roads:
+			if r.size()>14 and int(r[14])!=0:continue
 			var ra:=Vector2(float(r[0]),float(r[1]))
 			var rb:=Vector2(float(r[2]),float(r[3]))
 			if ra.distance_to(rb)<0.2:continue
