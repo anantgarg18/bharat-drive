@@ -189,12 +189,13 @@ func tick(dt: float) -> void:
 		var old_rotation:=car.rotation
 		var car_transform:=car.global_transform
 		var world_to_car:=car_transform.affine_inverse()
+		var size: Vector3=r["size"]
 		var desired:=float(r["target_speed"])
 		var stop_distance:=INF
 		if atlas.signal_nodes.has(old_b):
 			var approach:=atlas.graph.get_point_position(old_b)-atlas.graph.get_point_position(old_a)
 			var phase:=Signals.lamp(Signals.approach_axis(approach),signal_time)
-			var remaining:=Signals.stop_remaining(approach.length(),old_progress)
+			var remaining:=Signals.stop_remaining(approach.length(),old_progress,size.z)
 			# Traffic that already crossed the line clears the junction.
 			# Amber permits clearing when stopping would require harsh braking.
 			var stopping_distance:=float(r["speed"])*float(r["speed"])/9.0
@@ -207,14 +208,16 @@ func tick(dt: float) -> void:
 		if car_transform.origin.distance_squared_to(player_point)<441.0:
 			var local_player:=world_to_car*player_point
 			if absf(local_player.y)<2.4 and absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z>-20.0:
-				desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
+				var player_size: Vector3=Catalog.SIZES[int(player.model)]
+				desired=minf(desired,following_speed(-local_player.z,size.z,player_size.z,0.65))
 		for j in range(active_count):
 			if i==j or not cars[j].visible:continue
 			var other:=cars[j].global_position
 			if car_transform.origin.distance_squared_to(other)>=289.0:continue
 			var rel:=world_to_car*other
 			if absf(rel.y)<2.4 and absf(rel.x)<2.3 and rel.z<0.0 and rel.z>-16.0:
-				desired=minf(desired,maxf(0.0,(-rel.z-6.0)*0.70))
+				var other_size: Vector3=records[j]["size"]
+				desired=minf(desired,following_speed(-rel.z,size.z,other_size.z,0.70))
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:
 			r["progress"]=float(r["progress"])+minf(stop_distance,float(r["speed"])*dt)
@@ -271,6 +274,10 @@ func tick(dt: float) -> void:
 		update_lod()
 	if animate:wheel_tick=0.0
 	if respawn_timer>0.5:respawn_timer=0.0
+
+static func following_speed(distance: float,length: float,other_length: float,response: float) -> float:
+	var standstill_distance:=maxf(6.0,(length+other_length)*0.5+1.5)
+	return maxf(0.0,(distance-standstill_distance)*response)
 
 func overlaps_player(i: int) -> bool:
 	var car:=cars[i]

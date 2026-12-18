@@ -6,6 +6,10 @@ const Traffic = preload("res://scripts/atlas_traffic.gd")
 func _initialize() -> void:
 	call_deferred("run_test")
 func run_test() -> void:
+	if Traffic.following_speed(8.0,9.0,7.8,0.7)!=0.0 or Traffic.following_speed(8.0,3.6,4.8,0.7)<1.39:
+		push_error("Following clearance must account for long vehicles")
+		quit(1)
+		return
 	var atlas = Atlas.new()
 	atlas.graph.add_point(0,Vector2(0,100))
 	atlas.graph.add_point(1,Vector2(0,-100))

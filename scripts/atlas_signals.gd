@@ -14,6 +14,6 @@ static func lamp(axis: int, seconds: float) -> Lamp:
 static func approach_axis(direction: Vector2) -> int:
 	return 0 if absf(direction.y)>=absf(direction.x) else 1
 
-static func stop_remaining(length: float,progress: float) -> float:
-	var stop_line := length-minf(5.0,length*0.4)
+static func stop_remaining(length: float,progress: float,vehicle_length: float=0.0) -> float:
+	var stop_line := length-minf(maxf(5.0,vehicle_length*0.5+2.5),length*0.4)
 	return stop_line-progress

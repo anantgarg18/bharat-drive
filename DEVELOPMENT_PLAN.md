@@ -6,3 +6,6 @@ Baseline: streetscape-v27 ad37a2c7807a8de0cff4ef5a7d83814b434c07b2, successful G
 4. Improve environment and vehicle presentation within existing Smooth budgets.
 5. Validate save/control flows and benchmark streaming, rendering and memory.
 6. Produce independently named Android candidate, inspect screenshots, then physical-device acceptance. No automatic production merge or release publication.
+
+## Sprint III continuation
+Use the three validated flyovers as the positive-height baseline. Prototype the two Sikandarpur tunnel cores and their portal terrain geometry next, as recorded in PROGRESS.md. Validate both travel directions, ground-level crossings, traffic clearance, routing and pose restore. Preserve the observed one-way graph. Continue the district and fleet visual pass and collect physical Android performance results before declaring candidate acceptance.

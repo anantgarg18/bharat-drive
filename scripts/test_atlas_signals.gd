@@ -16,6 +16,10 @@ func run_test() -> void:
 			push_error("Conflicting signal approaches were released")
 			quit(1)
 			return
+	if Signals.stop_remaining(100.0,93.0,9.0)!=0.0 or Signals.stop_remaining(100.0,95.0,4.8)!=0.0:
+		push_error("Stop-line clearance ignored vehicle length")
+		quit(1)
+		return
 	var atlas=Atlas.new()
 	atlas.graph.add_point(1,Vector2(0,100))
 	atlas.graph.add_point(2,Vector2.ZERO)
