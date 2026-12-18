@@ -19,3 +19,12 @@ class CarriagewayTests(unittest.TestCase):
         a[15]=False
         a[14]=1
         self.assertEqual(trim_inferred_carriageways(tiles),0)
+
+
+    def test_unnamed_pairs_need_matching_arterial_metadata(self):
+        a=[0,0,50,0,12,1,"primary","",2,"asphalt",-1,"40","","",0,False]
+        b=[50,6,0,6,12,1,"primary","",2,"asphalt",-1,"50","","",0,False]
+        tiles={"a":{"r":[a,b]}}
+        self.assertEqual(trim_inferred_carriageways(tiles),0)
+        b[11]="40"
+        self.assertEqual(trim_inferred_carriageways(tiles),2)

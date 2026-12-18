@@ -35,20 +35,9 @@ func run_test() -> void:
 	driver.road_support=grades.sample
 	driver.world_limit=20000.0
 	await create_timer(0.1).timeout
-	# Steer along each arm without teleporting or resetting the support height.
-	driver.position=Vector3(from.x,0.05,from.y)
-	for segment in grades.segments:
-		var destination: Vector2=segment[1]
-		var reached := false
-		for i in range(500):
-			var offset:=destination-Vector2(driver.position.x,driver.position.z)
-			if offset.length()<0.06:
-				reached=true
-				break
-			driver.rotation.y=atan2(-offset.x,-offset.y)
-			driver.speed=minf(10.0,offset.length()*60.0)
-			driver.drive(1.0/60.0,false,false,false,false)
-		if not require_case(reached and absf(driver.position.y-0.05-segment[4])<0.10,"Vehicle lost ramp support during traversal"):return
+	for name in grades.CORRIDORS:
+		if not require_case(grades.corridors.has(name),"Missing authorised flyover: "+name):return
+		if not drive_corridor(driver,grades.corridors[name],name):return
 
 	driver.position=Vector3(deck_center.x,6.05,deck_center.y)
 	var across: Vector2=(deck[1]-deck[0]).orthogonal().normalized()
@@ -75,5 +64,28 @@ func run_test() -> void:
 	traffic.queue_free()
 	driver.queue_free()
 	await process_frame
-	print("PASS: Cyber City flyover ramps, level-aware routing, swept support and elevated traffic")
+	print("PASS: three NCR flyovers, level-aware routing, swept support and elevated traffic")
 	quit()
+
+
+func drive_corridor(driver, segments: Array, name: String) -> bool:
+	var start: Vector2=segments.front()[0]
+	var endpoint: Vector2=segments.back()[1]
+	driver.position=Vector3(start.x,0.05,start.y)
+	var peak:=0.0
+	for segment in segments:
+		var destination: Vector2=segment[1]
+		var span: float=segment[0].distance_to(destination)
+		if not require_case(absf(segment[4]-segment[3])/span<0.10,"Unsafe grade: "+name):return false
+		var reached := false
+		for i in range(500):
+			var offset:=destination-Vector2(driver.position.x,driver.position.z)
+			if offset.length()<0.06:
+				reached=true
+				break
+			driver.rotation.y=atan2(-offset.x,-offset.y)
+			driver.speed=minf(10.0,offset.length()*60.0)
+			driver.drive(1.0/60.0,false,false,false,false)
+			peak=maxf(peak,driver.position.y)
+		if not require_case(reached and absf(driver.position.y-0.05-segment[4])<0.10,"Ramp support lost: "+name):return false
+	return require_case(peak>6.0 and driver.position.distance_to(Vector3(endpoint.x,0.05,endpoint.y))<0.15,"Incomplete ground-to-ground traversal: "+name)

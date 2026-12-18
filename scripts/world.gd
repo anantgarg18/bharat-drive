@@ -81,6 +81,7 @@ func _ready() -> void:
 	district_details()
 	outer_ring()
 	city_details()
+	street_district_furniture()
 	training_area()
 	bus_stops()
 	for key in batches:
@@ -381,6 +382,32 @@ func city_details() -> void:
 			item("white",Vector3(x,0.74,z),Vector3(0.25,0.18,0.25))
 			item("sandstone",Vector3(x+float(side)*2.0,0.30,z+3.0),Vector3(2.0,0.60,3.0))
 			item("grass",Vector3(x+float(side)*2.0,0.72,z+3.0),Vector3(1.65,0.58,2.65))
+
+# A single batch for each existing material. Keep fixtures beyond the
+# sidewalk and pause the run at each intersection and at the outer ring.
+func street_district_furniture() -> void:
+	for avenue in [-600.0,-400.0,400.0,600.0]:
+		for block in range(-3,3):
+			for step_index in range(3):
+				var z:=float(block*BLOCK)+55.0+float(step_index)*40.0
+				var x:=float(avenue)+13.7
+				if Vector2(x,z).length()>780.0:continue
+				if avenue<0.0:
+					var cloth: String=["red","sign","rooflight"][posmod(block+step_index,3)]
+					var origin:=Vector3(x,0.0,z)
+					item("walk",origin+Vector3(0,0.03,0),Vector3(1.5,0.11,8.2))
+					for side in [-1.0,1.0]:
+						item("dark",origin+Vector3(0,1.33,float(side)*3.7),Vector3(0.075,2.66,0.075))
+					item(cloth,origin+Vector3(0,2.68,0),Vector3(1.6,0.13,7.9))
+					for stripe in range(-3,4):
+						item("rooflight",origin+Vector3(0,2.76,float(stripe)),Vector3(1.59,0.05,0.10))
+				else:
+					var origin:=Vector3(x,0.0,z)
+					item("sandstone",origin+Vector3(0,0.26,0),Vector3(1.6,0.52,7.1))
+					item("grass",origin+Vector3(0,0.54,0),Vector3(1.5,0.19,6.9))
+					for side in [-1.0,1.0]:
+						item("foliage",origin+Vector3(0,1.08,float(side)*2.15),Vector3(1.24,1.13,2.2))
+					item("lamp",origin+Vector3(0,0.65,0),Vector3(1.7,0.12,0.18))
 
 func set_wet(on: bool) -> void:
 	if wet_material!=null:

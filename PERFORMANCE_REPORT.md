@@ -12,3 +12,6 @@ Linux headless Godot 4.4.1, fixed Delhi spawn, 600 warmup ticks then 12,000 traf
 - Six cars: 80.10 to 72.22 µs mean per tick, p95 200-tick block averages 99.93 to 90.88 µs.
 - Twenty cars: 446.52 to 382.01 µs mean, p95 block averages 525.46 to 445.20 µs.
 - Reproduce with tools/benchmark_traffic.gd. Raw runs /workspace/bharat-traffic-{before,after}.log. These are single Linux CPU samples; physical Android performance remains unmeasured.
+
+## Sprint III rendering budget
+District patterns use an existing wall batch and one material texture lookup per fragment in the facade shader (previously two). Stepped buildings are capped at 24 per NCR chunk above Smooth. Classic additions reuse existing material batches. These changes were rendered on Linux and are not handset frame-time or memory measurements.

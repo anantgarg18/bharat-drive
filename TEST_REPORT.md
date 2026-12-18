@@ -54,3 +54,6 @@ Follow-up verifies 20 local validation groups in /workspace/bharat-sprint2-integ
 - Pass FPS targets only with measured sustained 30 FPS on the reference device and 60 FPS on the capable device. Record unsupported or unavailable devices separately.
 
 The 20-group local follow-up suite passed in /workspace/bharat-sprint2-final. Independent NCR audio settings then passed lifecycle, saved-config and mute checks in targeted realism (/workspace/bharat-audio-realism.log). Verified Build 72 successful. Build 73 APK export/signature step succeeded for the preceding geometry/traffic/Classic checkpoint.
+
+## Sprint III
+Pinned Godot 4.4.1. Ground-to-ground drives traverse Cyber City, Mahipalpur Bypass and Masoodpur, with ascent, descent, graded approaches and a 10% profile slope limit. Cyber City retains elevated traffic, route and deck-edge coverage. Added reverse and manual-neutral lamp assertions, and independent NCR resize checks at four landscape viewport sizes. The Python carriageway tests include unnamed dual-road eligibility and an ambiguity guard. Live desktop NCR before/after renders used matching viewpoints on Build 74 and the development source, and Classic market and office renders exercised the new batched frontage. Images and exact commands are documented in PROGRESS.md. Physical Android testing remains pending.

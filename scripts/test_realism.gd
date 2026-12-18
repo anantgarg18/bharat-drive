@@ -445,6 +445,11 @@ func run_test() -> void:
 		push_error("Shop boards lost their shared atlas material")
 		quit(1)
 		return
+	if game.world.terrace_count<1:
+		push_error("Setback building geometry missing from the streamed neighbourhood")
+		quit(1)
+		return
+	print("PASS: streamed setback architecture; constructed ",game.world.terrace_count," terraces")
 	print("PASS: bounded street frontage materials; generated ",game.world.frontage_count)
 	print("PASS: batched terrain and tagged roof geometry ",game.world.land_batches," / ",game.world.rendered_land,"; pitched roofs ",game.world.pitched_roofs)
 	print("PASS: vegetation LOD and stream statistics ",game.world.tree_low_parts.size()," parts; ",game.world.stream_count," chunks")
@@ -466,6 +471,22 @@ func run_test() -> void:
 	game.quality = saved_quality
 	game.apply_quality()
 	print("PASS: Smooth disables shadows, MSAA and detailed traffic with bounded population")
+	var saved_gear: int=game.car.transmission.gear
+	game.car.transmission.gear=-1
+	game.car.update_lamps(0.0,false)
+	for lamp in game.car.reverse_lamps:
+		if lamp.material_override.emission_energy_multiplier<1.0:
+			push_error("Reverse gear did not light the reversing lamps")
+			quit(1)
+			return
+	game.car.transmission.gear=1
+	game.car.update_lamps(0.0,false)
+	for lamp in game.car.reverse_lamps:
+		if lamp.material_override.emission_energy_multiplier>0.0:
+			push_error("Reverse lamps stayed on in forward gear")
+			quit(1)
+			return
+	game.car.transmission.gear=saved_gear
 	game.car.stop_audio()
 	await create_timer(0.15).timeout
 	game.queue_free()

@@ -28,6 +28,17 @@ func run_test() -> void:
 							push_error("Control overlap: %s / %s at %s" % [key,other,view])
 							quit(1)
 							return
+		atlas.control_sizes=Vector3i.ZERO
+		atlas.layout()
+		var original: Rect2=atlas.buttons["gas"]
+		var brake: Rect2=atlas.buttons["brake"]
+		atlas.control_sizes=Vector3i(0,2,0)
+		atlas.layout()
+		var reduced: Rect2=atlas.buttons["gas"]
+		if not original.encloses(reduced) or reduced.size.x>=original.size.x or atlas.buttons["brake"]!=brake:
+			push_error("Independent pedal sizing changed another hit region")
+			quit(1)
+			return
 		classic.free()
 		atlas.free()
 	print("PASS: both touch layouts fit four landscape viewports with no driving control overlaps")

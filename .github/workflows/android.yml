@@ -252,6 +252,16 @@ jobs:
           timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_classic_districts.gd 2>&1 | tee classic-preview.log
           test -s classic-market.png && test -s classic-office.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' classic-preview.log; then exit 1; fi
+      - name: Render Sprint III elevation and district views
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/sprint3-preview-data"
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_sprint3.gd 2>&1 | tee sprint3-preview.log
+          test -s atlas-s3-delhi.png && test -s atlas-s3-gurugram.png && test -s atlas-s3-mahipalpur.png && test -s atlas-s3-masoodpur.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sprint3-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -302,6 +312,7 @@ jobs:
             junction-preview.log
             flyover-preview.log
             classic-preview.log
+            sprint3-preview.log
             realism-test.log
             highend-export.log
           if-no-files-found: ignore

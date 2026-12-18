@@ -44,6 +44,7 @@ var signal_phase := 0.0
 var parking_brake := false
 var signal_lamps: Array[MeshInstance3D] = []
 var stop_lamps: Array[MeshInstance3D] = []
+var reverse_lamps: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	collision_layer = 2
@@ -134,6 +135,7 @@ func lamp_at(point: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
 func build_signal_lamps() -> void:
 	signal_lamps.clear()
 	stop_lamps.clear()
+	reverse_lamps.clear()
 	var dims:=Catalog.SIZES[model]
 	var y:=dims.y*0.46
 	var width:=minf(0.22,dims.x*0.15)
@@ -141,6 +143,7 @@ func build_signal_lamps() -> void:
 		for z in [-1.0,1.0]:
 			signal_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.38,y,float(z)*(dims.z*0.5+0.035)),Vector3(width,0.065,0.045),Color("ffae22")))
 		stop_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.23,y+0.085,dims.z*0.5+0.041),Vector3(width,0.055,0.045),Color("ff2535")))
+		reverse_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.16,y-0.018,dims.z*0.5+0.042),Vector3(width*0.56,0.045,0.038),Color("dcecff")))
 
 func set_indicator(mode: int) -> void:
 	indicator_mode=0 if indicator_mode==mode else clampi(mode,0,3)
@@ -157,6 +160,9 @@ func update_lamps(dt: float,brake: bool) -> void:
 	for lamp in stop_lamps:
 		var material:=lamp.material_override as StandardMaterial3D
 		material.emission_energy_multiplier=2.0 if brake or parking_brake else (0.3 if headlight_on else 0.0)
+	for lamp in reverse_lamps:
+		var material:=lamp.material_override as StandardMaterial3D
+		material.emission_energy_multiplier=1.5 if transmission.gear<0 else 0.0
 
 func set_headlights(on: bool) -> void:
 	headlight_on = on
@@ -187,7 +193,8 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake and not handbrake)
 	if parking_brake:
 		speed=move_toward(speed,0.0,24.0*delta)
-	update_lamps(delta,brake or handbrake)
+	var reverse_power:=transmission.automatic and transmission.gear<0 and speed<0.0
+	update_lamps(delta,(brake and not reverse_power) or handbrake)
 	if speed>speed_cap/3.6: speed = move_toward(speed,speed_cap/3.6,delta*20.0)
 	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
 	if handbrake:
@@ -240,6 +247,13 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		position.y=ROAD_Y+height if is_finite(height) else before.y
 	else:
 		position.y=support
+	var horizontal_motion:=Vector2(position.x-before.x,position.z-before.z).length()
+	var desired_pitch:=0.0
+	if horizontal_motion>0.01:
+		desired_pitch=atan2(position.y-before.y,horizontal_motion)*signf(travel.dot(forward))
+	elif road_support.is_valid():
+		desired_pitch=shell.rotation.x
+	shell.rotation.x=lerpf(shell.rotation.x,clampf(desired_pitch,-0.12,0.12),minf(delta*9.0,1.0))
 	velocity.y=0.0
 	var flat := Vector2(position.x, position.z)
 	if flat.length() > world_limit:

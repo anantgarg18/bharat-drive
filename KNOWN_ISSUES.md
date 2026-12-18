@@ -1,8 +1,8 @@
 # Current known issues
 
 - v0.35 acceptance is open. Android installation workflows, touch ergonomics, sustained FPS, thermals and memory require physical-device measurements.
-- NCR has a drivable pilot on the Cyber City flyover. Most other bridges still use the flat simulation. The mapped Sikandarpur Underpass and other tunnels lack physical depth, portal clearance and depressed terrain. A tagged lower road beneath the pilot's low approach needs a clearance and height review.
-- Ground-level road overlap remains. The current width-aware audit flags 9,135 unjoined same-layer source strip pairs over 0.05 m² before junction trimming. Review mixed-width, close parallel, skewed and cross-chunk intersections on actual geometry.
+- NCR supports Cyber City, Mahipalpur Bypass and Masoodpur flyovers. Other bridges generally use the flat simulation. The mapped Sikandarpur Underpass and other tunnels lack physical depth, portal clearance and depressed terrain. A tagged lower road beneath the pilot's low approach needs a clearance and height review.
+- Ground-level road overlap remains. The current width-aware audit flags 9,090 unjoined same-layer source strip pairs over 0.05 m² before junction trimming. Review mixed-width, close parallel, skewed and cross-chunk intersections on actual geometry.
 - The exported road graph uses basic direction rules. Complex turns, detailed intersection priority, overtaking and adaptive signal phases are not implemented. Signal timing and approach grouping are illustrative. The largest strongly connected group has 101,473 routable nodes; remaining directional components need source review.
 - District variation and fleet updates cover representative environments and the City Auto. The full map and vehicle visual acceptance checklist is still open.
 - Full per-file asset provenance and trademark audit remains outstanding. Keep the existing attribution and associated ODbL map artifact.

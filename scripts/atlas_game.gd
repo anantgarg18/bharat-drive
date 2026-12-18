@@ -291,7 +291,7 @@ func _physics_process(delta: float) -> void:
 func advance_route(pos: Vector2) -> void:
 	# Do not skip a succession of closely-spaced turns within a 25 m radius.
 	while cursor<route.size():
-		if atlas.grades.bounds.has_point(route[cursor]) and absf(float(atlas.grades.heights.get(route[cursor],0.0))-(car.position.y-0.05))>2.0:
+		if atlas.grades.contains_point(route[cursor]) and absf(float(atlas.grades.heights.get(route[cursor],0.0))-(car.position.y-0.05))>2.0:
 			break
 		if pos.distance_to(route[cursor])<=7.0:
 			cursor+=1
@@ -314,7 +314,7 @@ func set_destination(p: Array) -> void:
 	if not target.is_finite():return
 	route_target=target
 	route_target_height=0.0
-	if p[0]==atlas.grades.CORRIDOR:
+	if atlas.grades.corridors.has(p[0]):
 		var elevation: float=atlas.grades.sample(target,6.0,6.0)
 		if is_finite(elevation):route_target_height=elevation
 	route = atlas.route(start,target,car.position.y-0.05,route_target_height)

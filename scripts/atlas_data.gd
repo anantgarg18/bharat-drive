@@ -76,7 +76,7 @@ func route(from: Vector2,to: Vector2,from_height: float=0.0,to_height: float=0.0
 
 func nearest_level_node(point: Vector2,height: float) -> int:
 	var closest := nearest_node(point)
-	if not grades.bounds.has_point(point):
+	if not grades.contains_point(point):
 		return closest
 	var center:=Vector2i(floori(point.x/NODE_CELL),floori(point.y/NODE_CELL))
 	var best:=INF
@@ -176,7 +176,7 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false) -> D
 					if id<0 or graph.get_point_connections(id).is_empty():continue
 					score=value
 					var elevation:=0.0
-					if r[7]==grades.CORRIDOR and grades.heights.has(a) and grades.heights.has(b):
+					if grades.corridors.has(r[7]) and grades.heights.has(a) and grades.heights.has(b):
 						elevation=lerpf(grades.heights[a],grades.heights[b],0.5)
 					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width,"height":elevation}
 	if best.is_empty() and prefer_wide:return road_spawn(point,radius,false)

@@ -62,6 +62,7 @@ var last_prefetch:=Vector2i(99999,99999)
 var prefetch_count:=0
 var land_batches:=0
 var pitched_roofs:=0
+var terrace_count:=0
 var facade_count:=0
 var road_join_count:=0
 var railing_mesh: BoxMesh
@@ -362,7 +363,7 @@ func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal
 		st.set_normal(normal)
 		st.add_vertex(p)
 
-func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,collision: PackedVector3Array) -> bool:
+func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,collision: PackedVector3Array, terrace: bool=false) -> bool:
 	if b.size()<7 or b[6].size()<3:return false
 	var ring:=PackedVector2Array()
 	for a in b[6]:
@@ -377,33 +378,53 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,co
 	var eave:=h
 	if style!=0:
 		eave=h-minf(h*0.26,clampf(minf(float(b[2]),float(b[3]))*0.20,0.6,2.2))
+	var facade_tint:=building_tint(b,p)
+	facade_tint.a=float(facade_pattern(b,Vector2(p.x,p.z)))/4.0
+	if terrace and style==0 and ring.size()==4 and Geometry2D.convex_hull(ring).size()==5:
+		var center:=(ring[0]+ring[1]+ring[2]+ring[3])*0.25
+		var corner:=ring[posmod(floori(p.x)+floori(p.z),4)]
+		var upper:=PackedVector2Array()
+		for vertex in ring:
+			upper.append(center.lerp(vertex,0.68)+(corner-center)*0.17)
+		var lower_height:=h*0.68
+		append_wall_ring(st,ring,0.0,lower_height,facade_tint,collision)
+		append_wall_ring(st,upper,lower_height,h,facade_tint,collision)
+		append_flat_roof(roof,ring,indices,lower_height)
+		append_flat_roof(roof,upper,indices,h)
+		terrace_count+=1
+		return true
+	append_wall_ring(st,ring,0.0,eave,facade_tint,collision)
+	if style!=0:
+		build_tagged_roof(roof,ring,eave,h,style)
+		pitched_roofs+=1
+	else:
+		append_flat_roof(roof,ring,indices,h)
+	return true
+
+func append_wall_ring(st: SurfaceTool,ring: PackedVector2Array,base: float,top: float,tint: Color,collision: PackedVector3Array) -> void:
+	var floors:=clampi(int(round((top-base)/3.0)),1,12)
 	for i in range(ring.size()):
 		var a:=ring[i]
 		var c:=ring[(i+1)%ring.size()]
 		var normal:=Vector3(c.y-a.y,0,a.x-c.x).normalized()
 		var length:=a.distance_to(c)
 		if length<0.08:continue
-		var floors:=clampi(int(eave/3.0),1,12)
 		var bays:=clampi(int(length/2.75),1,14)
-		var corners: Array[Vector3]=[Vector3(a.x,0,a.y),Vector3(c.x,0,c.y),Vector3(c.x,eave,c.y),Vector3(a.x,eave,a.y)]
+		var corners: Array[Vector3]=[Vector3(a.x,base,a.y),Vector3(c.x,base,c.y),Vector3(c.x,top,c.y),Vector3(a.x,top,a.y)]
 		var uv: Array[Vector2]=[Vector2.ZERO,Vector2(bays,0),Vector2(bays,floors),Vector2(0,floors)]
-		var uv2: Array[Vector2]=[Vector2.ZERO,Vector2(length,0),Vector2(length,eave),Vector2(0,eave)]
+		var uv2: Array[Vector2]=[Vector2(0,base),Vector2(length,base),Vector2(length,top),Vector2(0,top)]
 		for n in [0,1,2,0,2,3]:
 			st.set_normal(normal)
-			st.set_color(building_tint(b,p))
+			st.set_color(tint)
 			st.set_uv(uv[n])
 			st.set_uv2(uv2[n])
 			st.add_vertex(corners[n])
 			collision.append(corners[n])
-	if style!=0:
-		build_tagged_roof(roof,ring,eave,h,style)
-		pitched_roofs+=1
-	else:
-		for i in range(0,indices.size(),3):
-			for n in [indices[i],indices[i+1],indices[i+2]]:
-				roof.set_normal(Vector3.UP)
-				roof.add_vertex(Vector3(ring[n].x,h,ring[n].y))
-	return true
+
+func append_flat_roof(st: SurfaceTool,ring: PackedVector2Array,indices: PackedInt32Array,height: float) -> void:
+	for vertex in indices:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(ring[vertex].x,height,ring[vertex].y))
 
 func instance_parts(root: Node3D,parts: Array,transforms: Array[Transform3D]) -> void:
 	for part in parts:
@@ -418,6 +439,20 @@ static func road_endpoint_key(point: Vector2, layer: int = 0) -> Vector3i:
 
 # Approximate district envelopes for illustrative architecture. Tagged
 # use and measured heights still take precedence over procedural defaults.
+# Patterns use the wall vertex colour alpha channel as a material selector.
+# This keeps the same wall batches and preserves the original footprint.
+static func facade_pattern(building: Array, point: Vector2) -> int:
+	var kind:=String(building[7]) if building.size()>7 else ""
+	if kind in ["industrial","warehouse","garage","shed","factory"]:return 4
+	if kind in ["retail","supermarket","marketplace"]:return 3
+	if kind in ["school","college","university","hospital","civic","public","government"]:return 2
+	var district:=district_profile(point)
+	if district==2:return 1
+	if district==1:
+		var seed_value:=posmod(floori(point.x*3.0)+floori(point.y*7.0),13)
+		return 3 if seed_value<4 and float(building[4])<14.0 else 1
+	return 0
+
 static func district_profile(point: Vector2) -> int:
 	if point.distance_squared_to(Vector2(-2270,-814)) < 1150.0*1150.0:
 		return 2
@@ -512,12 +547,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		wall_groups.append(surface)
 	var business_crowns := 0
+	var terraces_before:=terrace_count
 	var roofs:=SurfaceTool.new()
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collision:=PackedVector3Array()
 	land_surfaces(root,data)
 	for r in data["r"]:
-		if r[7]==atlas.grades.CORRIDOR and not atlas.grades.segments.is_empty():continue
+		if atlas.grades.corridors.has(r[7]):continue
 		var start := Vector2(float(r[0]),float(r[1]))
 		var end := Vector2(float(r[2]),float(r[3]))
 		for p in [start,end]:
@@ -579,7 +615,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var basis:=Basis(Vector3.UP,yaw)
 		var road_tag:=String(r[9]) if r.size()>9 else ""
 		var surface_class:=road_surface_class(road_tag)
-		if road_name==atlas.grades.CORRIDOR and not atlas.grades.segments.is_empty():
+		if atlas.grades.corridors.has(road_name):
 			var low:=Vector2(a.x,a.z)
 			var high:=Vector2(b.x,b.z)
 			a.y=float(atlas.grades.heights[low])
@@ -731,7 +767,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		elif material_tag.contains("glass") or ((office or inferred_office) and size.y>=15.0):group=4
 		elif building_kind in ["retail","supermarket","commercial"]:group=5
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
-		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
+		var terrace:=quality_level>0 and not measured and group<4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and seed_value%3==0 and terrace_count-terraces_before<24
+		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace)
 		if valid_footprint:
 			if district==2 and group==4 and not measured and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
 				var crown_size:=Vector2(size.x*0.39,size.z*0.39)
@@ -745,7 +782,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 					var crown_height:=2.5+float(seed_value%4)
 					windows.append(Transform3D(basis*Basis.from_scale(Vector3(crown_size.x,crown_height,crown_size.y)),Vector3(p.x,size.y+crown_height*0.5,p.z)))
 					business_crowns+=1
-			if not has_pitched_roof(b,p) and p.distance_to(origin)<[120.0,240.0,340.0][quality_level] and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
+			if not terrace and not has_pitched_roof(b,p) and p.distance_to(origin)<[120.0,240.0,340.0][quality_level] and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
 				roof_details(b,p,size,tanks,tank_lids,roof_units)
 			has_geometry=true
 			wall_counts[group]+=1
@@ -754,10 +791,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
 		var added_modules:=0
-		if quality_level>0 and valid_footprint and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
+		if quality_level>0 and valid_footprint and not terrace and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
 			added_modules=attach_facade_modules(b,p,size,data["r"],balcony_modules,cage_modules,service_modules)
 			module_count+=added_modules
-		if group<4 and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
+		if group<4 and not terrace and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		if quality_level>0 and valid_footprint and p.distance_to(origin)<[0.0,95.0,165.0][quality_level] and posmod(int(p.x*3+p.z),2)==0 and shutter_bays.size()<[0,16,32][quality_level] and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),11)==0):
 			var front:=streetfront_transform(b,p,data["r"])

@@ -35,10 +35,16 @@ def trim_inferred_carriageways(tiles):
     widths = []
     for tile in tiles.values():
         for road in tile["r"]:
-            if not road[7] or road[5]==0 or road[15]:
+            if road[5]==0 or road[15]:
+                continue
+            if road[7]:
+                identity = (road[7],)
+            elif road[6] in ("primary", "trunk", "motorway") and road[9] and road[11]:
+                identity = ("", road[6], road[9], road[11])
+            else:
                 continue
             a, b, c, d = road[:4]
-            cells = [(road[7],road[14],x,z)
+            cells = [(identity,road[14],x,z)
                      for x in range(floor((min(a,c)-13)/64),floor((max(a,c)+13)/64)+1)
                      for z in range(floor((min(b,d)-13)/64),floor((max(b,d)+13)/64)+1)]
             width = road[4]

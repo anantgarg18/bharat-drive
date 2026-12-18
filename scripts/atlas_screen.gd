@@ -28,6 +28,8 @@ var active_route_map: RouteMap
 var map_heading_up:=false
 var large_controls:=true
 const CONTROL_OPACITY: Array[float] = [1.0,0.75,0.55]
+const CONTROL_SCALE: Array[float] = [1.0,0.85,0.72]
+var control_sizes:=Vector3i.ZERO
 var wheel_opacity := 0
 var accelerator_opacity := 0
 var brake_opacity := 0
@@ -83,6 +85,13 @@ func layout() -> void:
 		var left_rect: Rect2=buttons["signalleft"]
 		buttons["signalleft"]=buttons["signalright"]
 		buttons["signalright"]=left_rect
+	var size_keys := ["wheel","gas","brake"]
+	for index in range(size_keys.size()):
+		var key: String=size_keys[index]
+		if not buttons.has(key):continue
+		var slot: Rect2=buttons[key]
+		var dimensions:=slot.size*CONTROL_SCALE[control_sizes[index]]
+		buttons[key]=Rect2(Vector2(slot.get_center().x-dimensions.x*0.5,slot.end.y-dimensions.y),dimensions)
 	if is_instance_valid(minimap):
 		minimap.position=buttons["map"].position
 		minimap.size=buttons["map"].size
@@ -141,6 +150,9 @@ func load_controls() -> void:
 	game.mirror_enabled=bool(cfg.get_value("controls","mirror",true))
 	map_heading_up=bool(cfg.get_value("controls","heading_up",false))
 	large_controls=bool(cfg.get_value("controls","large_controls",true))
+	var saved_sizes: Variant=cfg.get_value("controls","sizes",Vector3i.ZERO)
+	if saved_sizes is Vector3i:
+		for index in range(3):control_sizes[index]=clampi(saved_sizes[index],0,2)
 	wheel_opacity=clampi(int(cfg.get_value("controls","wheel_opacity",0)),0,2)
 	accelerator_opacity=clampi(int(cfg.get_value("controls","accelerator_opacity",0)),0,2)
 	brake_opacity=clampi(int(cfg.get_value("controls","brake_opacity",0)),0,2)
@@ -153,6 +165,7 @@ func save_controls() -> void:
 	cfg.set_value("controls","mirror",game.mirror_enabled)
 	cfg.set_value("controls","heading_up",map_heading_up)
 	cfg.set_value("controls","large_controls",large_controls)
+	cfg.set_value("controls","sizes",control_sizes)
 	cfg.set_value("controls","wheel_opacity",wheel_opacity)
 	cfg.set_value("controls","accelerator_opacity",accelerator_opacity)
 	cfg.set_value("controls","brake_opacity",brake_opacity)
@@ -633,6 +646,13 @@ func open_settings() -> void:
 		save_controls()
 		layout()
 		open_settings())
+	for index in range(3):
+		var title: String=["Wheel","Accelerator","Brake"][index]
+		add_button(grid,"%s size / %d%%"%[title,int(CONTROL_SCALE[control_sizes[index]]*100)],func():
+			control_sizes[index]=(control_sizes[index]+1)%CONTROL_SCALE.size()
+			layout()
+			save_controls()
+			open_settings())
 	add_button(grid,"Wheel opacity / %d%%"%int(CONTROL_OPACITY[wheel_opacity]*100),func():
 		wheel_opacity=(wheel_opacity+1)%CONTROL_OPACITY.size()
 		save_controls()

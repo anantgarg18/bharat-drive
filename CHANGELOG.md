@@ -38,3 +38,8 @@
 - Rebuild the City Auto as an open-sided three-wheeler, and diversify Classic commercial and market profiles with terraces, balconies and adjusted collision shapes.
 
 - Persist separate NCR engine and horn volume choices. Stage profile writes before replacement and distinguish the elevated pilot on the map.
+
+- Extend traversable NCR flyovers to Mahipalpur Bypass and Masoodpur with shared player, traffic and navigation profiles.
+- Add district-specific facades and stepped NCR building profiles, plus Classic market awnings and office forecourts.
+- Add independent NCR wheel and pedal sizes, visible reverse lamps, and graded-road chassis pitch.
+- Trim a reviewed subset of conflicting inferred widths on unnamed dual carriageways without changing the road graph.
