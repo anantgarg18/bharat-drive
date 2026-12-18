@@ -43,6 +43,7 @@ var distance_km := 0.0
 var speed := 0.0
 var reverse := false
 var cockpit := false
+var physical_cockpit := false
 var fps_limit := 30
 var location := Vector2.ZERO
 var heading := 0.0
@@ -67,12 +68,24 @@ func layout() -> void:
 		"mode":Rect2(w-300,h-310,142,56),"handbrake":Rect2(w-144,h-286,118,54),
 		"down":Rect2(w-300,h-244,67,54),"up":Rect2(w-225,h-244,67,54)
 	}
+	var driving := preload("res://scripts/touch_layout.gd").driving(size,true)
+	areas.merge(driving,true)
+	var gas: Rect2=areas["gas"]
+	var brake: Rect2=areas["brake"]
+	var gear_y:=gas.position.y-64.0
+	var gear_w:=(brake.size.x-10.0)*0.5
+	areas["down"]=Rect2(brake.position.x,gear_y,gear_w,54)
+	areas["up"]=Rect2(brake.position.x+gear_w+10,gear_y,gear_w,54)
+	areas["handbrake"]=Rect2(gas.position.x,gear_y,gas.size.x,54)
+	areas["mode"]=Rect2(brake.position.x,gear_y-62,brake.size.x,52)
 	if wheel_mode:
 		areas.erase("left")
 		areas.erase("right")
-		areas["wheel"] = Rect2(28,h-214,192,192)
-		areas["horn"]=Rect2(28,h-270,54,45)
-		areas["lights"]=Rect2(92,h-270,54,45)
+		var wheel: Rect2=areas["wheel"]
+		areas["horn"]=Rect2(22,wheel.position.y-58,66,48)
+		areas["lights"]=Rect2(100,wheel.position.y-58,90,48)
+	else:
+		areas.erase("wheel")
 	queue_redraw()
 
 func held(action: String) -> bool:
@@ -214,7 +227,7 @@ func _draw() -> void:
 		text_at(Vector2(35,48),"NCR  /  WORLD MAP",26,accent)
 		text_at(Vector2(35,80),("Tap a road to set destination; outside map to return" if free_mode else "Tap anywhere to return"),18,light)
 		return
-	if cockpit:
+	if cockpit and not physical_cockpit:
 		var dash_y := size.y*0.79
 		draw_colored_polygon(PackedVector2Array([Vector2(0,size.y),Vector2(0,dash_y+20),Vector2(size.x*0.22,dash_y-18),Vector2(size.x*0.78,dash_y-18),Vector2(size.x,dash_y+20),Vector2(size.x,size.y)]),Color("19222b"))
 		draw_arc(Vector2(size.x*0.65,size.y*0.97),95,0,TAU,48,Color("090f17"),17,true)
@@ -271,20 +284,21 @@ func _draw() -> void:
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145,6)),Color("344451"))
 	draw_rect(Rect2(meter.position+Vector2(115,60),Vector2(145*clampf(rpm/7800.0,0.0,1.0),6)),accent)
 	text_at(meter.position+Vector2(115,89),"TRIP %.2f km"%distance_km,13,light)
-	var names := ["LOW 68%","BALANCED 85%","HIGH 100%"]
+	var names := ["SMOOTH 58%","BALANCED 72%","HIGH 100%"]
 	var labels := {"left":"<","right":">","brake":"BRAKE" if not automatic else "BRAKE / R","gas":"GAS","camera":camera_name,"menu":"MENU","photo":"PHOTO VIEW","horn":"HORN","lights":"LIGHT ON" if lights_on else "LIGHT OFF","reset":"RESET","fps":"%d / %d FPS"%[int(actual_fps),fps_limit],"quality":names[quality],"mode":"AUTO" if automatic else "MANUAL","down":"G-","up":"G+","handbrake":"HANDBRAKE","wheel":"STEER"}
 	for key in areas:
 		if key=="photo" and not free_mode: continue
 		var r: Rect2 = areas[key]
 		if key=="wheel":
 			var wheel_center := r.get_center()
-			draw_circle(wheel_center,94.0,Color(0,0,0,0.20),true,-1,true)
-			draw_arc(wheel_center,81.0,0,TAU,80,Color(0.11,0.13,0.14,0.91),24,true)
-			draw_arc(wheel_center,72.0,0,TAU,80,Color("9ca4a7"),2,true)
+			var wheel_scale := r.size.x / 192.0
+			draw_circle(wheel_center,94.0*wheel_scale,Color(0,0,0,0.20),true,-1,true)
+			draw_arc(wheel_center,81.0*wheel_scale,0,TAU,80,Color(0.11,0.13,0.14,0.91),24*wheel_scale,true)
+			draw_arc(wheel_center,72.0*wheel_scale,0,TAU,80,Color("9ca4a7"),2,true)
 			for spoke in range(3):
 				var a := TAU*float(spoke)/3.0-PI/2.0-analog_steer*1.4
-				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*72.0,Color("747b7e"),15.0,true)
-			draw_circle(wheel_center,27.0,Color("202528"),true,-1,true)
+				draw_line(wheel_center,wheel_center+Vector2(cos(a),sin(a))*72.0*wheel_scale,Color("747b7e"),15.0*wheel_scale,true)
+			draw_circle(wheel_center,27.0*wheel_scale,Color("202528"),true,-1,true)
 			text_at(wheel_center+Vector2(-13,6),"BD",18)
 			continue
 		var tint := dark

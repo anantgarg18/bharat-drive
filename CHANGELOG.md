@@ -1,0 +1,52 @@
+# Unreleased — autonomous-v35
+- Reject nonpositive/nonfinite vehicle time steps and neutralize nonfinite analog steering.
+- Stop and detach engine/horn audio streams during vehicle teardown; reduces reproduced playback leakage, but full-suite leakage remains unresolved.
+- Add invalid-time-step regression test and isolated-save offline validation runner with timeout and diagnostic failure detection.
+- Establish persistent engineering records. No version increment or release declaration.
+
+- Match Godot 4.4.1 and generate complete map/visual assets for local validation.
+- Explicit audio shutdown before scene transitions/window close; four-cycle engine/horn regression and owned audio node on failed loading.
+- Reject missing atlas data in regression; exercise clean smoke teardown.
+- Enable autonomous branch CI, graphical asset import, strict isolated tests, unique artifact names.
+
+- Correct explicit OSM two-way overrides on motorways and roundabouts; reject nonfinite route endpoints.
+- Add 36-case collision matrix and directed/disconnected navigation regressions.
+- Assert lightweight Smooth budgets; use Smooth/Balanced/High labels and readable FPS background.
+- Prevent repeated scene-transition requests while audio shutdown is pending.
+- Isolate development Android package and save data from stable installations; use development build suffix without claiming a new milestone.
+
+- Fix sandbox restore opening the career save despite checking the sandbox path. Added a failing-before/passing-after independent profile round-trip test.
+
+- Preserve newer chatgpt-v35 nearest-road indexing and map fitting commits through c97a877 on autonomous-v35.
+- Add reproducible exact-match navigation CPU microbenchmark.
+- Disable GPU texture compression for import hosts and reject all import ERROR diagnostics; runtime renderer and ETC2/ASTC export settings retained.
+- Reject invalid traffic time steps; five-minute simulated Smooth traffic stress verifies fixed pool, bounded detail and no overlapping sampled poses.
+
+- Add four original fictional shop-board designs using one 512x256 atlas and the existing one-batch sign geometry; still absent in Smooth. Add mandatory graphical shader/capture validation.
+- Diagnose import errors as Godot LightmapGI editor capability checks on hosts without a Vulkan ICD. Install the free Mesa software Vulkan driver in CI; keep strict error checks and CPU import compression.
+
+- Apply shared brake-to-reverse with a brief stop hold in NCR and the original map. Accelerator stops reverse movement before driving forward. Manual shifts use sequential R/N/forward gears with direction interlocks and neutral coast.
+- Enlarge and space wheel, pedals and shift buttons using shared layout dimensions, with Android driving-zone safe-area insets.
+- Remove coplanar straight road extension overlaps and tighten local junction matching. Add selective unmeasured Gurugram skyline variation while preserving sourced heights.
+- Recover validated streaming and blocked-traffic work. Recycle long-stalled cars far behind the player while preserving nearby queues.
+
+- Distinguish the Cyber City-inspired business district with bounded unmeasured glass towers and rooftop setbacks within existing footprint/material budgets. Keep New Colony and Delhi as separate viewpoints.
+
+- Add finite-width, cross-tile overlap auditing and a first drivable grade-separated NCR flyover with level-aware support, traffic and routing.
+
+- Add timed mapped NCR traffic heads and stop-line behaviour. Constrain inferred widths on verified opposing carriageways while preserving source measurements.
+- Rebuild the City Auto as an open-sided three-wheeler, and diversify Classic commercial and market profiles with terraces, balconies and adjusted collision shapes.
+
+- Persist separate NCR engine and horn volume choices. Stage profile writes before replacement and distinguish the elevated pilot on the map.
+
+- Extend traversable NCR flyovers to Mahipalpur Bypass and Masoodpur with shared player, traffic and navigation profiles.
+- Add district-specific facades and stepped NCR building profiles, plus Classic market awnings and office forecourts.
+- Add independent NCR wheel and pedal sizes, visible reverse lamps, and graded-road chassis pitch.
+- Trim a reviewed subset of conflicting inferred widths on unnamed dual carriageways without changing the road graph.
+
+- Make NCR stopping distances account for vehicle length and reuse the nearest-node index during flyover initialization.
+- Restyle the Metro Bus with a low-floor body, left-side boarding doors and a five-surface batched exterior.
+
+- Open the two Sikandarpur tunnel carriageways with authored ramps, retaining walls, overhead markers and tunnel-level navigation.
+- Expand NCR podium and setback variation and replace repetitive western Classic blocks with open-court market buildings.
+- Add an original batched cargo-truck body while retaining the existing drivetrain and collision dimensions.

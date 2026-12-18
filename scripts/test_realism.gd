@@ -13,6 +13,20 @@ func run_test() -> void:
 		push_error("Real footprint meshes were not generated")
 		quit(1)
 		return
+	game.screen.wheel_opacity=2
+	game.screen.accelerator_opacity=1
+	game.screen.brake_opacity=0
+	game.screen.save_controls()
+	game.screen.wheel_opacity=0
+	game.screen.accelerator_opacity=0
+	game.screen.brake_opacity=2
+	game.screen.load_controls()
+	if [game.screen.wheel_opacity,game.screen.accelerator_opacity,game.screen.brake_opacity]!=[2,1,0]:
+		push_error("Independent control opacity did not survive settings reload")
+		quit(1)
+		return
+	game.screen.wheel_opacity=0
+	game.screen.accelerator_opacity=0
 	var spawn: Dictionary=game.atlas.road_spawn(Vector2(game.car.position.x,game.car.position.z),180.0)
 	if float(spawn["width"])<3.6:
 		push_error("Road spawn did not find a suitable segment")
@@ -86,6 +100,7 @@ func run_test() -> void:
 	game.car.parking_brake=false
 	game.car.transmission.automatic=true
 	game.car.transmission.reverse_selected=false
+	game.car.transmission.explicit_direction=true
 	if not game.car.transmission.select_direction(0.0):
 		quit(1)
 		return
@@ -97,7 +112,24 @@ func run_test() -> void:
 	if game.car.transmission.step(0.0,0.2,false,true)!=0.0:
 		quit(1)
 		return
+	game.car.transmission.explicit_direction=false
+	game.engine_volume=1
+	game.horn_volume=2
+	game.apply_audio_settings()
+	game.car.honk()
+	if game.car.horn_audio.playing or not is_equal_approx(game.car.sound_gain,0.45):
+		push_error("Independent NCR audio gain failed")
+		quit(1)
+		return
 	game.save_profile()
+	var audio_profile:=ConfigFile.new()
+	if audio_profile.load(game.PROFILE)!=OK or audio_profile.get_value("drive","engine_volume")!=1 or audio_profile.get_value("drive","horn_volume")!=2:
+		push_error("NCR audio choices did not persist")
+		quit(1)
+		return
+	game.engine_volume=0
+	game.horn_volume=0
+	game.apply_audio_settings()
 	if not FileAccess.file_exists(game.PROFILE):
 		quit(1)
 		return
@@ -276,6 +308,22 @@ func run_test() -> void:
 		quit(1)
 		return
 	print("PASS: map viewport segment clipping")
+	for viewport in [Vector2(800,400),Vector2(400,800),Vector2(500,500)]:
+		var extent:=Vector2(1600,2000)
+		var fitting: float=nav.fit_span(extent,viewport)
+		var scale_value: float=minf(viewport.x,viewport.y)*0.5/fitting
+		if extent.x*scale_value>viewport.x or extent.y*scale_value>viewport.y:
+			push_error("Route fit clips on narrow screen")
+			quit(1)
+			return
+	var original_span: float=nav.span
+	nav.zoom(NAN)
+	nav.zoom(-1.0)
+	if nav.span!=original_span:
+		push_error("Invalid zoom accepted")
+		quit(1)
+		return
+	print("PASS: route fit aspect ratios and invalid zoom guard")
 	nav.queue_free()
 	game.screen.large_controls=true
 	game.screen.layout()
@@ -352,7 +400,7 @@ func run_test() -> void:
 		quit(1)
 		return
 	var summary: Dictionary=game.summarize_frames(PackedFloat32Array([16.0,16.0,16.0,64.0]))
-	if int(summary["hitches"])!=1 or absf(float(summary["p95_ms"])-64.0)>0.01:
+	if int(summary["hitches"])!=1 or absf(float(summary["p95_ms"])-64.0)>0.01 or absf(float(summary["p99_ms"])-64.0)>0.01:
 		push_error("Frame statistics regression")
 		quit(1)
 		return
@@ -393,6 +441,15 @@ func run_test() -> void:
 		push_error("Street frontage materials unavailable")
 		quit(1)
 		return
+	if not game.world.shop_sign_mesh.material is ShaderMaterial:
+		push_error("Shop boards lost their shared atlas material")
+		quit(1)
+		return
+	if game.world.terrace_count<1:
+		push_error("Setback building geometry missing from the streamed neighbourhood")
+		quit(1)
+		return
+	print("PASS: streamed setback architecture; constructed ",game.world.terrace_count," terraces")
 	print("PASS: bounded street frontage materials; generated ",game.world.frontage_count)
 	print("PASS: batched terrain and tagged roof geometry ",game.world.land_batches," / ",game.world.rendered_land,"; pitched roofs ",game.world.pitched_roofs)
 	print("PASS: vegetation LOD and stream statistics ",game.world.tree_low_parts.size()," parts; ",game.world.stream_count," chunks")
@@ -400,6 +457,160 @@ func run_test() -> void:
 	print("PASS: populated detailed traffic ",game.traffic.populated,"; roof props ",game.world.roof_detail_count,"; street furniture ",game.world.street_furniture_count)
 	print("PASS: animated sidewalk pedestrians ",game.pedestrians.spawned," / greenery patches ",game.world.vegetation_count)
 	print("PASS: mapped crossings and sky shader ",game.atlas.data["stats"]["street_nodes"]," mapped points; rendered ",game.world.street_detail_count)
+	var saved_quality: int = game.quality
+	game.quality = 0
+	game.apply_quality()
+	if game.light.shadow_enabled or game.traffic.detail_budget != 0 or game.traffic.active_budget > 6 or game.pedestrian_budget > 6 or game.live_scale > 0.58:
+		push_error("Smooth preset exceeded lightweight budgets")
+		quit(1)
+		return
+	if game.get_viewport().msaa_3d != Viewport.MSAA_DISABLED:
+		push_error("Smooth preset enabled multisample anti-aliasing")
+		quit(1)
+		return
+	game.quality = saved_quality
+	game.apply_quality()
+	print("PASS: Smooth disables shadows, MSAA and detailed traffic with bounded population")
+	var saved_gear: int=game.car.transmission.gear
+	game.car.transmission.gear=-1
+	game.car.update_lamps(0.0,false)
+	for lamp in game.car.reverse_lamps:
+		if lamp.material_override.emission_energy_multiplier<1.0:
+			push_error("Reverse gear did not light the reversing lamps")
+			quit(1)
+			return
+	game.car.transmission.gear=1
+	game.car.update_lamps(0.0,false)
+	for lamp in game.car.reverse_lamps:
+		if lamp.material_override.emission_energy_multiplier>0.0:
+			push_error("Reverse lamps stayed on in forward gear")
+			quit(1)
+			return
+	var route_map=preload("res://scripts/atlas_route_map.gd").new()
+	route_map.game=game
+	route_map.size=Vector2(840,480)
+	route_map.follow=false
+	route_map.world_center=Vector2(1200,1200)
+	var pixel:=Vector2(500,180)
+	var before: Vector2=route_map.center_point()+(pixel-route_map.size*0.5)/route_map.pixels_per_metre()
+	route_map.zoom_at(0.6,pixel)
+	var after: Vector2=route_map.center_point()+(pixel-route_map.size*0.5)/route_map.pixels_per_metre()
+	route_map.free()
+	if not before.is_equal_approx(after):
+		push_error("Pinch zoom moved the road underneath the focal point")
+		quit(1)
+		return
+	game.car.transmission.gear=saved_gear
+	if not await verify_live_tunnel_portals(game):
+		push_error("Live Sikandarpur ramp, cockpit or save/restore regression")
+		quit(1)
+		return
+	if not verify_original_vehicle_meshes(game):
+		push_error("Original vehicle mesh, cockpit instruments or wheel rig regression")
+		quit(1)
+		return
+	game.car.stop_audio()
+	await create_timer(0.15).timeout
 	game.queue_free()
 	await process_frame
 	quit(0)
+
+# The physics-only grade fixture drives the entire routes. This integration
+# check exercises the actual streamed scene, camera, active traffic and save.
+func verify_live_tunnel_portals(game) -> bool:
+	game.set_physics_process(false)
+	var grades=game.atlas.grades
+	var tested:=0
+	for portal in grades.TUNNEL_PORTALS:
+		var chain: Array=grades.corridors[grades.UNDERPASS+str(portal[0])]
+		for uphill in [false,true]:
+			var sample: Array=[]
+			var best_length:=0.0
+			for segment in chain:
+				var change: float=segment[4]-segment[3]
+				if absf(change)<1.0 or (change>0.0)!=uphill:continue
+				var length: float=segment[0].distance_to(segment[1])
+				if length>best_length:
+					sample=segment
+					best_length=length
+			if sample.is_empty():return false
+			var a: Vector2=sample[0]
+			var b: Vector2=sample[1]
+			var direction:=a.direction_to(b)
+			var point:=a.lerp(b,0.25)
+			var height:=lerpf(sample[3],sample[4],0.25)
+			game.car.select_vehicle(5 if uphill else 4,2)
+			game.car.teleport(point,atan2(-direction.x,-direction.y),height)
+			game.car.set_headlights(true)
+			game.camera_mode=1
+			game.car.set_cockpit(true)
+			game.world.update_around(game.car.position,true)
+			game.traffic.reset_nearby()
+			await physics_frame
+			for tick in range(90):
+				game.traffic.tick(1.0/30.0)
+				if tick<20:
+					game.car.drive(1.0/60.0,true,false,false,false)
+					game.update_camera(1.0/60.0)
+			var position: Vector3=game.car.position
+			if not position.is_finite() or absf(position.y-height-0.05)>0.3:
+				print("Ramp ",tested," lost support: ",position.y," expected near ",height+0.05)
+				return false
+			if not game.camera.global_position.is_finite() or not game.car.lights[0].is_visible_in_tree():
+				print("Ramp ",tested," lost the cockpit camera or headlight")
+				return false
+			var populated:=0
+			for index in range(game.traffic.cars.size()):
+				if not game.traffic.cars[index].visible:continue
+				populated+=1
+				if game.traffic.overlaps_player(index) or game.traffic.overlaps_traffic(index):
+					print("Ramp ",tested," detected a traffic overlap")
+					return false
+			if populated==0:
+				print("Ramp ",tested," had no active traffic specimens")
+				return false
+			game.car.save_path="user://tunnel_portal_regression.json"
+			game.car.save_progress()
+			game.car.position=Vector3(10,0.05,10)
+			game.car.restore()
+			if game.car.position.distance_to(position)>0.015:
+				print("Ramp ",tested," restore mismatch: ",position," to ",game.car.position)
+				return false
+			tested+=1
+	print("PASS: ",tested," streamed Sikandarpur ramps with bus/truck cockpit lights, live AI and below-grade save/reload")
+	return tested==4
+
+func verify_original_vehicle_meshes(game) -> bool:
+	var art=preload("res://scripts/vehicle_art.gd")
+	for model in [1,3,10]:
+		var source: Node3D=art.CITY_SHELLS[model].instantiate()
+		var imported_parts:=source.get_child_count()
+		source.free()
+		game.car.select_vehicle(model,0)
+		var exterior:=game.car.shell.get_node_or_null("CompactFleetExterior") as MeshInstance3D
+		if imported_parts!=3 or exterior==null or exterior.mesh.get_surface_count()>6:return false
+		if exterior.mesh.get_faces().size()/3>2800 or game.car.wheels.size()!=4:return false
+		game.car.teleport(Vector2(1200,1200),0.0)
+		game.camera_mode=1
+		game.car.set_cockpit(true)
+		game.car.cabin.update_instruments(10.0,0.4)
+		game.update_camera(1.0)
+		if game.car.cabin.speed_readout.text!="36 km/h" or game.car.cabin.steering.rotation.z<0.6:return false
+		var front: Node3D=game.car.wheels[0]
+		art.animate_wheel(front,8.0,0.1,0.25)
+		if absf(front.rotation.x)<0.1 or absf(front.get_parent().rotation.y-0.25)>0.001:return false
+		game.car.set_cockpit(true,false)
+		if game.car.cabin.visible:return false
+		game.car.set_cockpit(false)
+	for model in [2,11,22]:
+		game.car.select_vehicle(model,0)
+		if is_instance_valid(game.car.cabin):return false
+		game.camera_mode=1
+		game.car.set_cockpit(true)
+		if not is_instance_valid(game.car.cabin) or not game.car.cabin.visible:return false
+		game.car.cabin.rotation.x=0.08
+		game.update_camera(1.0)
+		if game.camera.global_position.distance_to(game.car.cabin.to_global(game.car.cabin.eye))>0.001:return false
+		game.car.set_cockpit(false)
+	print("PASS: 3 original Blender exteriors and 6 lazy right-hand cockpits with grade-aligned cameras")
+	return true

@@ -1,4 +1,7 @@
 extends Node3D
+const Signals=preload("res://scripts/atlas_signals.gd")
+var signal_materials: Array[Array]=[]
+var displayed_signal_phase:=-1
 const Atlas = preload("res://scripts/atlas_data.gd")
 var atlas: Atlas
 var chunks: Dictionary = {}
@@ -59,12 +62,15 @@ var last_prefetch:=Vector2i(99999,99999)
 var prefetch_count:=0
 var land_batches:=0
 var pitched_roofs:=0
+var terrace_count:=0
 var facade_count:=0
 var road_join_count:=0
 var railing_mesh: BoxMesh
 var door_mesh: BoxMesh
 var ledge_mesh: BoxMesh
 var night_lights: Array[OmniLight3D]=[]
+var previous_light_pos:=Vector3(INF,INF,INF)
+var stream_player_pos:=Vector3.ZERO
 var facade_shaders: Array[ShaderMaterial]=[]
 var collision_face_count:=0
 var rail_segment_count:=0
@@ -75,6 +81,7 @@ var landscaped_trees:=0
 var street_detail_count:=0
 var commercial_fronts:=0
 var facade_style_counts: Array[int]=[0,0,0,0,0,0,0]
+var tunnel_lamp_mesh: BoxMesh
 var signal_housing: BoxMesh
 var signal_red: BoxMesh
 var signal_amber: BoxMesh
@@ -97,6 +104,10 @@ var frontage_count:=0
 func _ready() -> void:
 	shutter_mesh=make_mesh(Color("777d79"),"","",1.0)
 	shop_sign_mesh=make_mesh(Color("a38258"),"","",1.0)
+	var sign_material := ShaderMaterial.new()
+	sign_material.shader = preload("res://scripts/shop_sign.gdshader")
+	sign_material.set_shader_parameter("sign_atlas", preload("res://assets/shop_signs.svg"))
+	shop_sign_mesh.material = sign_material
 	entrance_step_mesh=make_mesh(Color("b4aca0"),"res://assets/atlas_concrete_4k.jpg","concrete",2.0)
 	road_mesh = make_mesh(Color("969897"),"res://assets/atlas_asphalt_4k.jpg" if ResourceLoader.exists("res://assets/atlas_asphalt_4k.jpg") else "res://assets/asphalt.png","road",7.0)
 	(road_mesh.material as StandardMaterial3D).normal_scale=0.18
@@ -157,15 +168,24 @@ func _ready() -> void:
 	rail_mesh=make_mesh(Color("aaa9a0"),"res://assets/atlas_concrete_4k.jpg","concrete",4.0)
 	rail_pillar_mesh=make_mesh(Color("96958c"),"res://assets/atlas_concrete_4k.jpg","concrete",3.0)
 	entrance_mesh=make_mesh(Color("34626a"),"","",1)
+	tunnel_lamp_mesh=make_mesh(Color("ffe9ba"),"","",1.0)
+	(tunnel_lamp_mesh.material as StandardMaterial3D).emission_enabled=true
+	(tunnel_lamp_mesh.material as StandardMaterial3D).emission=Color("ffe9ba")
 	signal_housing=make_mesh(Color("252b2b"),"","",1)
 	signal_red=make_mesh(Color("e53424"),"","",1)
 	signal_amber=make_mesh(Color("e9aa2b"),"","",1)
 	signal_green=make_mesh(Color("39af65"),"","",1)
 	crossing_material=make_mesh(Color("ded8c8"),"","",1)
-	var lamp_mat:=signal_green.material as StandardMaterial3D
-	lamp_mat.emission_enabled=true
-	lamp_mat.emission=Color("39af65")
-	lamp_mat.emission_energy_multiplier=0.7
+	for axis in range(2):
+		var materials: Array[StandardMaterial3D]=[]
+		for mesh in [signal_red,signal_amber,signal_green]:
+			var m: StandardMaterial3D=mesh.material.duplicate()
+			m.emission_enabled=true
+			m.emission=m.albedo_color
+			m.albedo_color=m.emission.darkened(0.85)
+			materials.append(m)
+		signal_materials.append(materials)
+	update_signals(0.0)
 	foliage_mesh = SphereMesh.new()
 	foliage_mesh.radial_segments=20
 	foliage_mesh.rings=10
@@ -214,6 +234,13 @@ func _ready() -> void:
 	ground_material.shader=preload("res://scripts/ground_blend.gdshader")
 	ground_material.set_shader_parameter("soil_tex",load("res://assets/realism/ground_color.jpg" if ResourceLoader.exists("res://assets/realism/ground_color.jpg") else "res://assets/ground.png"))
 	ground_material.set_shader_parameter("grass_tex",load("res://assets/realism/grass_color.jpg" if ResourceLoader.exists("res://assets/realism/grass_color.jpg") else "res://assets/ground.png"))
+	var cuts: PackedVector4Array=atlas.grades.portal_cuts.duplicate()
+	var widths: PackedFloat32Array=atlas.grades.portal_widths.duplicate()
+	ground_material.set_shader_parameter("cut_count",cuts.size())
+	cuts.resize(24)
+	widths.resize(24)
+	ground_material.set_shader_parameter("cuts",cuts)
+	ground_material.set_shader_parameter("cut_widths",widths)
 	ground.material_override=ground_material
 	ground.position.y=-0.12
 	add_child(ground)
@@ -278,6 +305,7 @@ func load_parts(path: String,height: float) -> Array:
 # Keep the current neighbourhood resident and prefetch one neighbouring strip
 # before crossing a tile boundary. No simultaneous construction of a whole strip.
 func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZERO) -> void:
+	stream_player_pos=pos
 	lod_elapsed+=get_physics_process_delta_time()
 	if immediate or lod_elapsed>=0.35:
 		lod_elapsed=0.0
@@ -328,6 +356,8 @@ func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZE
 			stream_elapsed=0.0
 			load_next_chunk(pos)
 			if pending_chunks.is_empty():refresh_night_lights(pos)
+	if (pos.y<-2.0)!=(previous_light_pos.y<-2.0) or ((pos.y<-2.0 or active_weather==2) and pos.distance_squared_to(previous_light_pos)>24.0*24.0):
+		refresh_night_lights(pos)
 
 func tile_distance(key: String,pos: Vector3) -> float:
 	var values:=key.split(",")
@@ -349,7 +379,7 @@ func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal
 		st.set_normal(normal)
 		st.add_vertex(p)
 
-func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,collision: PackedVector3Array) -> bool:
+func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,collision: PackedVector3Array, terrace: bool=false) -> bool:
 	if b.size()<7 or b[6].size()<3:return false
 	var ring:=PackedVector2Array()
 	for a in b[6]:
@@ -360,43 +390,149 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,co
 	if Geometry2D.is_polygon_clockwise(ring):ring.reverse()
 	var indices:=Geometry2D.triangulate_polygon(ring)
 	if indices.is_empty():return false
-	var style:=roof_style(b,ring)
+	var style:=roof_style(b,ring,Vector2(p.x,p.z))
 	var eave:=h
 	if style!=0:
 		eave=h-minf(h*0.26,clampf(minf(float(b[2]),float(b[3]))*0.20,0.6,2.2))
+	var facade_tint:=building_tint(b,p)
+	facade_tint.a=float(facade_pattern(b,Vector2(p.x,p.z)))/4.0
+	if terrace and style==0 and ring.size()==4 and Geometry2D.convex_hull(ring).size()==5:
+		var seed:=posmod(floori(p.x*3.0)+floori(p.z*7.0),12)
+		var center:=(ring[0]+ring[1]+ring[2]+ring[3])*0.25
+		var corner:=ring[seed%4]
+		var upper:=PackedVector2Array()
+		var tower:=h>21.0
+		var inset:=0.62 if tower else 0.80
+		for vertex in ring:
+			upper.append(center.lerp(vertex,inset)+(corner-center)*(1.0-inset)*0.55)
+		if not tower and seed%2==0:
+			var a:=upper[1]
+			var c:=upper[2]
+			var inner_a:=a.lerp(upper[0],0.36)
+			var inner_c:=c.lerp(upper[3],0.36)
+			upper=PackedVector2Array([upper[0],a,a.lerp(c,0.31),
+				inner_a.lerp(inner_c,0.31),inner_a.lerp(inner_c,0.69),
+				a.lerp(c,0.69),c,upper[3]])
+		var upper_indices:=Geometry2D.triangulate_polygon(upper)
+		if not upper_indices.is_empty():
+			var lower_height:=minf(h*0.28,9.0) if tower else h*0.55
+			append_wall_ring(st,ring,0.0,lower_height,facade_tint,collision)
+			append_wall_ring(st,upper,lower_height,h,facade_tint,collision)
+			append_flat_roof(roof,ring,indices,lower_height)
+			append_flat_roof(roof,upper,upper_indices,h)
+			terrace_count+=1
+			return true
+	append_wall_ring(st,ring,0.0,eave,facade_tint,collision)
+	if style!=0:
+		build_tagged_roof(roof,ring,eave,h,style)
+		pitched_roofs+=1
+	else:
+		append_flat_roof(roof,ring,indices,h)
+	return true
+
+func append_wall_ring(st: SurfaceTool,ring: PackedVector2Array,base: float,top: float,tint: Color,collision: PackedVector3Array) -> void:
+	var floors:=clampi(int(round((top-base)/3.0)),1,12)
 	for i in range(ring.size()):
 		var a:=ring[i]
 		var c:=ring[(i+1)%ring.size()]
 		var normal:=Vector3(c.y-a.y,0,a.x-c.x).normalized()
 		var length:=a.distance_to(c)
 		if length<0.08:continue
-		var floors:=clampi(int(eave/3.0),1,12)
 		var bays:=clampi(int(length/2.75),1,14)
-		var corners: Array[Vector3]=[Vector3(a.x,0,a.y),Vector3(c.x,0,c.y),Vector3(c.x,eave,c.y),Vector3(a.x,eave,a.y)]
+		var corners: Array[Vector3]=[Vector3(a.x,base,a.y),Vector3(c.x,base,c.y),Vector3(c.x,top,c.y),Vector3(a.x,top,a.y)]
 		var uv: Array[Vector2]=[Vector2.ZERO,Vector2(bays,0),Vector2(bays,floors),Vector2(0,floors)]
-		var uv2: Array[Vector2]=[Vector2.ZERO,Vector2(length,0),Vector2(length,eave),Vector2(0,eave)]
+		var uv2: Array[Vector2]=[Vector2(0,base),Vector2(length,base),Vector2(length,top),Vector2(0,top)]
 		for n in [0,1,2,0,2,3]:
 			st.set_normal(normal)
-			st.set_color(building_tint(b,p))
+			st.set_color(tint)
 			st.set_uv(uv[n])
 			st.set_uv2(uv2[n])
 			st.add_vertex(corners[n])
 			collision.append(corners[n])
-	if style!=0:
-		build_tagged_roof(roof,ring,eave,h,style)
-		pitched_roofs+=1
-	else:
-		for i in range(0,indices.size(),3):
-			for n in [indices[i],indices[i+1],indices[i+2]]:
-				roof.set_normal(Vector3.UP)
-				roof.add_vertex(Vector3(ring[n].x,h,ring[n].y))
-	return true
+
+func append_flat_roof(st: SurfaceTool,ring: PackedVector2Array,indices: PackedInt32Array,height: float) -> void:
+	for vertex in indices:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(ring[vertex].x,height,ring[vertex].y))
 
 func instance_parts(root: Node3D,parts: Array,transforms: Array[Transform3D]) -> void:
 	for part in parts:
 		var combined: Array[Transform3D]=[]
 		for t in transforms:combined.append(t*part[1])
 		batch(root,part[0],combined,quality_level>0,part[2])
+
+# Match the centimetre precision of the map extract. Half-metre snapping
+# could invent a junction between unrelated lanes or nearby road endpoints.
+static func road_endpoint_key(point: Vector2, layer: int = 0) -> Vector3i:
+	return Vector3i(roundi(point.x*100.0),roundi(point.y*100.0),layer)
+
+# Approximate district envelopes for illustrative architecture. Tagged
+# use and measured heights still take precedence over procedural defaults.
+# Patterns use the wall vertex colour alpha channel as a material selector.
+# This keeps the same wall batches and preserves the original footprint.
+static func facade_pattern(building: Array, point: Vector2) -> int:
+	var kind:=String(building[7]) if building.size()>7 else ""
+	if kind in ["industrial","warehouse","garage","shed","factory"]:return 4
+	if kind in ["retail","supermarket","marketplace"]:return 3
+	if kind in ["school","college","university","hospital","civic","public","government"]:return 2
+	var district:=district_profile(point)
+	if district==2:return 1
+	if district==1:
+		var seed_value:=posmod(floori(point.x*3.0)+floori(point.y*7.0),13)
+		return 3 if seed_value<4 and float(building[4])<14.0 else 1
+	return 0
+
+static func district_profile(point: Vector2) -> int:
+	if point.distance_squared_to(Vector2(-2270,-814)) < 1150.0*1150.0:
+		return 2
+	if point.x < -4500.0 and point.y > 1000.0:
+		return 1
+	return 0
+
+# Simple right-angle junctions can use a joined surface with trimmed arms.
+# Keep the existing fallback for skewed, very short or mixed-width roads.
+static func junction_boundary(point: Vector2, arms: Array, width: float) -> PackedVector2Array:
+	if arms.size()<3 or arms.size()>4:return PackedVector2Array()
+	var corners := PackedVector2Array()
+	for i in range(arms.size()):
+		var arm: Array=arms[i]
+		var heading: Vector2=arm[0]
+		var approach_width:=float(arm[2])
+		if float(arm[1])<width*2.0 or approach_width<2.6 or approach_width>width+0.12:
+			return PackedVector2Array()
+		for j in range(i):
+			var alignment:=heading.dot(arms[j][0])
+			if alignment > 0.12 or (alignment < -0.12 and alignment > -0.99):
+				return PackedVector2Array()
+		var edge := point+heading*width*0.5
+		var offset := Vector2(-heading.y,heading.x)*approach_width*0.5
+		corners.append(edge+offset)
+		corners.append(edge-offset)
+	var outline:=Geometry2D.convex_hull(corners)
+	if outline.size()>1 and outline[0]==outline[-1]:outline.remove_at(outline.size()-1)
+	return outline
+
+# A wide same-direction fork can share pavement. Preserve tagged sidewalks and
+# lanes, but avoid drawing inferred kerbs and solid edges inside its branch.
+static func inside_fork_pavement(point: Vector2,road: Array,branches: Array) -> bool:
+	var direction:=Vector2(road[2]-road[0],road[3]-road[1]).normalized()*float(road[5])
+	for other in branches:
+		if other==road or other[5]==0 or other[14]!=road[14]:continue
+		var start:=Vector2(other[0],other[1])
+		var axis:=Vector2(other[2],other[3])-start
+		var length:=axis.length()
+		if length<0.5:continue
+		var heading:=axis/length
+		if direction.dot(heading*float(other[5]))<0.975:continue
+		var offset:=point-start
+		var station:=offset.dot(heading)
+		if station<0.0 or station>length:continue
+		var lateral:=offset.dot(Vector2(-heading.y,heading.x))
+		var minus:=float(other[16]) if other.size()>17 else 0.0
+		var plus:=float(other[17]) if other.size()>17 else 0.0
+		var half:=float(other[4])*0.5-0.12
+		if lateral>=-half+minus and lateral<=half-plus:return true
+	return false
 
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
@@ -439,6 +575,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var concrete_joins: Array[Transform3D]=[]
 	var earth_joins: Array[Transform3D]=[]
 	var road_endpoints: Dictionary={}
+	var junction_trims: Dictionary={}
+	var joined_surfaces: Array[SurfaceTool] = []
+	for surface_index in range(3):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		joined_surfaces.append(surface)
+	var joined_counts := [0,0,0]
 	var streetlight_positions: Array[Vector3]=[]
 	var warm_windows: Array[Transform3D]=[]
 	var awnings: Array[Transform3D]=[]
@@ -455,30 +598,89 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var surface:=SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		wall_groups.append(surface)
+	var business_crowns := 0
+	var terraces_before:=terrace_count
 	var roofs:=SurfaceTool.new()
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collision:=PackedVector3Array()
 	land_surfaces(root,data)
+	var cropped_nodes: Dictionary={}
+	for road in data["r"]:
+		if road.size()<=17:continue
+		for point in [Vector2(road[0],road[1]),Vector2(road[2],road[3])]:
+			cropped_nodes[road_endpoint_key(point,int(road[14]))]=PackedVector2Array()
 	for r in data["r"]:
-		for p in [Vector2(float(r[0]),float(r[1])),Vector2(float(r[2]),float(r[3]))]:
-			var key:=Vector2i(roundi(p.x*2.0),roundi(p.y*2.0))
-			var e: Array=road_endpoints.get(key,[0,0.0,p,0])
+		if atlas.grades.has_grade(r):continue
+		var start := Vector2(float(r[0]),float(r[1]))
+		var end := Vector2(float(r[2]),float(r[3]))
+		for p in [start,end]:
+			var key:=road_endpoint_key(p,int(r[14]) if r.size()>14 else 0)
+			var e: Array=road_endpoints.get(key,[0,0.0,p,0,[]])
+			var heading:=(end-start).normalized()
+			e[4].append([heading if p==start else -heading,start.distance_to(end),float(r[4])])
+			if cropped_nodes.has(key):
+				var lateral:=Vector2(-heading.y,heading.x)
+				var minus:=float(r[16]) if r.size()>17 else 0.0
+				var plus:=float(r[17]) if r.size()>17 else 0.0
+				var edges: PackedVector2Array=cropped_nodes[key]
+				edges.append(p-lateral*(float(r[4])*0.5-minus))
+				edges.append(p+lateral*(float(r[4])*0.5-plus))
+				cropped_nodes[key]=edges
 			e[0]=int(e[0])+1
 			if float(r[4])>=float(e[1]):
 				e[1]=float(r[4])
 				e[3]=road_surface_class(String(r[9]) if r.size()>9 else "")
 			road_endpoints[key]=e
-	for e in road_endpoints.values():
+	for key in road_endpoints:
+		var e: Array = road_endpoints[key]
 		if int(e[0])<2:continue
+		if int(e[0])==2 and e[4][0][0].dot(e[4][1][0]) < -0.9999 and not cropped_nodes.has(key):continue
 		var p: Vector2=e[2]
 		var width:=float(e[1])
-		var patch:=Transform3D(Basis.from_scale(Vector3(width,0.056,width)),Vector3(p.x,-0.002,p.y))
+		var asymmetric:=cropped_nodes.has(key)
+		var outline:=junction_boundary(p,e[4],width) if key.z==0 and not asymmetric else PackedVector2Array()
+		if asymmetric:
+			outline=Geometry2D.convex_hull(cropped_nodes[key])
+			if outline.size()>1 and outline[0]==outline[-1]:outline.remove_at(outline.size()-1)
+		var triangles:=Geometry2D.triangulate_polygon(outline) if outline.size()>=3 else PackedInt32Array()
+		if not triangles.is_empty():
+			if not asymmetric:junction_trims[key]=width*0.5
+			var kind:=int(e[3])
+			var surface:=joined_surfaces[kind]
+			for i in range(0,triangles.size(),3):
+				for index in [triangles[i],triangles[i+1],triangles[i+2]]:
+					var vertex:=outline[index]
+					surface.set_normal(Vector3.UP)
+					surface.set_uv(vertex/7.0)
+					surface.add_vertex(Vector3(vertex.x,0.030,vertex.y))
+			joined_counts[kind]+=1
+			continue
+
+		if asymmetric:continue
+		var patch:=Transform3D(Basis.from_scale(Vector3(width,0.060,width)),Vector3(p.x,0.005,p.y))
 		match int(e[3]):
 			1:concrete_joins.append(patch)
 			2:earth_joins.append(patch)
 			_:joins.append(patch)
 	road_join_count+=joins.size()+concrete_joins.size()+earth_joins.size()
+	var junction_materials := [road_mesh.material,concrete_road_mesh.material,earth_road_mesh.material]
+	for i in range(3):
+		if joined_counts[i]>0:
+			commit_surface(root,joined_surfaces[i],junction_materials[i])
+			road_join_count+=joined_counts[i]
 	var has_geometry:=false
+	var office_entries:=0
+	var flyover_piers: Array[Transform3D]=[]
+	var tunnel_walls: Array[Transform3D]=[]
+	var tunnel_surface:=SurfaceTool.new()
+	tunnel_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_tunnel_surface:=false
+	var tunnel_lamps: Array[Transform3D]=[]
+	var tunnel_markers: Array[Transform3D]=[]
+	var nelson_branches: Array=[]
+	for road in data["r"]:
+		if road[7]=="Nelson Mandela Marg" and int(road[14])==0 and int(road[5])!=0:
+			nelson_branches.append(road)
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
 		var b:=Vector3(float(r[2]),0,float(r[3]))
@@ -487,6 +689,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		if length<0.2:continue
 		var yaw:=atan2(direction.x,direction.z)
 		var width:=float(r[4])
+		var layer:=int(r[14]) if r.size()>14 else 0
 		var road_type:=String(r[6]) if r.size()>6 else ""
 		var road_name:=String(r[7]) if r.size()>7 else ""
 		var lanes:=clampi(int(r[8]),1,8) if r.size()>8 else 2
@@ -494,29 +697,107 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var basis:=Basis(Vector3.UP,yaw)
 		var road_tag:=String(r[9]) if r.size()>9 else ""
 		var surface_class:=road_surface_class(road_tag)
+		if atlas.grades.has_grade(r):
+			var low:=Vector2(a.x,a.z)
+			var high:=Vector2(b.x,b.z)
+			a.y=float(atlas.grades.heights[low])
+			b.y=float(atlas.grades.heights[high])
+			var sloped:=Basis.looking_at(b-a,Vector3.UP,true)
+			var span:=a.distance_to(b)
+			var midpoint:=(a+b)*0.5
+			var tunnel: Array=atlas.grades.tunnel_segments.get(low,[])
+			if not tunnel.is_empty() and road_name==atlas.grades.UNDERPASS:
+				var edge_a: Vector2=atlas.grades.tunnel_edges[low]
+				var edge_b: Vector2=atlas.grades.tunnel_edges[high]
+				var left:=Vector3(edge_a.x,0.0,edge_a.y)
+				var right:=Vector3(edge_b.x,0.0,edge_b.y)
+				var lift:=Vector3.UP*0.03
+				add_quad(tunnel_surface,a-left+lift,a+left+lift,b+right+lift,b-right+lift,sloped.y)
+				has_tunnel_surface=true
+				var covered: bool=tunnel[5]
+				var wall_height:=5.7 if covered else 6.4
+				for side in [-1.0,1.0]:
+					var wall_offset:=basis.x*float(side)*(width*0.5+0.15)
+					var wall_basis:=basis if covered else sloped
+					var wall:=Transform3D(wall_basis*Basis.from_scale(Vector3(0.30,wall_height,span+0.30)),
+						midpoint+wall_offset+Vector3.UP*(wall_height*0.5-0.25))
+					if not covered:
+						# Level coping caps the exposed retaining face at grade.
+						var wall_center_y:=-0.13+minf(a.y,b.y)*0.5
+						var open_height:=maxf(0.35,-minf(a.y,b.y)+0.55)
+						wall=Transform3D(basis*Basis.from_scale(Vector3(0.30,open_height,length+0.30)),
+							Vector3(midpoint.x,wall_center_y+0.15,midpoint.z)+wall_offset)
+					trims.append(wall)
+					tunnel_walls.append(wall)
+					var count:=maxi(1,int(length/8.0))
+					for index in range(count):
+						var marker:=a.lerp(b,(float(index)+0.50)/float(count))
+						marker+=basis.x*float(side)*(width*0.5-0.026)+Vector3.UP*0.66
+						if covered or marker.y<0.16:
+							tunnel_markers.append(Transform3D(basis*Basis.from_scale(Vector3(0.05,0.17,0.80)),marker))
+				if covered:
+					var ceiling:=Transform3D(basis*Basis.from_scale(Vector3(width+0.6,0.22,length+0.50)),
+						Vector3(midpoint.x,-0.25,midpoint.z))
+					trims.append(ceiling)
+					tunnel_walls.append(ceiling)
+					for lamp in range(maxi(1,roundi(length/14.0))):
+						var light_pos:=a.lerp(b,(float(lamp)+0.5)/maxi(1,roundi(length/14.0)))
+						tunnel_lamps.append(Transform3D(basis*Basis.from_scale(Vector3(0.65,0.08,2.4)),
+							Vector3(light_pos.x,-0.41,light_pos.z)))
+			if midpoint.y>2.0 and span>22.0 and atlas.clear_street_point(Vector2(midpoint.x,midpoint.z),1.6,road_name):
+				var size:=Vector3(1.2,midpoint.y-0.22,1.2)
+				var pier:=Transform3D(Basis.from_scale(size),Vector3(midpoint.x,size.y*0.5,midpoint.z))
+				flyover_piers.append(pier)
+				trims.append(pier)
+
+			if tunnel.is_empty():
+				roads.append(Transform3D(sloped*Basis.from_scale(Vector3(width,0.30,span+0.08)),midpoint-Vector3.UP*0.12))
+			for side in ([] if not tunnel.is_empty() else [-1.0,1.0]):
+				var shoulder: Vector3=sloped.x*float(side)*(width*0.5-0.12)
+				trims.append(Transform3D(sloped*Basis.from_scale(Vector3(0.24,0.7,span+0.08)),midpoint+shoulder+Vector3.UP*0.35))
+			for lane in range(1,lanes):
+				var lane_offset:=width*float(lane)/float(lanes)-width*0.5
+				var marks:=maxi(1,int(span/8.0))
+				for n in range(marks):
+					var p:=a.lerp(b,(float(n)+0.5)/float(marks))
+					lines.append(Transform3D(sloped*Basis.from_scale(Vector3(0.12,0.008,3.0)),p+sloped.x*lane_offset+Vector3.UP*0.04))
+			continue
+
 		if road_tag!="":source_surface_count+=1
-		var road_transform:=Transform3D(basis*Basis.from_scale(Vector3(width,0.06,length+0.35)),center)
+		var trim_a:=float(junction_trims.get(road_endpoint_key(Vector2(a.x,a.z),layer),0.0))
+		var trim_b:=float(junction_trims.get(road_endpoint_key(Vector2(b.x,b.z),layer),0.0))
+		var minus:=float(r[16]) if r.size()>17 else 0.0
+		var plus:=float(r[17]) if r.size()>17 else 0.0
+		var side_dir:=Vector3(-direction.z,0,direction.x)
+		var paved_width:=width-minus-plus
+		var paved_offset:=(minus-plus)*0.5
+		var road_center:=center+direction*((trim_a-trim_b)*0.5)+side_dir*paved_offset
+		var road_transform:=Transform3D(basis*Basis.from_scale(Vector3(paved_width,0.06,length-trim_a-trim_b)),road_center)
 		match surface_class:
 			1:concrete_roads.append(road_transform)
 			2:earth_roads.append(road_transform)
 			_:roads.append(road_transform)
 		var sidewalk:=int(r[10]) if r.size()>10 else -1
+		var reviewed_fork:=road_name=="Nelson Mandela Marg" and layer==0 and int(r[5])!=0 and Vector2(center.x,center.z).distance_squared_to(Vector2(4070,-5650))<175.0*175.0
 		if sidewalk>=0:source_sidewalk_count+=1
-		var side_dir:=Vector3(-direction.z,0,direction.x)
 		if width>=5.0 and not road_type.contains("motorway") and not road_type.contains("link"):
 			for side in [-1.0,1.0]:
 				var sign_side:=float(side)
 				var bit:=1 if sign_side<0.0 else 2
+				var inward:=minus if sign_side<0.0 else plus
 				if sidewalk>=0 and (sidewalk & bit)==0:continue
-				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(a.x*2.0),roundi(a.z*2.0))][0])>=3 else 0.0
-				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[Vector2i(roundi(b.x*2.0),roundi(b.z*2.0))][0])>=3 else 0.0
+				if sidewalk<0 and inward>0.0:continue
+				var curb_offset:=width*0.5-inward
+				var cut_a:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(a.x,a.z),layer)][0])>=3 else 0.0
+				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(b.x,b.z),layer)][0])>=3 else 0.0
 				var walk_length:=maxf(0.2,length-cut_a-cut_b)
-				var p:=center+direction*(cut_a-cut_b)*0.5+side_dir*sign_side*(width*0.5+0.8)+Vector3(0,0.07,0)
-				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
+				var p:=center+direction*(cut_a-cut_b)*0.5+side_dir*sign_side*(curb_offset+0.8)+Vector3(0,0.07,0)
 				var kerb:=p-side_dir*sign_side*0.74+Vector3(0,0.065,0)
+				if reviewed_fork and sidewalk<0 and inside_fork_pavement(Vector2(kerb.x,kerb.z),r,nelson_branches):continue
+				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
 				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,walk_length)),kerb))
 				if length>8.0 and center.distance_to(origin)<350.0:
-					var tree_pos:=center+side_dir*sign_side*(width*0.5+2.7)
+					var tree_pos:=center+side_dir*sign_side*(curb_offset+2.7)
 					var point:=Vector2(tree_pos.x,tree_pos.z)
 					var bin:=Vector2i(floori(point.x/11.0),floori(point.y/11.0))
 					var clear:=not vegetation_bins.has(bin) and atlas.clear_street_point(point,0.8)
@@ -544,13 +825,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 							var off:=Vector3(cos(angle)*1.15,2.9+float(j%3)*0.36,sin(angle)*1.15)*s
 							trees.append(Transform3D(Basis.from_scale(Vector3(2.4,2.1,2.4)*s),tree_pos+off))
 				if length>16.0 and center.distance_to(origin)<170.0 and posmod(int(center.x*3+center.z),19)==0:
-					var fp:=center+side_dir*sign_side*(width*0.5+2.2)
+					var fp:=center+side_dir*sign_side*(curb_offset+2.2)
 					if atlas.clear_street_point(Vector2(fp.x,fp.z),0.7):
 						utility_boxes.append(Transform3D(basis*Basis.from_scale(Vector3(0.75,1.10,0.46)),fp+Vector3(0,0.55,0)))
 						furniture.append(Transform3D(basis*Basis.from_scale(Vector3(0.95,0.12,0.66)),fp+Vector3(0,0.06,0)))
 						street_furniture_count+=1
 				if length>18.0 and width>=8.0 and center.distance_to(origin)<140.0 and carts.size()<4 and posmod(int(center.x+center.z),23)==0:
-					var cp:=center+side_dir*sign_side*(width*0.5+2.1)
+					var cp:=center+side_dir*sign_side*(curb_offset+2.1)
 					if atlas.clear_street_point(Vector2(cp.x,cp.z),0.75):carts.append(Transform3D(Basis(Vector3.UP,yaw),cp))
 				if width>=8.0 and length>18.0 and posmod(int(center.x+center.z),11)==0:
 					var lp:=center+side_dir*sign_side*(width*0.5+1.35)
@@ -561,37 +842,97 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 						frames.append(Transform3D(Basis.from_scale(Vector3(0.12,6.2,0.12)),lp+Vector3(0,3.1,0)))
 						frames.append(Transform3D(basis*Basis.from_scale(Vector3(1.5,0.13,0.22)),lp+Vector3(0,6.1,0)))
 		if width>=8.0 and surface_class!=2:
-			var count:=maxi(1,int(length/8.0))
-			for i in range(count):
-				var p:=a.lerp(b,(float(i)+0.5)/float(count))
-				for lane in range(1,lanes):
-					var lane_offset:=width*float(lane)/float(lanes)-width*0.5
-					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.12,0.008,minf(3.0,length*0.5))),p+side_dir*lane_offset+Vector3(0,0.036,0)))
-			for side in [-1.0,1.0]:
-				lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,length)),center+side_dir*float(side)*(width*0.5-0.35)+Vector3(0,0.037,0)))
+			# Keep lane paint outside the intersection throat. The same endpoint
+			# records drive pavement cutbacks and exclude other road levels.
+			var a_join: Array=road_endpoints[road_endpoint_key(Vector2(a.x,a.z),layer)]
+			var b_join: Array=road_endpoints[road_endpoint_key(Vector2(b.x,b.z),layer)]
+			var paint_start:=minf(float(a_join[1])*0.55,length) if int(a_join[0])>=3 else 0.0
+			var paint_end:=length-minf(float(b_join[1])*0.55,length) if int(b_join[0])>=3 else length
+			var paint_length:=paint_end-paint_start
+			if paint_length>=2.0:
+				var count:=maxi(1,int(paint_length/8.0))
+				for i in range(count):
+					var distance:=lerpf(paint_start,paint_end,(float(i)+0.5)/float(count))
+					var p:=a+direction*distance
+					for lane in range(1,lanes):
+						var lane_offset:=paved_offset+paved_width*float(lane)/float(lanes)-paved_width*0.5
+						lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.12,0.008,minf(3.0,paint_length*0.5))),p+side_dir*lane_offset+Vector3(0,0.036,0)))
+				var paint_center:=a+direction*((paint_start+paint_end)*0.5)
+				for side in [-1.0,1.0]:
+					var edge:=paint_center+side_dir*(paved_offset+float(side)*(paved_width*0.5-0.35))
+					if reviewed_fork and inside_fork_pavement(Vector2(edge.x,edge.z),r,nelson_branches):continue
+					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,paint_length)),edge+Vector3(0,0.037,0)))
 		if road_name!="" and not named_roads.has(road_name) and named_roads.size()<8 and length>12.0 and center.distance_to(origin)<200.0:
 			named_roads[road_name]=true
 			var sign_pos:=center+side_dir*(width*0.5+1.5)
 			make_road_sign(root,road_name,sign_pos,yaw)
+	if has_tunnel_surface:commit_surface(root,tunnel_surface,road_mesh.material)
+	batch(root,tunnel_lamp_mesh,tunnel_lamps,false)
+	batch(root,tunnel_lamp_mesh,tunnel_markers,false)
 	var obstacles:=StaticBody3D.new()
 	obstacles.collision_layer=1
 	obstacles.collision_mask=0
 	root.add_child(obstacles)
+	for pier in flyover_piers+tunnel_walls:
+		var body_shape:=CollisionShape3D.new()
+		var box:=BoxShape3D.new()
+		box.size=pier.basis.get_scale()
+		body_shape.shape=box
+		body_shape.position=pier.origin
+		body_shape.basis=pier.basis.orthonormalized()
+		obstacles.add_child(body_shape)
+
 	for b in data["b"]:
 		var size:=Vector3(float(b[2]),float(b[4]),float(b[3]))
-		var p:=Vector3(float(b[0]),size.y*0.5,float(b[1]))
-		var angle:=float(b[5]) if b.size()>5 else 0.0
-		var basis:=Basis(Vector3.UP,angle)
-		var group:=posmod(int(p.x+p.z),4)
+		var district_point:=Vector2(float(b[0]),float(b[1]))
 		var building_kind:=String(b[7]) if b.size()>7 else "yes"
 		var material_tag:=String(b[8]) if b.size()>8 else ""
+		var seed_value:=posmod(floori(district_point.x*7.0)+floori(district_point.y*13.0),101)
+		var district:=district_profile(district_point)
+		var office:=building_kind in ["office","commercial","hotel"]
+		var measured: bool=b.size()>9 and bool(b[9])
+		var inferred_office:=district==2 and building_kind=="yes" and minf(size.x,size.z)>22.0 and float(size.x*size.z)>660.0 and seed_value%4!=0
+		if not measured and district==2 and (office or inferred_office) and minf(size.x,size.z)>12.0:
+			size.y=maxf(size.y,24.0+float(seed_value%15)*3.0)
+		elif not measured and district>0 and building_kind=="apartments" and minf(size.x,size.z)>11.0:
+			size.y=maxf(size.y,15.0+float(seed_value%9)*3.0)
+		var p:=Vector3(district_point.x,size.y*0.5,district_point.y)
+		var angle:=float(b[5]) if b.size()>5 else 0.0
+		var basis:=Basis(Vector3.UP,angle)
+		var group: int=seed_value%4 if district>0 else [0,1,2,2,3][seed_value%5]
 		if material_tag.contains("brick"):group=2
-		if material_tag.contains("glass") or building_kind in ["office","commercial","hotel"] and size.y>=15.0:group=4
+		elif material_tag.contains("glass") or ((office or inferred_office) and size.y>=15.0):group=4
 		elif building_kind in ["retail","supermarket","commercial"]:group=5
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
-		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision)
+		var terrace:=quality_level>0 and not measured and group<=4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and (group==4 or seed_value%2==0) and terrace_count-terraces_before<28
+		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace)
 		if valid_footprint:
-			if not has_pitched_roof(b,p) and p.distance_to(origin)<[120.0,240.0,340.0][quality_level] and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
+			if quality_level>0 and group==4 and p.distance_to(origin)<190.0 and office_entries<8:
+				var entry:=streetfront_transform(b,p,data["r"])
+				if not entry.is_empty():
+					var placement: Transform3D=entry["transform"]
+					var front:=placement.basis.orthonormalized()
+					var base:=placement.origin
+					frames.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.21,1.6)),
+						base+front.z*0.55+Vector3.UP*3.05))
+					windows.append(Transform3D(front*Basis.from_scale(Vector3(3.8,2.35,0.09)),
+						base+Vector3.UP*1.31))
+					entrance_steps.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.14,1.05)),
+						base+front.z*0.52+Vector3.UP*0.07))
+					office_entries+=1
+			if district==2 and group==4 and not measured and not terrace and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
+				var crown_size:=Vector2(size.x*0.39,size.z*0.39)
+				var ring:=PackedVector2Array()
+				for vertex in b[6]:ring.append(Vector2(float(vertex[0]),float(vertex[1])))
+				var inside:=true
+				for corner in [Vector3(-1,0,-1),Vector3(-1,0,1),Vector3(1,0,1),Vector3(1,0,-1)]:
+					var q: Vector3=basis*Vector3(corner.x*crown_size.x*0.5,0,corner.z*crown_size.y*0.5)
+					if not Geometry2D.is_point_in_polygon(Vector2(q.x,q.z),ring):inside=false
+				if inside:
+					var crown_height:=2.5+float(seed_value%4)
+					windows.append(Transform3D(basis*Basis.from_scale(Vector3(crown_size.x,crown_height,crown_size.y)),Vector3(p.x,size.y+crown_height*0.5,p.z)))
+					business_crowns+=1
+			if not terrace and not has_pitched_roof(b,p) and p.distance_to(origin)<[120.0,240.0,340.0][quality_level] and size.y>=3.0 and size.x>4.5 and size.z>4.5 and group<4:
 				roof_details(b,p,size,tanks,tank_lids,roof_units)
 			has_geometry=true
 			wall_counts[group]+=1
@@ -600,10 +941,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
 		# Detail follows the actual footprint edges, not its bounding box.
 		var added_modules:=0
-		if quality_level>0 and valid_footprint and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
+		if quality_level>0 and valid_footprint and not terrace and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
 			added_modules=attach_facade_modules(b,p,size,data["r"],balcony_modules,cage_modules,service_modules)
 			module_count+=added_modules
-		if group<4 and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
+		if group<4 and not terrace and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		if quality_level>0 and valid_footprint and p.distance_to(origin)<[0.0,95.0,165.0][quality_level] and posmod(int(p.x*3+p.z),2)==0 and shutter_bays.size()<[0,16,32][quality_level] and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),11)==0):
 			var front:=streetfront_transform(b,p,data["r"])
@@ -695,6 +1036,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	build_transit(root,data,origin)
 	build_street_details(root,data,origin)
 	root.set_meta("streetlights",streetlight_positions)
+	if not tunnel_lamps.is_empty():
+		var positions:=PackedVector3Array()
+		for fixture in tunnel_lamps:positions.append(fixture.origin)
+		root.set_meta("tunnel_lights",positions)
 	return root
 
 func batch(root: Node3D,mesh: Mesh,transforms: Array[Transform3D],shadow: bool,material: Material=null) -> void:
@@ -774,7 +1119,7 @@ func make_road_sign(root: Node3D,name: String,point: Vector3,yaw: float) -> void
 func apply_weather(index: int) -> void:
 	active_weather=index
 	for facade in facade_shaders:facade.set_shader_parameter("night_amount",1.0 if index==2 else (0.12 if index==1 else 0.0))
-	if is_instance_valid(ground):refresh_night_lights(ground.position)
+	if is_instance_valid(ground):refresh_night_lights(stream_player_pos)
 	for mat in night_materials:mat.emission_energy_multiplier=1.25 if index==2 else (0.15 if index==1 else 0.0)
 
 func set_quality(level: int,pos: Vector3) -> void:
@@ -850,24 +1195,30 @@ func facade_detail(b: Array,p: Vector3,size: Vector3,windows: Array[Transform3D]
 	return count
 
 func refresh_night_lights(pos: Vector3) -> void:
-	for lamp in night_lights:
-		if is_instance_valid(lamp):lamp.queue_free()
-	night_lights.clear()
-	if active_weather!=2:return
+	previous_light_pos=pos
+	var tunnel:=pos.y<-2.0
+	var budget: int=([0,2,3][quality_level] if tunnel else (8 if quality_level==2 else 4))
 	var candidates: Array[Vector3]=[]
-	for chunk in chunks.values():
-		for p in chunk.get_meta("streetlights",[]):
-			if pos.distance_to(p)<90.0:candidates.append(p)
-	candidates.sort_custom(func(a: Vector3,b: Vector3):return a.distance_squared_to(pos)<b.distance_squared_to(pos))
-	for i in range(mini(candidates.size(),8 if quality_level==2 else 4)):
+	if budget>0 and (tunnel or active_weather==2):
+		var key:="tunnel_lights" if tunnel else "streetlights"
+		for chunk in chunks.values():
+			for point in chunk.get_meta(key,[]):
+				if pos.distance_squared_to(point)<(32.0*32.0 if tunnel else 90.0*90.0):candidates.append(point)
+		candidates.sort_custom(func(a: Vector3,b: Vector3):return a.distance_squared_to(pos)<b.distance_squared_to(pos))
+	var count:=mini(candidates.size(),budget)
+	while night_lights.size()<count:
 		var lamp:=OmniLight3D.new()
-		lamp.position=candidates[i]
-		lamp.light_color=Color("ffd5a1")
-		lamp.light_energy=1.8
-		lamp.omni_range=16.0
 		lamp.shadow_enabled=false
 		add_child(lamp)
 		night_lights.append(lamp)
+	for index in range(night_lights.size()):
+		var lamp:=night_lights[index]
+		lamp.visible=index<count
+		if not lamp.visible:continue
+		lamp.position=candidates[index]
+		lamp.light_color=Color("ffe8c6" if tunnel else "ffd5a1")
+		lamp.light_energy=1.35 if tunnel else 1.8
+		lamp.omni_range=12.0 if tunnel else 16.0
 
 func build_transit(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 	var decks: Array[Transform3D]=[]
@@ -963,13 +1314,26 @@ func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transfor
 				landscaped_trees+=1
 
 # Street furniture only at source-tagged crossings/signals. Shape and pole placement are illustrative.
+func update_signals(seconds: float) -> void:
+	var first:=Signals.lamp(0,seconds)
+	var second:=Signals.lamp(1,seconds)
+	var state:=int(first)*3+int(second)
+	if state==displayed_signal_phase:return
+	displayed_signal_phase=state
+	for axis in range(2):
+		var active:=first if axis==0 else second
+		for lamp in range(3):
+			var material: StandardMaterial3D=signal_materials[axis][lamp]
+			material.emission_energy_multiplier=1.0 if lamp==active else 0.0
+
 func build_street_details(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 	var stripes: Array[Transform3D]=[]
 	var poles: Array[Transform3D]=[]
 	var housings: Array[Transform3D]=[]
-	var red: Array[Transform3D]=[]
-	var amber: Array[Transform3D]=[]
-	var green: Array[Transform3D]=[]
+	var lights: Array[Array]=[]
+	for i in range(6):
+		var transforms: Array[Transform3D]=[]
+		lights.append(transforms)
 	for record in data.get("street_nodes",[]):
 		var q:=Vector2(float(record[0]),float(record[1]))
 		if q.distance_to(Vector2(origin.x,origin.z))>420.0:continue
@@ -1003,22 +1367,24 @@ func build_street_details(root: Node3D,data: Dictionary,origin: Vector3) -> void
 				stripes.append(Transform3D(basis*Basis.from_scale(Vector3(width/float(count)*0.53,0.009,2.7)),center+lateral*off+Vector3(0,0.042,0)))
 			street_detail_count+=1
 		if kind=="traffic_signals" or crossing=="traffic_signals":
+			var signal_axis:=Signals.approach_axis(dir)
 			for side in [-1.0,1.0]:
 				var at:=center+lateral*float(side)*(width*0.5+0.8)
 				poles.append(Transform3D(Basis.from_scale(Vector3(0.12,3.8,0.12)),at+Vector3(0,1.9,0)))
 				var facing:=Basis(Vector3.UP,atan2(dir.x,dir.y)+(PI if side<0 else 0.0))
 				housings.append(Transform3D(facing*Basis.from_scale(Vector3(0.29,0.88,0.21)),at+Vector3(0,3.6,0)))
 				var forward:=facing*Vector3(0,0,-0.12)
-				red.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.86,0)+forward))
-				amber.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.6,0)+forward))
-				green.append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.34,0)+forward))
+				lights[signal_axis*3].append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.86,0)+forward))
+				lights[signal_axis*3+1].append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.6,0)+forward))
+				lights[signal_axis*3+2].append(Transform3D(facing*Basis.from_scale(Vector3(0.19,0.19,0.055)),at+Vector3(0,3.34,0)+forward))
 			street_detail_count+=1
 	batch(root,crossing_material,stripes,false)
 	batch(root,metal_mesh,poles,true)
 	batch(root,signal_housing,housings,true)
-	batch(root,signal_red,red,false)
-	batch(root,signal_amber,amber,false)
-	batch(root,signal_green,green,false)
+	var lamps := [signal_red,signal_amber,signal_green]
+	for axis in range(2):
+		for lamp in range(3):
+			batch(root,lamps[lamp],lights[axis*3+lamp],false,signal_materials[axis][lamp])
 
 # Align generic retail props to a footprint edge facing a nearby real road.
 # No claim that an untagged building is an actual shop.
@@ -1257,26 +1623,41 @@ func refresh_tree_lod(pos: Vector3) -> void:
 			tree_lod_groups.remove_at(i)
 		else:set_tree_lod(cell,pos)
 
-# Source-tagged roof shape only; roof heights are estimated inside total height.
-# Limit sloping geometry to near-rectangular footprints to avoid overshooting walls.
-func roof_style(b: Array,ring: PackedVector2Array) -> int:
-	if b.size()<=11 or ring.size()!=4:return 0
-	var tag:=String(b[11])
-	if tag not in ["gabled","hipped","pyramidal"]:return 0
+# Preserve surveyed roof types. Illustrative slopes are limited to inferred
+# detached houses and warehouses with compatible footprints.
+func candidate_roof_style(b: Array,p: Vector2) -> int:
+	var tag:=String(b[11]) if b.size()>11 else ""
+	match tag:
+		"gabled":return 1
+		"hipped":return 2
+		"pyramidal":return 3
+	if tag!="" or quality_level==0 or (b.size()>9 and bool(b[9])):return 0
+	var kind:=String(b[7]) if b.size()>7 else ""
+	var seed:=posmod(floori(p.x*3.0)+floori(p.y*7.0),11)
+	if kind in ["warehouse","industrial"] and seed<7:return 1
+	if kind in ["house","detached","semidetached_house","residential"] and float(b[4])<11.0 and seed<4:
+		return 2 if seed%2==0 else 1
+	return 0
+
+func roof_style(b: Array,ring: PackedVector2Array,p := Vector2.ZERO) -> int:
+	if ring.size()!=4:return 0
+	var style:=candidate_roof_style(b,p)
+	if style==0:return 0
 	for i in range(4):
 		var a:=(ring[(i+1)%4]-ring[i]).normalized()
 		var c:=(ring[(i+3)%4]-ring[i]).normalized()
 		if absf(a.dot(c))>0.16:return 0
-	return 1 if tag=="gabled" else (2 if tag=="hipped" else 3)
+	return style
 
 func has_pitched_roof(b: Array,p: Vector3) -> bool:
-	if b.size()<=11 or String(b[11]) not in ["gabled","hipped","pyramidal"]:return false
+	var point:=Vector2(p.x,p.z)
+	if candidate_roof_style(b,point)==0 or b.size()<7:return false
 	var ring:=PackedVector2Array()
 	for raw in b[6]:
 		var v:=Vector2(float(raw[0])+p.x,float(raw[1])+p.z)
 		if ring.is_empty() or v.distance_to(ring[-1])>0.08:ring.append(v)
 	if ring.size()>2 and ring[0].distance_to(ring[-1])<0.08:ring.remove_at(ring.size()-1)
-	return roof_style(b,ring)!=0
+	return roof_style(b,ring,point)!=0
 
 func roof_triangle(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3) -> void:
 	var normal:=(c-a).cross(b-a).normalized()

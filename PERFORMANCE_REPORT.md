@@ -1,0 +1,30 @@
+# Performance report
+No Android FPS, thermal, memory or battery measurements collected. No 30/60 FPS achievement claimed.
+Proposed low-end reference: Samsung Galaxy A03 (3 GB RAM); device availability unconfirmed. Run Smooth for 20 minutes through dense traffic, markets and streaming boundaries. Record average/p95/p99 frame time, slow frames, memory, temperature and battery use; repeat Balanced/High on a capable device. Desktop headless duration is not rendering performance.
+
+2026-12-14: Strict preset regression asserts Smooth render scale <=0.58, no shadows/MSAA/detailed AI cars, active traffic <=6 and pedestrians <=6. These are configuration budgets, not achieved FPS. Desktop screenshots use Mesa llvmpipe; observed HUD FPS is unsuitable for Android extrapolation. Four-cycle audio lifecycle and 36 wall impacts pass on Godot 4.4.1.
+
+## Nearest-road CPU benchmark
+Godot 4.4.1 Linux headless, 104,444 routable nodes, seed 350064, 1,000 queries near sampled nodes. All indexed results matched exhaustive search. Separate run after regression completion: indexed mean 44.999 microseconds / p95 102; exhaustive mean 2973.047 microseconds / p95 4042. About 66x lower mean lookup time in this workload. Single software-host microbenchmark, not Android FPS, thermal performance or a universal speedup. Reproduce with tools/benchmark_navigation.gd. Raw output /workspace/navigation-benchmark-final.log.
+
+## Sprint II traffic CPU microbenchmark
+Linux headless Godot 4.4.1, fixed Delhi spawn, 600 warmup ticks then 12,000 traffic ticks per density and software rendering excluded. Retained identical spawns and avoidance-block totals (36/2048 at six; 54/11826 at twenty).
+- Six cars: 80.10 to 72.22 µs mean per tick, p95 200-tick block averages 99.93 to 90.88 µs.
+- Twenty cars: 446.52 to 382.01 µs mean, p95 block averages 525.46 to 445.20 µs.
+- Reproduce with tools/benchmark_traffic.gd. Raw runs /workspace/bharat-traffic-{before,after}.log. These are single Linux CPU samples; physical Android performance remains unmeasured.
+
+## Sprint III rendering budget
+District patterns use an existing wall batch and one material texture lookup per fragment in the facade shader (previously two). Stepped buildings are capped at 24 per NCR chunk above Smooth. Classic additions reuse existing material batches. These changes were rendered on Linux and are not handset frame-time or memory measurements.
+
+The grade builder now reuses the exact nearest-node index. On Linux headless Godot 4.4.1, 16 alternating builds per mode produced identical corridor geometry and heights. Median grade-build time was 253.59 ms with exhaustive queries and 64.06 ms with the index. The benchmark includes scanning source strips but excludes asset parsing and rendering. Reproduce with tools/benchmark_navigation.gd followed by -- --grades. Raw output /workspace/bharat-s3-benchmark-grades-final.log.
+
+## Sprint IV level-aware lookups
+Linux headless Godot 4.4.1, 2,650 seeded surface and tunnel queries around both Sikandarpur chains. The fast path returned identical node IDs to the local level scan. Median time declined from 84 to 19 µs and p95 from 131 to 69 µs in the controlled run. Reproduce with godot --headless --path . --script res://tools/benchmark_road_levels.gd. This measures CPU query cost on the Cloud Linux instance. Mobile frame time, thermals and sustained FPS are pending.
+
+### Sprint V handset logging
+Settings offers an optional 20-minute run alongside the 15-second check. The game samples wall-clock frame intervals while driving and records mean FPS, p95 and p99 frame time, slow frames, peak draw and primitive counts, streaming metrics, and once-per-second peaks of active traffic, resident chunks and Godot static memory. Static memory is the engine monitor and can depend on the build configuration. It does not measure Android process RSS. The summary is written to user://performance_report.json. Telemetry remains inactive by default. No physical Android results collected.
+
+## Sprint VI map projection
+Recovered the Sprint V route projection work. In a Godot 4.4.1 Linux headless benchmark over 475 Delhi map segments, visible endpoints agree within 0.002 pixels and median projection time fell from 256.62 to 217.92 µs. Run tools/benchmark_map_projection.gd. This measures CPU projection only. Three new GLBs total about 52 KiB on disk. Vehicle exteriors remain at up to six material surfaces. Device frame rates remain unmeasured.
+
+The Sprint VI rerun matched projected endpoints and measured 353.80 to 300.87 µs median per 475-strip workload, approximately 15% lower in the measured Linux runs under local workload. Absolute timing varies with host load. The follow-up retains no cockpit allocations before first opening the view, renders static garage previews once or on resize, and caps shadow-free tunnel lighting at zero, two and three lights by graphics preset.

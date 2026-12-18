@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35, chatgpt-v35]
 permissions:
   contents: read
 jobs:
@@ -82,13 +82,23 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           SETTINGS
+      - name: Install software Vulkan driver for editor capability checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -n "$driver"
+          echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$driver" >> "$GITHUB_ENV"
       - name: Import and smoke test
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --editor --path . --import 2>&1 | tee import.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' import.log; then exit 1; fi
-          godot --headless --path . --quit-after 120 2>&1 | tee smoke.log
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --audio-driver Dummy --editor --path . --import 2>&1 | tee import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|^ERROR:' import.log; then exit 1; fi
+          godot --headless --path . --script res://scripts/test_smoke.gd 2>&1 | tee smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' smoke.log; then exit 1; fi
       - name: Verify manual and automatic drivetrain
         shell: bash
@@ -123,6 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --path . --script res://scripts/test_atlas.gd 2>&1 | tee atlas-test.log
+          grep -F "PASS: indexed nearest-road queries match exhaustive graph search" atlas-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' atlas-test.log; then exit 1; fi
       - name: Validate real-world visual scene
         shell: bash
@@ -148,9 +159,33 @@ jobs:
           grep -F "PASS: reverse recovery after collision" realism-test.log
           grep -F "PASS: bounded traffic travel" realism-test.log
           grep -F "PASS: map viewport segment clipping" realism-test.log
+          grep -F "PASS: route fit aspect ratios and invalid zoom guard" realism-test.log
           grep -F "PASS: batched terrain and tagged roof geometry" realism-test.log
           grep -F "PASS: bounded street frontage materials" realism-test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' realism-test.log; then exit 1; fi
+      - name: Strict isolated regression suite
+        run: python3 tools/validate.py --godot godot --logs validation-logs --timeout 300
+      - name: Verify original shop sign shader
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 45s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_signs.gd 2>&1 | tee sign-preview.log
+          test -s shop-sign-preview.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sign-preview.log; then exit 1; fi
+      - name: Isolate autonomous development installation
+        if: github.ref_name == 'autonomous-v35' || github.ref_name == 'chatgpt-v35'
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          p = Path('export_presets.cfg')
+          text = p.read_text().replace('org.bharatdrive.prototype', 'org.bharatdrive.candidate')
+          text = text.replace('package/name="Bharat Drive"', 'package/name="Bharat Drive Dev"')
+          text = text.replace('version/code=27', 'version/code=' + str(1000 + int(os.environ['GITHUB_RUN_NUMBER'])))
+          text = text.replace('version/name="0.27.0"', 'version/name="0.27-dev.' + os.environ['GITHUB_RUN_NUMBER'] + '"')
+          p.write_text(text)
+          PYTHON
       - name: Export debug APK
         shell: bash
         run: |
@@ -163,7 +198,7 @@ jobs:
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BharatDrive-Android-v0.27
+          name: BharatDrive-Android-${{ github.ref_name }}-${{ github.run_number }}
           path: build/BharatDrive.apk
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
@@ -187,10 +222,63 @@ jobs:
           test -s atlas-map-local.png && test -s atlas-map-full.png
           test -s atlas-graphics-day.png && test -s atlas-graphics-car.png && test -s atlas-graphics-offroad.png && test -s atlas-graphics-wedge.png && test -s atlas-graphics-sunset.png
           if grep -E "SHADER ERROR|Shader compilation failed|SCRIPT ERROR" atlas-preview.log; then exit 1; fi
+      - name: Render NCR junction inspection
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/junction-preview-data"
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_junction.gd 2>&1 | tee junction-preview.log
+          test -s atlas-junction.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' junction-preview.log; then exit 1; fi
+      - name: Render flyover crossing and driving view
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/flyover-preview-data"
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_flyover.gd 2>&1 | tee flyover-preview.log
+          test -s atlas-flyover-crossing.png && test -s atlas-flyover-deck.png && test -s atlas-city-auto.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' flyover-preview.log; then exit 1; fi
+      - name: Render Classic district comparison
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/classic-preview-data"
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_classic_districts.gd 2>&1 | tee classic-preview.log
+          test -s classic-market.png && test -s classic-office.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' classic-preview.log; then exit 1; fi
+      - name: Render Sprint V carriageway and district views
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/sprint5-preview-data"
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_sprint5.gd 2>&1 | tee sprint5-preview.log
+          test -s atlas-s5-road-delhi.png && test -s atlas-s5-road-gurugram.png && test -s atlas-s5-delhi-district.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sprint5-preview.log; then exit 1; fi
+      - name: Render Sprint VI carriageway, fleet and cockpit views
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/sprint6-preview-data"
+          timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_sprint6.gd 2>&1 | tee sprint6-preview.log
+          test -s atlas-s6-nagpal.png && test -s atlas-s6-compact.png && test -s atlas-s6-metro.png && test -s atlas-s6-terrain.png && test -s atlas-s6-cockpit.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sprint6-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
           path: |
+            classic-market.png
+            classic-office.png
+            shop-sign-preview.png
             menu-preview.png
             drive-preview.png
             garage-preview.png
@@ -198,6 +286,7 @@ jobs:
             atlas-*.png
           if-no-files-found: ignore
       - name: Export experimental Vulkan Mobile edition
+        id: vulkan_export
         continue-on-error: true
         shell: bash
         run: |
@@ -206,13 +295,23 @@ jobs:
           cp export_presets.cfg /tmp/bd-original-export.cfg
           trap 'cp /tmp/bd-original-project.godot project.godot; cp /tmp/bd-original-export.cfg export_presets.cfg' EXIT
           sed -i 's/GL Compatibility/Mobile/g; s/="gl_compatibility"/="mobile"/g' project.godot
-          sed -i 's/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
+          sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
           godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
           test -s build/BharatDrive-Mobile.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive-Mobile.apk
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          python3 tools/normalize_vulkan_manifest.py build/BharatDrive-Mobile.apk "$RUNNER_TEMP/vulkan-unsigned.apk"
+          "$build_tools/zipalign" -P 16 -f 4 "$RUNNER_TEMP/vulkan-unsigned.apk" "$RUNNER_TEMP/vulkan-aligned.apk"
+          "$build_tools/apksigner" sign --ks "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+            --ks-key-alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
+            --ks-pass env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD --key-pass env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD \
+            --out build/BharatDrive-Mobile.apk "$RUNNER_TEMP/vulkan-aligned.apk"
+          "$build_tools/apksigner" verify --verbose build/BharatDrive-Mobile.apk
+          "$build_tools/aapt" dump badging build/BharatDrive-Mobile.apk > apk-mobile-info.txt
+          sed -n '1,15p' apk-mobile-info.txt
       - uses: actions/upload-artifact@v4
+        if: steps.vulkan_export.outcome == 'success'
         with:
-          name: BharatDrive-Mobile-Vulkan-v0.27
+          name: BharatDrive-Mobile-Vulkan-${{ github.ref_name }}-${{ github.run_number }}
           path: build/BharatDrive-Mobile.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
@@ -220,6 +319,8 @@ jobs:
         with:
           name: Build-logs
           path: |
+            validation-logs/*.log
+            sign-preview.log
             import.log
             smoke.log
             drivetrain.log
@@ -229,6 +330,13 @@ jobs:
             preview.log
             atlas-test.log
             atlas-preview.log
+            junction-preview.log
+            flyover-preview.log
+            classic-preview.log
+            sprint5-preview.log
+            sprint6-preview.log
             realism-test.log
             highend-export.log
+            apk-info.txt
+            apk-mobile-info.txt
           if-no-files-found: ignore

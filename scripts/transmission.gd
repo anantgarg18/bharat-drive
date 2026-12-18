@@ -8,6 +8,8 @@ var reverse_selected := false
 var speed_factor := 1.0
 var gear := 1
 var rpm := 900.0
+const REVERSE_HOLD_SECONDS := 0.22
+var reverse_hold := 0.0
 
 func choose_gear(speed: float) -> int:
 	var kmh := maxf(speed, 0.0) * 3.6 / speed_factor
@@ -18,6 +20,7 @@ func choose_gear(speed: float) -> int:
 
 func toggle(speed: float) -> void:
 	automatic = not automatic
+	reverse_hold = 0.0
 	reverse_selected=speed < -0.5
 	gear = -1 if speed < -0.5 else choose_gear(speed)
 
@@ -30,11 +33,9 @@ func select_direction(speed: float) -> bool:
 func shift(direction: int, speed: float) -> void:
 	if automatic:
 		return
-	var next := clampi(gear + direction, -1, 6)
-	if next == -1 and speed > 0.5:
-		next = 0
-	if next > 0 and speed < -0.5:
-		next = 0
+	var next := clampi(gear + signi(direction), -1, 6)
+	if (next == -1 and speed > 0.25) or (next > 0 and speed < -0.25):
+		return
 	gear = next
 
 func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
@@ -48,27 +49,33 @@ func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 		else:
 			v=move_toward(v,0.0,1.0*dt)
 	elif automatic:
-		if v < -0.15:
-			gear = -1
+		if brake and not gas and not explicit_direction:
+			if v > 0.0:
+				reverse_hold = 0.0
+				v = move_toward(v, 0.0, 18.0 * dt)
+			elif v < 0.0 or reverse_hold >= REVERSE_HOLD_SECONDS:
+				v = move_toward(v, -9.0, 4.0 * dt)
+			else:
+				reverse_hold += dt
 		else:
-			gear = choose_gear(v)
-		if brake and not gas and v <= 0.05 and not explicit_direction:
-			gear = -1
-			v = move_toward(v, -9.0, 4.0 * dt)
-		elif brake:
-			v = move_toward(v, 0.0, 18.0 * dt)
-		elif gas and v < -0.05:
-			v = move_toward(v, 0.0, 12.0 * dt)
-		elif gas:
-			var cap := LIMITS[gear - 1] * speed_factor / 3.6
-			v = move_toward(v, cap, PULL[gear - 1] * (0.55+0.45*speed_factor) * dt)
-		else:
-			v = move_toward(v, 0.0, (0.8 + absf(v) * 0.014) * dt)
+			reverse_hold = 0.0
+			if brake:
+				v = move_toward(v, 0.0, 18.0 * dt)
+			elif gas and v < 0.0:
+				v = move_toward(v, 0.0, 12.0 * dt)
+			elif gas:
+				var forward_gear := choose_gear(v)
+				var cap := LIMITS[forward_gear - 1] * speed_factor / 3.6
+				v = move_toward(v, cap, PULL[forward_gear - 1] * (0.55+0.45*speed_factor) * dt)
+			else:
+				v = move_toward(v, 0.0, (0.8 + absf(v) * 0.014) * dt)
+		reverse_selected = v < 0.0
+		gear = -1 if reverse_selected else choose_gear(v)
 	else:
 		if brake:
 			v = move_toward(v, 0.0, 18.0 * dt)
 		elif gas and gear == -1:
-			v = move_toward(v, -9.0, 4.0 * dt)
+			v = move_toward(v, 0.0, 12.0 * dt) if v > 0.0 else move_toward(v, -9.0, 4.0 * dt)
 		elif gas and gear > 0:
 			var cap := LIMITS[gear - 1] * speed_factor / 3.6
 			if v < 0.0:
@@ -78,7 +85,8 @@ func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 			else:
 				v = move_toward(v, cap, 3.0 * dt)
 		else:
-			v = move_toward(v, 0.0, (0.8 + absf(v) * 0.014) * dt)
+			var drag := 0.35 if gear == 0 else 0.8 + absf(v) * 0.014 + 1.0 / maxf(1.0, absf(gear))
+			v = move_toward(v, 0.0, drag * dt)
 	v = clampf(v, -9.0, TOP_SPEED*speed_factor)
 	var target_rpm := 900.0
 	if gear > 0:

@@ -1,0 +1,2 @@
+# Bharat Drive engineering instructions
+Continue existing development; never rewrite history or merge production without approval. Zero expenditure, offline gameplay, preserve licensed attribution and stable artifacts. Read PROGRESS.md first. CI uses Godot 4.4.1. Generate assets using existing tools before full validation. Run python3 tools/validate.py; do not suppress failures. Keep device measurements separate from desktop/headless tests. Never claim v0.35 readiness until acceptance is demonstrated.

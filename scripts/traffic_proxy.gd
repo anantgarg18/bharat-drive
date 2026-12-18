@@ -43,19 +43,7 @@ static func make(index: int,paint: Color) -> MeshInstance3D:
 				inst.position=Vector3(x*(w-0.025+float(j)*radius*0.35),radius,z)
 				inst.material_override=black if j==0 else metal
 				staging.add_child(inst)
-	var combined:=ArrayMesh.new()
-	for material in [body,glass,black,metal,red,white]:
-		var surface:=SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var used:=false
-		for raw in staging.get_children():
-			var node:=raw as MeshInstance3D
-			if node==null or node.material_override!=material:continue
-			surface.append_from(node.mesh,0,node.transform)
-			used=true
-		if used:
-			surface.set_material(material)
-			surface.commit(combined)
+	var combined:=Art.batch_meshes(staging,[body,glass,black,metal,red,white])
 	staging.free()
 	var result:=MeshInstance3D.new()
 	result.name="TrafficLOD"

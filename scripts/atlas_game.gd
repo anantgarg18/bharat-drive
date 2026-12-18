@@ -1,4 +1,5 @@
 extends Node3D
+const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Atlas = preload("res://scripts/atlas_data.gd")
 const World = preload("res://scripts/atlas_world.gd")
 const Driver = preload("res://scripts/driver.gd")
@@ -12,6 +13,11 @@ var environment: Environment
 var weather:=0
 var traffic_level:=1
 var route_target:=Vector2.ZERO
+var route_target_height:=0.0
+const AUDIO_LEVELS: Array[float] = [1.0,0.45,0.0]
+var engine_volume:=0
+var horn_volume:=0
+
 var reroute_elapsed:=0.0
 var cockpit_visible:=false
 var photo_mode:=false
@@ -22,6 +28,7 @@ var world: World
 var screen: Screen
 var camera: Camera3D
 var route := PackedVector2Array()
+var route_revision:=0
 var cursor := 0
 var dest_name := ""
 var camera_mode := 0
@@ -43,6 +50,10 @@ var frame_stats_elapsed:=0.0
 var last_draw_calls:=0
 var last_triangles:=0
 var benchmark_active:=false
+var benchmark_duration:=15.0
+var benchmark_peak_memory:=0
+var benchmark_peak_traffic:=0
+var benchmark_peak_chunks:=0
 var benchmark_last_usec:=0
 var pedestrian_budget:=12
 var mirror_elapsed:=0.0
@@ -64,6 +75,7 @@ const PROFILE:="user://real_ncr_profile.cfg"
 var profile_ready:=false
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	Engine.max_fps = target_fps
 	loaded = atlas.load_map()
 	var layer := CanvasLayer.new()
@@ -104,17 +116,17 @@ func _ready() -> void:
 		add_child(world)
 		car = Driver.new()
 		car.world_limit = 20000.0
+		car.road_support = atlas.grades.sample
 		car.save_path = "user://atlas_drive_v5.json"
 		add_child(car)
 		car.select_vehicle(2,0)
-		car.transmission.explicit_direction=true
 		var hits := atlas.search("Malviya Nagar Metro Station")
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))
 		var spawn:=atlas.road_spawn(start,650.0,true)
-		var near: Vector2=spawn["position"]
-		car.rotation.y=float(spawn["yaw"])
-		car.position=Vector3(near.x,0.05,near.y)
+		var near: Vector2=spawn.get("position",start)
+		car.rotation.y=float(spawn.get("yaw",0.0))
+		car.position=Vector3(near.x,0.05+float(spawn.get("height",0.0)),near.y)
 		var cfg:=ConfigFile.new()
 		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args() and not "--graphics-preview" in OS.get_cmdline_user_args()
 		if saved:
@@ -122,7 +134,7 @@ func _ready() -> void:
 			car.restore()
 			var restored:=Vector2(car.position.x,car.position.z)
 			if atlas.nearest(restored).distance_to(restored)>120.0:
-				car.position=Vector3(near.x,0.05,near.y)
+				car.position=Vector3(near.x,0.05+float(spawn.get("height",0.0)),near.y)
 			trip_km=maxf(0.0,float(cfg.get_value("drive","trip",0.0)))
 		traffic=LocalTraffic.new()
 		traffic.atlas=atlas
@@ -147,6 +159,10 @@ func _ready() -> void:
 			target_fps=60 if int(cfg.get_value("drive","fps",30))==60 else 30
 			Engine.max_fps=target_fps
 			adaptive_graphics=bool(cfg.get_value("drive","adaptive",true))
+			engine_volume=clampi(int(cfg.get_value("drive","engine_volume",0)),0,AUDIO_LEVELS.size()-1)
+			horn_volume=clampi(int(cfg.get_value("drive","horn_volume",0)),0,AUDIO_LEVELS.size()-1)
+			apply_audio_settings()
+
 			weather=posmod(int(cfg.get_value("drive","weather",0))-1,4)
 			cycle_weather()
 			traffic_level=clampi(int(cfg.get_value("drive","traffic",1)),0,3)
@@ -154,11 +170,12 @@ func _ready() -> void:
 			quality=posmod(int(cfg.get_value("drive","quality",1))-1,3)
 			toggle_quality()
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
-			car.set_cockpit(camera_mode in [1,2])
+			car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
-				route=atlas.route(Vector2(car.position.x,car.position.z),route_target)
+				route_target_height=clampf(float(cfg.get_value("drive","destination_height",0.0)),-6.0,6.0)
+				route=atlas.route(Vector2(car.position.x,car.position.z),route_target,car.position.y-0.05,route_target_height)
 				if not route.is_empty():
 						dest_name=str(cfg.get_value("drive","name","Saved destination"))
 						prepare_route()
@@ -174,8 +191,12 @@ func _ready() -> void:
 	elif "--graphics-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture_graphics")
 
-func start_benchmark() -> void:
+func start_benchmark(duration: float=15.0) -> void:
 	benchmark_active=true
+	benchmark_duration=clampf(duration,15.0,1200.0)
+	benchmark_peak_memory=0
+	benchmark_peak_traffic=0
+	benchmark_peak_chunks=0
 	benchmark_elapsed=0.0
 	benchmark_last_usec=0
 	benchmark_frames.clear()
@@ -197,19 +218,31 @@ func _process(_delta: float) -> void:
 	# Wall-clock intervals include stalls which a capped engine delta can hide.
 	var seconds:=float(now-benchmark_last_usec)/1000000.0
 	benchmark_last_usec=now
+	var old_second:=int(benchmark_elapsed)
 	benchmark_elapsed+=seconds
+	if int(benchmark_elapsed)!=old_second:
+		benchmark_peak_memory=maxi(benchmark_peak_memory,int(Performance.get_monitor(Performance.MEMORY_STATIC)))
+		benchmark_peak_chunks=maxi(benchmark_peak_chunks,world.chunks.size())
+		var visible_traffic:=0
+		for npc in traffic.cars:
+			if npc.visible:visible_traffic+=1
+		benchmark_peak_traffic=maxi(benchmark_peak_traffic,visible_traffic)
 	benchmark_frames.append(seconds*1000.0)
 	benchmark_peak_draws=maxi(benchmark_peak_draws,last_draw_calls)
 	benchmark_peak_primitives=maxi(benchmark_peak_primitives,last_triangles)
-	if benchmark_elapsed>=15.0:
+	if benchmark_elapsed>=benchmark_duration:
 		benchmark_active=false
 		benchmark_result=summarize_frames(benchmark_frames)
-		benchmark_result["profile"]=["Smooth","Balanced","Ultra"][quality]
+		benchmark_result["profile"]=["Smooth","Balanced","High"][quality]
 		benchmark_result["renderer"]=RenderingServer.get_current_rendering_method()
 		benchmark_result["target_fps"]=target_fps
 		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
 		benchmark_result["peak_primitives"]=benchmark_peak_primitives
 		benchmark_result["final_scale"]=live_scale
+		benchmark_result["duration_seconds"]=benchmark_elapsed
+		benchmark_result["peak_godot_static_bytes"]=benchmark_peak_memory
+		benchmark_result["peak_active_traffic"]=benchmark_peak_traffic
+		benchmark_result["peak_resident_chunks"]=benchmark_peak_chunks
 		benchmark_result["stream_peak_ms"]=world.stream_peak_ms
 		benchmark_result["stream_mean_ms"]=(world.stream_total_ms-benchmark_start_total_ms)/maxi(1,world.stream_count-benchmark_start_chunks)
 		benchmark_result["stream_chunks"]=world.stream_count-benchmark_start_chunks
@@ -220,7 +253,7 @@ func _process(_delta: float) -> void:
 		print("DEVICE PERFORMANCE REPORT ",benchmark_result)
 
 func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
-	if samples.is_empty():return {"mean_fps":0.0,"p95_ms":0.0,"hitches":0,"frames":0}
+	if samples.is_empty():return {"mean_fps":0.0,"p95_ms":0.0,"p99_ms":0.0,"hitches":0,"frames":0}
 	var ordered:=samples.duplicate()
 	ordered.sort()
 	var total:=0.0
@@ -228,7 +261,7 @@ func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
 	for ms in ordered:
 		total+=ms
 		if ms>=50.0:hitches+=1
-	return {"mean_fps":1000.0*float(ordered.size())/maxf(1.0,total),"p95_ms":ordered[clampi(ceili(float(ordered.size())*0.95)-1,0,ordered.size()-1)],"hitches":hitches,"frames":ordered.size()}
+	return {"mean_fps":1000.0*float(ordered.size())/maxf(1.0,total),"p95_ms":ordered[clampi(ceili(float(ordered.size())*0.95)-1,0,ordered.size()-1)],"p99_ms":ordered[clampi(ceili(float(ordered.size())*0.99)-1,0,ordered.size()-1)],"hitches":hitches,"frames":ordered.size()}
 
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
@@ -241,6 +274,7 @@ func _physics_process(delta: float) -> void:
 		save_profile()
 	world.update_around(car.position,false,car.velocity)
 	traffic.tick(delta)
+	world.update_signals(traffic.signal_time)
 	pedestrians.density=pedestrian_budget
 	pedestrians.tick(delta)
 	update_performance(delta)
@@ -254,7 +288,7 @@ func _physics_process(delta: float) -> void:
 				reroute_elapsed=0.0
 				var previous:=route[maxi(0,cursor-1)]
 				if Geometry2D.get_closest_point_to_segment(pos,previous,route[cursor]).distance_to(pos)>60.0:
-					var new_path:=atlas.route(pos,route_target)
+					var new_path:=atlas.route(pos,route_target,car.position.y-0.05,route_target_height)
 					if not new_path.is_empty():
 						route=new_path
 						cursor=0
@@ -277,6 +311,8 @@ func _physics_process(delta: float) -> void:
 func advance_route(pos: Vector2) -> void:
 	# Do not skip a succession of closely-spaced turns within a 25 m radius.
 	while cursor<route.size():
+		if atlas.grades.contains_point(route[cursor]) and absf(float(atlas.grades.heights.get(route[cursor],0.0))-(car.position.y-0.05))>2.0:
+			break
 		if pos.distance_to(route[cursor])<=7.0:
 			cursor+=1
 			continue
@@ -292,19 +328,26 @@ func advance_route(pos: Vector2) -> void:
 		break
 
 func set_destination(p: Array) -> void:
-	if not loaded:return
+	if not loaded or p.size()<3:return
 	var start := Vector2(car.position.x,car.position.z)
 	var target := Vector2(float(p[1]),float(p[2]))
+	if not target.is_finite():return
 	route_target=target
-	route = atlas.route(start,target)
+	route_target_height=0.0
+	if atlas.grades.corridors.has(p[0]) or p[0]==atlas.grades.UNDERPASS:
+		var reference:= -6.0 if p[0]==atlas.grades.UNDERPASS else 6.0
+		var elevation: float=atlas.grades.sample(target,reference,6.0)
+		if is_finite(elevation):route_target_height=elevation
+	route = atlas.route(start,target,car.position.y-0.05,route_target_height)
 	cursor = 0
 	prepare_route()
-	dest_name = str(p[0])
+	dest_name = "" if route.is_empty() else str(p[0])
 	screen.notice = "No connected road route in this extract" if route.is_empty() else "Route set: "+dest_name
 	if route.is_empty():screen.close_panel()
 	else:screen.open_route_map()
 
 func prepare_route() -> void:
+	route_revision+=1
 	route_suffix.resize(route.size())
 	var distance:=0.0
 	for i in range(route.size()-1,-1,-1):
@@ -371,10 +414,11 @@ func update_mirror() -> void:
 func update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[car.model]
 	var offset := Vector3(0,dimensions.y+1.65,dimensions.z+2.15)
-	if camera_mode==1:offset=Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
+	if camera_mode==1:offset=car.cabin.eye if is_instance_valid(car.cabin) else Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
 	elif camera_mode==2:offset=Vector3(0,dimensions.y*0.70,-dimensions.z*0.48)
 	elif camera_mode==3:offset=Vector3(dimensions.z*1.1,dimensions.y+1.8,dimensions.z*0.7)
-	var desired:=car.global_transform*offset
+	var camera_frame: Transform3D=car.cabin.global_transform if camera_mode==1 and is_instance_valid(car.cabin) else car.global_transform
+	var desired:=camera_frame*offset
 	if camera_mode in [0,3]:
 		var anchor:=car.global_position+Vector3(0,dimensions.y*0.8,0)
 		if camera_mode==3:
@@ -395,7 +439,7 @@ func update_camera(delta: float) -> void:
 	var target:=Vector3(0,dimensions.y*0.60,-9)
 	if camera_mode==1:target=Vector3(offset.x,offset.y,-20)
 	elif camera_mode==3:target=Vector3(0,dimensions.y*0.5,0)
-	camera.look_at(car.global_transform*target,Vector3.UP)
+	camera.look_at(camera_frame*target,Vector3.UP)
 	update_mirror()
 
 func camera_clearance(anchor: Vector3,desired: Vector3) -> Vector3:
@@ -411,7 +455,7 @@ func camera_clearance(anchor: Vector3,desired: Vector3) -> Vector3:
 
 func toggle_camera() -> void:
 	camera_mode = (camera_mode+1)%4
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	update_camera(1.0)
 
 func toggle_photo() -> void:
@@ -424,7 +468,7 @@ func toggle_photo() -> void:
 		car.set_cockpit(false)
 		orbit_photo(0.0)
 	else:
-		car.set_cockpit(camera_mode in [1,2])
+		car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 		update_camera(1.0)
 	update_mirror()
 	screen.queue_redraw()
@@ -467,8 +511,13 @@ func cycle_weather() -> void:
 	(world.earth_road_mesh.material as StandardMaterial3D).albedo_color=Color("86755d") if weather==3 else Color("ab9477")
 
 func spawn_place(p: Array) -> void:
-	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0)
-	car.teleport(spawn["position"],float(spawn["yaw"]))
+	var reference:=-6.0 if p[0]==atlas.grades.UNDERPASS else 0.0
+	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0,false,reference)
+	if spawn.is_empty():
+		screen.notice="No road available on that level"
+		screen.close_panel()
+		return
+	car.teleport(spawn["position"],float(spawn["yaw"]),float(spawn.get("height",0.0)))
 	world.update_around(car.position,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
@@ -480,8 +529,11 @@ func spawn_place(p: Array) -> void:
 	update_camera(1.0)
 
 func reset_to_road() -> void:
-	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0)
-	car.teleport(spawn["position"],float(spawn["yaw"]))
+	var spawn:=atlas.road_spawn(Vector2(car.position.x,car.position.z),150.0,false,car.position.y-car.ROAD_Y)
+	if spawn.is_empty():
+		screen.notice="No recovery road on this level"
+		return
+	car.teleport(spawn["position"],float(spawn["yaw"]),float(spawn.get("height",0.0)))
 	world.update_around(car.position,true)
 	traffic.reset_nearby()
 	pedestrians.reset_nearby()
@@ -489,7 +541,7 @@ func reset_to_road() -> void:
 
 func choose_vehicle(index: int,paint: int) -> void:
 	car.select_vehicle(index,paint)
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	update_camera(1.0)
 
 func toggle_quality() -> void:
@@ -563,6 +615,10 @@ func apply_renderer_features() -> void:
 		environment.glow_intensity=0.30
 	print("RENDER PROFILE ",renderer," quality=",quality)
 
+func apply_audio_settings() -> void:
+	car.sound_gain=AUDIO_LEVELS[engine_volume]
+	car.horn_gain=AUDIO_LEVELS[horn_volume]
+
 func save_profile() -> void:
 	if not profile_ready or not loaded:return
 	if "--atlas-preview" in OS.get_cmdline_user_args() or "--graphics-preview" in OS.get_cmdline_user_args():return
@@ -576,18 +632,39 @@ func save_profile() -> void:
 	cfg.set_value("drive","quality",quality)
 	cfg.set_value("drive","fps",target_fps)
 	cfg.set_value("drive","adaptive",adaptive_graphics)
+	cfg.set_value("drive","engine_volume",engine_volume)
+	cfg.set_value("drive","horn_volume",horn_volume)
 	cfg.set_value("drive","camera",camera_mode)
 	cfg.set_value("drive","destination",route_target)
+	cfg.set_value("drive","destination_height",route_target_height)
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
 	cfg.set_value("drive","name",dest_name)
-	cfg.save(PROFILE)
+	var status:=ProfileStorage.replace_text(PROFILE,cfg.encode_to_text())
+	if status!=OK:push_warning("Could not save NCR profile: "+error_string(status))
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if profile_ready:save_profile()
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if profile_ready:save_profile()
+		await close_game()
 
+var closing := false
+func close_game() -> void:
+	if closing:return
+	closing = true
+	if is_instance_valid(car):car.stop_audio()
+	await get_tree().create_timer(0.15).timeout
+	get_tree().quit()
+
+var changing_scene := false
 func leave() -> void:
-	if loaded:save_profile()
+	if changing_scene or closing:return
+	changing_scene = true
+	if loaded:
+		save_profile()
+		car.stop_audio()
+		await get_tree().create_timer(0.15).timeout
 	get_tree().change_scene_to_file("res://main.tscn")
 
 func capture() -> void:
@@ -680,6 +757,17 @@ func capture_graphics() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("atlas-graphics-gurugram.png")
+	var business_places:=atlas.search("Cyber City")
+	for place in business_places:
+		if String(place[3])!="locality":continue
+		spawn_place(place)
+		await get_tree().physics_frame
+		camera_mode=0
+		update_camera(1.0)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("atlas-graphics-business.png")
+		break
 	for index in [2,11,22]:
 		var source:=preload("res://scripts/vehicle_art.gd").daily_car_path(index)
 		if not ResourceLoader.exists(source):continue
