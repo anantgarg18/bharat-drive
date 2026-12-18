@@ -10,6 +10,7 @@ var transmission := Gearbox.new()
 var collision_shape: BoxShape3D
 var collision_node: CollisionShape3D
 var model := 0
+var smooth_exterior := false
 var paint_index := 0
 var last_impact := 0.0
 var drive_grip := 1.0
@@ -27,6 +28,8 @@ var collision_events:=0
 var last_valid_position:=Vector3(0,ROAD_Y,0)
 var impact_cooldown:=0.0
 var steer_smoothed := 0.0
+var steering_response := 4.5
+var maximum_steer := 0.52
 var engine_audio: AudioStreamPlayer
 var shell: Node3D
 var cabin: Interior
@@ -88,10 +91,7 @@ func _ready() -> void:
 func select_vehicle(index: int, paint: int) -> void:
 	model = clampi(index,0,Catalog.NAMES.size()-1)
 	paint_index = clampi(paint,0,Catalog.PAINTS.size()-1)
-	for child in shell.get_children():
-		shell.remove_child(child)
-		child.queue_free()
-	wheels = Art.fleet(shell,model,Catalog.PAINTS[paint_index])
+	rebuild_shell()
 	var interior_active:=is_instance_valid(cabin) and cabin.visible
 	if is_instance_valid(cabin):
 		remove_child(cabin)
@@ -102,7 +102,6 @@ func select_vehicle(index: int, paint: int) -> void:
 		remove_child(contact_shadow)
 		contact_shadow.queue_free()
 	contact_shadow=Contact.make(self,Catalog.SIZES[model])
-	build_signal_lamps()
 	collision_shape.size = Catalog.SIZES[model]
 	collision_node.position.y = Catalog.SIZES[model].y*0.5+0.025
 	for old_light in lights:
@@ -124,12 +123,29 @@ func select_vehicle(index: int, paint: int) -> void:
 		light.visible = headlight_on
 		lights.append(light)
 	transmission.speed_factor = Catalog.TOPS[model]/300.0
+	var handling:=Catalog.handling(model)
+	transmission.pull_scale=handling.x
+	transmission.brake_scale=handling.y
+	steering_response=4.5*handling.z
+	maximum_steer=handling.w
 	speed = 0.0
 	transmission.gear = 1
 	transmission.reverse_selected=false
 	transmission.reverse_hold=0.0
 	parking_brake=false
 	update_lamps(0.0,false)
+
+func set_smooth_exterior(enabled: bool) -> void:
+	if smooth_exterior==enabled:return
+	smooth_exterior=enabled
+	if model==2:rebuild_shell()
+
+func rebuild_shell() -> void:
+	for child in shell.get_children():
+		shell.remove_child(child)
+		child.queue_free()
+	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model==2 and smooth_exterior))
+	build_signal_lamps()
 
 func lamp_at(point: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
 	var node:=MeshInstance3D.new()
@@ -213,8 +229,8 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
 	if handbrake:
 		speed = move_toward(speed,0.0,24.0*delta)
-	steer_smoothed = move_toward(steer_smoothed,steer,delta*4.5)
-	var steering_angle := steer_smoothed * lerpf(0.52,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
+	steer_smoothed = move_toward(steer_smoothed,steer,delta*steering_response)
+	var steering_angle := steer_smoothed * lerpf(maximum_steer,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
 	var prior_yaw:=rotation.y
 	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip * steering_gain
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*(0.30 if model==9 else 0.075),minf(delta*5.0,1.0))

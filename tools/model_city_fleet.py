@@ -1,10 +1,12 @@
-"""Generate the original low-poly City Compact, Terrain SUV and Metro Mini meshes.
+"""Generate original low-poly Bharat Drive road-car meshes.
 
 Run from the repository root: blender --background --python tools/model_city_fleet.py
 Axes in the table follow the game. Blender uses +Y as vehicle forward.
 """
 from math import copysign, cos, pi, sin
 from pathlib import Path
+
+import sys
 
 import bpy
 
@@ -48,6 +50,7 @@ def sculpt(name, sections, exponent):
 FLEET = {
     "compact": (1.75, 1.55, 3.60, 0.60, -0.18, 0.51, 0.84, 0.37),
     "terrain": (2.10, 1.95, 4.80, 0.66, -0.28, 0.61, 0.87, 0.26),
+    "sedan": (1.92, 1.60, 4.80, 0.59, -0.18, 0.34, 0.62, 0.38),
     "metro": (1.66, 1.50, 3.45, 0.57, -0.25, 0.43, 0.86, 0.43),
 }
 
@@ -75,12 +78,33 @@ def model(name, profile):
     ]], .37)
 
 
+def model_van():
+    # Rounded, high cargo roof, sloped cab glass and a short cab-over bonnet.
+    sculpt("PaintedBody", [
+        (-2.50, .68, .47, 1.15), (-2.42, .85, .38, 1.24),
+        (-2.23, .93, .34, 1.40), (-1.89, .967, .33, 1.52),
+        (-1.42, .97, .33, 1.53), (-.78, .97, .33, 2.26),
+        (-.38, .97, .33, 2.35), (1.87, .97, .33, 2.35),
+        (2.28, .94, .34, 2.31), (2.46, .87, .38, 2.22),
+        (2.50, .73, .45, 2.14),
+    ], .20)
+    sculpt("Glazing", [
+        (-1.92, .73, 1.46, 1.54), (-1.76, .84, 1.46, 1.69),
+        (-1.18, .88, 1.48, 2.13), (-.77, .89, 1.51, 2.15),
+        (-.65, .82, 1.53, 2.13),
+    ], .26)
+
+
 def main():
     out = Path("assets/garage").resolve()
     out.mkdir(parents=True, exist_ok=True)
-    for name, profile in FLEET.items():
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*FLEET, "van"]
+    for name in names:
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        model(name, profile)
+        if name == "van":
+            model_van()
+        else:
+            model(name, FLEET[name])
         bpy.ops.export_scene.gltf(filepath=str(out / f"{name}.glb"),
                                   export_format="GLB", export_materials="NONE")
 

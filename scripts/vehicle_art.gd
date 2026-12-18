@@ -2,6 +2,8 @@ extends RefCounted
 const Catalog = preload("res://scripts/catalog.gd")
 const CITY_SHELLS := {
 	1: preload("res://assets/garage/compact.glb"),
+	2: preload("res://assets/garage/sedan.glb"),
+	8: preload("res://assets/garage/van.glb"),
 	3: preload("res://assets/garage/terrain.glb"),
 	10: preload("res://assets/garage/metro.glb"),
 }
@@ -200,17 +202,10 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 			box(parent,Vector3(side*w,1.51,-1.04),Vector3(0.28,0.15,0.24),body)
 		box(parent,Vector3(0,1.29,l-0.15),Vector3(width*0.94,0.42,0.13),body)
 	elif index==8:
-		loft(parent,[[-l,w*0.75,0.42,1.22],[-l+0.48,w,0.36,1.55],[-l+1.12,w,0.36,height-0.08],[l-0.20,w,0.36,height],[l,w*0.86,0.45,height-0.12]],body)
-		var windshield := box(parent,Vector3(0,1.79,-l+0.80),Vector3(width*0.81,0.75,0.065),glass)
-		windshield.rotation.x = -0.56
-		for side in [-1.0,1.0]:
-			for z in [-0.75,0.44,1.52]:
-				box(parent,Vector3(side*(w+0.02),1.72,z),Vector3(0.04,0.70,0.97),glass)
-			box(parent,Vector3(side*(w+0.02),1.15,0.55),Vector3(0.04,0.055,0.28),trim)
-		box(parent,Vector3(0,1.73,l+0.01),Vector3(width*0.73,0.70,0.05),glass)
+		delivery_van(parent,body,glass,trim,rim,lamp,tail)
 	var wheels: Array[Node3D] = []
 	for side in [-1.0,1.0]:
-		if not compact:
+		if not compact and index!=8:
 			box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
 			box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
 		var zs: Array[float] = [-l*0.64,l*0.64]
@@ -242,20 +237,12 @@ static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Ma
 	var utility:=index==3
 	var hatch:=index==1 or index==10
 	var sill:=0.32 if utility else 0.26
-	var belt:=h*float({1:0.60,3:0.66,10:0.57}.get(index,0.62))
+	var belt:=h*float({1:0.60,2:0.59,3:0.66,10:0.57}.get(index,0.62))
 	var front_roof:=-l*(0.28 if utility else 0.16)
 	var rear_roof:=l*(0.66 if utility else (0.53 if hatch else 0.30))
 	var rear_glass:=l*(0.87 if utility or hatch else 0.60)
 	if CITY_SHELLS.has(index):
-		var source: Node3D=CITY_SHELLS[index].instantiate()
-		for part in source.get_children():
-			if part is MeshInstance3D:
-				var piece:=MeshInstance3D.new()
-				piece.mesh=part.mesh
-				piece.transform=part.transform
-				piece.material_override=glass if part.name=="Glazing" else body
-				staging.add_child(piece)
-		source.free()
+		add_imported_shell(staging,index,body,glass)
 	else:
 		loft(staging,[[-l,w*0.77,sill+0.10,belt*0.80],[-l+0.16,w*0.92,sill,belt*0.95],
 			[-l*0.58,w,sill,belt],[-l*0.10,w*0.96,sill,belt],
@@ -289,6 +276,40 @@ static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Ma
 			box(staging,Vector3(side*w*0.49,h-0.024,rear_roof*0.32),Vector3(0.09,0.12,l*0.86),metal)
 	var exterior:=MeshInstance3D.new()
 	exterior.name="CompactFleetExterior"
+	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,lamp,tail])
+	staging.free()
+	parent.add_child(exterior)
+
+static func add_imported_shell(staging: Node3D,index: int,body: Material,glass: Material) -> void:
+	var source: Node3D=CITY_SHELLS[index].instantiate()
+	for part in source.get_children():
+		if part is MeshInstance3D:
+			var piece:=MeshInstance3D.new()
+			piece.mesh=part.mesh
+			piece.transform=part.transform
+			piece.material_override=glass if part.name=="Glazing" else body
+			staging.add_child(piece)
+	source.free()
+
+static func delivery_van(parent: Node3D,body: Material,glass: Material,trim: Material,metal: Material,lamp: Material,tail: Material) -> void:
+	var staging:=Node3D.new()
+	add_imported_shell(staging,8,body,glass)
+	box(staging,Vector3(0,0.65,-2.45),Vector3(1.60,0.24,0.18),trim)
+	box(staging,Vector3(0,1.04,-2.46),Vector3(0.96,0.15,0.14),trim)
+	box(staging,Vector3(0,0.62,2.49),Vector3(1.64,0.25,0.15),trim)
+	box(staging,Vector3(0,1.30,2.49),Vector3(0.032,1.20,0.016),trim)
+	for side in [-1.0,1.0]:
+		var mirror:=box(staging,Vector3(side*1.02,1.58,-1.41),Vector3(0.24,0.20,0.15),trim)
+		mirror.rotation.y=side*0.18
+		box(staging,Vector3(side*0.77,1.14,-2.42),Vector3(0.30,0.11,0.13),lamp)
+		box(staging,Vector3(side*0.80,1.08,2.45),Vector3(0.105,0.42,0.09),tail)
+		box(staging,Vector3(side*0.962,1.74,-0.92),Vector3(0.022,0.32,0.50),glass)
+		box(staging,Vector3(side*0.963,0.89,0.89),Vector3(0.042,0.11,2.55),trim)
+		box(staging,Vector3(side*0.975,1.37,-0.65),Vector3(0.039,0.044,0.15),trim)
+		box(staging,Vector3(side*0.975,1.37,0.41),Vector3(0.039,0.044,0.15),trim)
+		box(staging,Vector3(side*0.19,1.20,2.49),Vector3(0.15,0.048,0.032),metal)
+	var exterior:=MeshInstance3D.new()
+	exterior.name="DeliveryVanExterior"
 	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,lamp,tail])
 	staging.free()
 	parent.add_child(exterior)

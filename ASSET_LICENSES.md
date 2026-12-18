@@ -17,3 +17,5 @@ Sprint IV tunnel geometry, podium and courtyard variants, and cargo truck body a
 Sprint V adds original procedural compact-car, sedan fallback and SUV shells, inferred roof shapes, and Classic market shade structures. Existing materials and licensed detailed vehicles are retained.
 
 Sprint VI City Compact, Terrain SUV and Metro Mini exteriors in assets/garage are original project-authored meshes. tools/model_city_fleet.py regenerates the three GLBs in Blender. No external vehicle model, texture or manufacturer branding was used. Cockpit components are original project geometry. Existing licensed vehicles are unchanged.
+
+Sprint VII adds original Executive Sedan and Urban Van GLBs in assets/garage, generated with tools/model_city_fleet.py. They use project-authored geometry and paint materials. Existing attributed detailed vehicles are retained.

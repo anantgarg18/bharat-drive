@@ -549,6 +549,7 @@ func toggle_quality() -> void:
 	apply_quality()
 
 func apply_quality() -> void:
+	car.set_smooth_exterior(quality==0)
 	live_scale=[0.58,0.72,1.0][quality]
 	get_viewport().scaling_3d_scale=live_scale
 	get_viewport().msaa_3d=Viewport.MSAA_2X if quality==2 else Viewport.MSAA_DISABLED

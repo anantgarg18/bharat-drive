@@ -165,6 +165,43 @@ func run_test() -> void:
 	print("PASS: edge-aligned facades and road joins ",game.world.facade_count," / ",game.world.road_join_count)
 	print("PASS: real footprint rendering and atlas scene, ",game.world.rendered_buildings," buildings in loaded chunks")
 	print("ASSET CHECK: tree=",game.world.tree_parts.size()," lamp=",game.world.lamp_parts.size()," shop=",game.world.shop_parts.size()," cart=",game.world.cart_parts.size()," car=",ResourceLoader.exists("res://assets/realism/CarConcept.glb"))
+	var Art=preload("res://scripts/vehicle_art.gd")
+	for model in [2,8]:
+		var model_root:=Node3D.new()
+		root.add_child(model_root)
+		var wheels: Array[Node3D]=Art.fleet(model_root,model,Color("3e6278"),false)
+		var exterior:=model_root.get_child(0) as MeshInstance3D
+		var imported: Node3D=Art.CITY_SHELLS[model].instantiate()
+		var part_count:=imported.get_child_count()
+		imported.free()
+		if part_count<2 or exterior==null or exterior.mesh.get_surface_count()!=6 or wheels.size()!=4:
+			push_error("Original city vehicle import or batching failed for model "+str(model))
+			quit(1)
+			return
+		var triangles:=0
+		for surface in range(exterior.mesh.get_surface_count()):
+			var index_count:int=exterior.mesh.surface_get_array_index_len(surface)
+			var vertex_count:int=exterior.mesh.surface_get_array_len(surface)
+			triangles+=floori((index_count if index_count>0 else vertex_count)/3.0)
+		if triangles>1300 or triangles<350 or not wheels[0].has_meta("radius"):
+			push_error("City model %d had %d exterior triangles and animated wheels=%s" % [model,triangles,wheels[0].has_meta("radius")])
+			quit(1)
+			return
+		print("PASS: original city model ",model,", ",triangles," exterior triangles")
+		model_root.queue_free()
+	game.car.select_vehicle(2,0)
+	game.car.speed=12.0
+	game.car.set_smooth_exterior(true)
+	if not game.car.shell.has_node("CompactFleetExterior") or game.car.speed!=12.0:
+		push_error("Smooth sedan swap failed or interrupted the player vehicle")
+		quit(1)
+		return
+	game.car.set_smooth_exterior(false)
+	if not game.car.shell.has_node("ImportedDailyVehicle") or game.car.speed!=12.0:
+		push_error("Restoring the detailed sedan interrupted the player vehicle")
+		quit(1)
+		return
+	game.car.select_vehicle(0,0)
 	var imported_count:=0
 	for index in [0,15,21]:
 		var path: String=preload("res://scripts/vehicle_art.gd").external_car_path(index)

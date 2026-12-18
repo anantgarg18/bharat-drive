@@ -6,6 +6,8 @@ var automatic := true
 var explicit_direction := false
 var reverse_selected := false
 var speed_factor := 1.0
+var pull_scale := 1.0
+var brake_scale := 1.0
 var gear := 1
 var rpm := 900.0
 const REVERSE_HOLD_SECONDS := 0.22
@@ -40,48 +42,52 @@ func shift(direction: int, speed: float) -> void:
 
 func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 	var v := speed
+	var service_braking := 18.0 * brake_scale * dt
+	var directional_braking := 12.0 * brake_scale * dt
+	var reverse_pull := 4.0 * pull_scale * dt
+	var forward_pull := (0.55 + 0.45 * speed_factor) * pull_scale * dt
 	if automatic and explicit_direction and reverse_selected:
 		gear=-1
 		if brake:
-			v=move_toward(v,0.0,18.0*dt)
+			v=move_toward(v,0.0,service_braking)
 		elif gas:
-			v=move_toward(v,-9.0,4.0*dt)
+			v=move_toward(v,-9.0,reverse_pull)
 		else:
 			v=move_toward(v,0.0,1.0*dt)
 	elif automatic:
 		if brake and not gas and not explicit_direction:
 			if v > 0.0:
 				reverse_hold = 0.0
-				v = move_toward(v, 0.0, 18.0 * dt)
+				v = move_toward(v, 0.0, service_braking)
 			elif v < 0.0 or reverse_hold >= REVERSE_HOLD_SECONDS:
-				v = move_toward(v, -9.0, 4.0 * dt)
+				v = move_toward(v, -9.0, reverse_pull)
 			else:
 				reverse_hold += dt
 		else:
 			reverse_hold = 0.0
 			if brake:
-				v = move_toward(v, 0.0, 18.0 * dt)
+				v = move_toward(v, 0.0, service_braking)
 			elif gas and v < 0.0:
-				v = move_toward(v, 0.0, 12.0 * dt)
+				v = move_toward(v, 0.0, directional_braking)
 			elif gas:
 				var forward_gear := choose_gear(v)
 				var cap := LIMITS[forward_gear - 1] * speed_factor / 3.6
-				v = move_toward(v, cap, PULL[forward_gear - 1] * (0.55+0.45*speed_factor) * dt)
+				v = move_toward(v, cap, PULL[forward_gear - 1] * forward_pull)
 			else:
 				v = move_toward(v, 0.0, (0.8 + absf(v) * 0.014) * dt)
 		reverse_selected = v < 0.0
 		gear = -1 if reverse_selected else choose_gear(v)
 	else:
 		if brake:
-			v = move_toward(v, 0.0, 18.0 * dt)
+			v = move_toward(v, 0.0, service_braking)
 		elif gas and gear == -1:
-			v = move_toward(v, 0.0, 12.0 * dt) if v > 0.0 else move_toward(v, -9.0, 4.0 * dt)
+			v = move_toward(v, 0.0, directional_braking) if v > 0.0 else move_toward(v, -9.0, reverse_pull)
 		elif gas and gear > 0:
 			var cap := LIMITS[gear - 1] * speed_factor / 3.6
 			if v < 0.0:
-				v = move_toward(v, 0.0, 12.0 * dt)
+				v = move_toward(v, 0.0, directional_braking)
 			elif v <= cap:
-				v = move_toward(v, cap, PULL[gear - 1] * (0.55+0.45*speed_factor) * dt)
+				v = move_toward(v, cap, PULL[gear - 1] * forward_pull)
 			else:
 				v = move_toward(v, cap, 3.0 * dt)
 		else:

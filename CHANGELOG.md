@@ -50,3 +50,9 @@
 - Open the two Sikandarpur tunnel carriageways with authored ramps, retaining walls, overhead markers and tunnel-level navigation.
 - Expand NCR podium and setback variation and replace repetitive western Classic blocks with open-court market buildings.
 - Add an original batched cargo-truck body while retaining the existing drivetrain and collision dimensions.
+
+### Sprint VII development integration
+
+- Clip inferred kerbs and solid edge markings at the Nelson Mandela Marg merge so exposed sections remain visible.
+- Add original curved Urban Van and Smooth-mode Executive Sedan meshes with batched exteriors and animated wheels.
+- Give compact, utility and heavy vehicles distinct accelerator, service-brake and steering responses while retaining both gearbox modes.

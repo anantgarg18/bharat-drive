@@ -1,4 +1,5 @@
 extends SceneTree
+const Catalog = preload("res://scripts/catalog.gd")
 const Gearbox = preload("res://scripts/transmission.gd")
 
 func _initialize() -> void:
@@ -77,6 +78,25 @@ func _initialize() -> void:
 		if v > 0.0:break
 	if not crossed_zero or v <= 0.0 or auto.gear != 1:
 		push_error("Automatic accelerator did not stop reverse before driving forward")
+		quit(1)
+		return
+	var bus:=Gearbox.new()
+	var handling:=Catalog.handling(4)
+	bus.speed_factor=Catalog.TOPS[4]/300.0
+	bus.pull_scale=handling.x
+	bus.brake_scale=handling.y
+	if bus.step(0.0,1.0,true,false)>=auto.step(0.0,1.0,true,false) or bus.step(20.0,0.5,false,true)<=auto.step(20.0,0.5,false,true):
+		push_error("Heavy vehicle did not pull and brake more gradually")
+		quit(1)
+		return
+	v=12.0
+	stopped_frames=0
+	for frame in range(180):
+		v=bus.step(v,1.0/60.0,false,true)
+		if v==0.0:stopped_frames+=1
+		if v<0.0:break
+	if stopped_frames<12 or v>=0.0 or bus.gear!=-1:
+		push_error("Heavy vehicle reversed before the automatic stop-and-hold")
 		quit(1)
 		return
 	print("PASS: automatic 300 km/h, manual six gears, gear limit, braking, reverse")

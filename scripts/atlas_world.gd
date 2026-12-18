@@ -512,27 +512,56 @@ static func junction_boundary(point: Vector2, arms: Array, width: float) -> Pack
 	if outline.size()>1 and outline[0]==outline[-1]:outline.remove_at(outline.size()-1)
 	return outline
 
-# A wide same-direction fork can share pavement. Preserve tagged sidewalks and
-# lanes, but avoid drawing inferred kerbs and solid edges inside its branch.
-static func inside_fork_pavement(point: Vector2,road: Array,branches: Array) -> bool:
-	var direction:=Vector2(road[2]-road[0],road[3]-road[1]).normalized()*float(road[5])
+# Clip inferred kerbs and markings to the exposed parts of a reviewed fork.
+static func fork_visible_spans(start: Vector2, end: Vector2, road: Array, branches: Array, clearance := 0.0) -> Array[Vector2]:
+	var visible: Array[Vector2] = [Vector2(0,1)]
+	var direction := Vector2(road[2]-road[0],road[3]-road[1]).normalized()*float(road[5])
 	for other in branches:
 		if other==road or other[5]==0 or other[14]!=road[14]:continue
-		var start:=Vector2(other[0],other[1])
-		var axis:=Vector2(other[2],other[3])-start
-		var length:=axis.length()
+		var branch_start := Vector2(other[0],other[1])
+		var axis := Vector2(other[2],other[3])-branch_start
+		var length := axis.length()
 		if length<0.5:continue
-		var heading:=axis/length
+		var heading := axis/length
 		if direction.dot(heading*float(other[5]))<0.975:continue
-		var offset:=point-start
-		var station:=offset.dot(heading)
-		if station<0.0 or station>length:continue
-		var lateral:=offset.dot(Vector2(-heading.y,heading.x))
-		var minus:=float(other[16]) if other.size()>17 else 0.0
-		var plus:=float(other[17]) if other.size()>17 else 0.0
-		var half:=float(other[4])*0.5-0.12
-		if lateral>=-half+minus and lateral<=half-plus:return true
-	return false
+		var normal := Vector2(-heading.y,heading.x)
+		var offset := start-branch_start
+		var delta := end-start
+		var local_start := Vector2(offset.dot(heading),offset.dot(normal))
+		var local_delta := Vector2(delta.dot(heading),delta.dot(normal))
+		var minus := float(other[16]) if other.size()>17 else 0.0
+		var plus := float(other[17]) if other.size()>17 else 0.0
+		var half := float(other[4])*0.5-0.12+clearance
+		var lower := Vector2(-clearance,-half+minus)
+		var upper := Vector2(length+clearance,half-plus)
+		if lower.y>=upper.y:continue
+		var hidden := Vector2(0,1)
+		for i in range(2):
+			if is_zero_approx(local_delta[i]):
+				if local_start[i]<lower[i] or local_start[i]>upper[i]:
+					hidden=Vector2.ZERO
+					break
+				continue
+			var enter := (lower[i]-local_start[i])/local_delta[i]
+			var leave := (upper[i]-local_start[i])/local_delta[i]
+			hidden.x=maxf(hidden.x,minf(enter,leave))
+			hidden.y=minf(hidden.y,maxf(enter,leave))
+		if hidden.x>=hidden.y:continue
+		var remaining: Array[Vector2]=[]
+		for span in visible:
+			if span.y<=hidden.x or span.x>=hidden.y:
+				remaining.append(span)
+				continue
+			if span.x<hidden.x:remaining.append(Vector2(span.x,hidden.x))
+			if span.y>hidden.y:remaining.append(Vector2(hidden.y,span.y))
+		visible=remaining
+		if visible.is_empty():break
+	return visible
+
+static func fork_strip_spans(center: Vector3, direction: Vector3, length: float, road: Array, branches: Array, clearance: float) -> Array[Vector2]:
+	var point := Vector2(center.x,center.z)
+	var offset := Vector2(direction.x,direction.z)*length*0.5
+	return fork_visible_spans(point-offset,point+offset,road,branches,clearance)
 
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
@@ -793,9 +822,16 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				var walk_length:=maxf(0.2,length-cut_a-cut_b)
 				var p:=center+direction*(cut_a-cut_b)*0.5+side_dir*sign_side*(curb_offset+0.8)+Vector3(0,0.07,0)
 				var kerb:=p-side_dir*sign_side*0.74+Vector3(0,0.065,0)
-				if reviewed_fork and sidewalk<0 and inside_fork_pavement(Vector2(kerb.x,kerb.z),r,nelson_branches):continue
-				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
-				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,walk_length)),kerb))
+				var spans: Array[Vector2]=[Vector2(0,1)]
+				if reviewed_fork and sidewalk<0:
+					spans=fork_strip_spans(kerb,direction,walk_length,r,nelson_branches,0.85)
+				for span in spans:
+					var exposed:=(span.y-span.x)*walk_length
+					if exposed<0.25 and reviewed_fork and sidewalk<0:continue
+					var shift:=direction*((span.x+span.y-1.0)*walk_length*0.5)
+					walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,exposed)),p+shift))
+					trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,exposed)),kerb+shift))
+				if spans.is_empty():continue
 				if length>8.0 and center.distance_to(origin)<350.0:
 					var tree_pos:=center+side_dir*sign_side*(curb_offset+2.7)
 					var point:=Vector2(tree_pos.x,tree_pos.z)
@@ -860,8 +896,14 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				var paint_center:=a+direction*((paint_start+paint_end)*0.5)
 				for side in [-1.0,1.0]:
 					var edge:=paint_center+side_dir*(paved_offset+float(side)*(paved_width*0.5-0.35))
-					if reviewed_fork and inside_fork_pavement(Vector2(edge.x,edge.z),r,nelson_branches):continue
-					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,paint_length)),edge+Vector3(0,0.037,0)))
+					var spans: Array[Vector2]=[Vector2(0,1)]
+					if reviewed_fork:
+						spans=fork_strip_spans(edge,direction,paint_length,r,nelson_branches,0.12)
+					for span in spans:
+						var exposed:=(span.y-span.x)*paint_length
+						if exposed<0.25:continue
+						var shift:=direction*((span.x+span.y-1.0)*paint_length*0.5)
+						lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,exposed)),edge+shift+Vector3(0,0.037,0)))
 		if road_name!="" and not named_roads.has(road_name) and named_roads.size()<8 and length>12.0 and center.distance_to(origin)<200.0:
 			named_roads[road_name]=true
 			var sign_pos:=center+side_dir*(width*0.5+1.5)

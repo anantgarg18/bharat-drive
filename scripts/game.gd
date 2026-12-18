@@ -262,6 +262,7 @@ func _shift(direction: int) -> void:
 	hud.queue_redraw()
 
 func apply_quality() -> void:
+	car.set_smooth_exterior(quality==0)
 	# Native-resolution UI; scale the 3D buffer independently.
 	var vp := get_viewport()
 	vp.scaling_3d_scale = [0.58,0.72,1.0][quality]

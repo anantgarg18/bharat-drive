@@ -33,14 +33,32 @@ func run_test() -> void:
 		quit(1)
 		return
 	var branch_a:=[0.0,0.0,40.0,0.0,12.0,1,"primary","Merge",2,"asphalt",-1,"","","",0]
-	var branch_b:=[0.0,4.0,40.0,4.0,12.0,1,"primary","Merge",2,"asphalt",-1,"","","",0]
-	if not World.inside_fork_pavement(Vector2(10,6),branch_a,[branch_a,branch_b]) or World.inside_fork_pavement(Vector2(10,-6),branch_a,[branch_a,branch_b]):
-		push_error("Fork pavement test failed to distinguish interior and exterior kerbs")
+	var branch_b:=[10.0,4.0,30.0,4.0,12.0,1,"primary","Merge",2,"asphalt",-1,"","","",0]
+	var span_start:=Vector2(0,6)
+	var span_end:=Vector2(40,6)
+	var split:=World.fork_visible_spans(span_start,span_end,branch_a,[branch_a,branch_b])
+	if split!=[Vector2(0,0.25),Vector2(0.75,1)]:
+		push_error("A partial fork overlap erased an exposed kerb or left internal pavement marked")
+		quit(1)
+		return
+	var diagonal_end:=Vector2(40,0)
+	var diagonal_start:=Vector2(0,8)
+	var skewed:=World.fork_visible_spans(diagonal_start,diagonal_end,branch_a,[branch_b])
+	if skewed!=split or World.fork_visible_spans(Vector2(0,-6),Vector2(40,-6),branch_a,[branch_b])!=[Vector2(0,1)]:
+		push_error("Fork clipping failed for a skewed or external edge")
+		quit(1)
+		return
+	var branch_c:=branch_b.duplicate()
+	branch_c[0]=20.0
+	branch_c[2]=40.0
+	if World.fork_visible_spans(span_start,span_end,branch_a,[branch_b,branch_c])!=[Vector2(0,0.25)]:
+		push_error("Two shared branches left an internal marking")
 		quit(1)
 		return
 	branch_b[5]=-1
-	if World.inside_fork_pavement(Vector2(10,6),branch_a,[branch_a,branch_b]):
-		push_error("Fork pavement test treated an opposing road as a shared merge")
+	branch_c[14]=1
+	if World.fork_visible_spans(span_start,span_end,branch_a,[branch_b,branch_c])!=[Vector2(0,1)]:
+		push_error("Fork clipping treated opposing or vertically separated roads as a shared merge")
 		quit(1)
 		return
 	var atlas = Atlas.new()
