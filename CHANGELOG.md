@@ -43,3 +43,6 @@
 - Add district-specific facades and stepped NCR building profiles, plus Classic market awnings and office forecourts.
 - Add independent NCR wheel and pedal sizes, visible reverse lamps, and graded-road chassis pitch.
 - Trim a reviewed subset of conflicting inferred widths on unnamed dual carriageways without changing the road graph.
+
+- Make NCR stopping distances account for vehicle length and reuse the nearest-node index during flyover initialization.
+- Restyle the Metro Bus with a low-floor body, left-side boarding doors and a five-surface batched exterior.

@@ -9,3 +9,5 @@ Original mission artwork: assets/shop_signs.svg and tools/signs.py contain a han
 Sprint II adds no external vehicle or architecture sources. The City Auto, Classic terraces and Cyber City flyover geometry are original procedural work. OSM supplies the pilot road alignment and tags. The vertical profile is designed for gameplay.
 
 Sprint III facade patterns, terraced building profiles and Classic frontage geometry are original procedural work. The new flyover profiles use existing attributed OSM alignments and authored elevation. No new external assets.
+
+The later Metro Bus exterior uses original project-authored geometry and materials. It uses no third-party model or company identity.

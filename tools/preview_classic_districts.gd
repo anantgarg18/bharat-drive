@@ -12,6 +12,22 @@ func capture() -> void:
 	var camera := Camera3D.new()
 	game.add_child(camera)
 	camera.current=true
+	if OS.get_cmdline_user_args().has("--bus"):
+		game._select_vehicle(4,2)
+		var position:=Vector3(-405,0.05,45)
+		game.car.position=position
+		game.car.rotation.y=0.0
+		game._physics_process(1.0/60.0)
+		camera.position=position+Vector3(-9,4,-10)
+		camera.look_at(position+Vector3(0,1.7,0))
+		await process_frame
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png("atlas-s3-bus.png")!=OK:
+			push_error("Could not save Metro Bus capture")
+			quit(1)
+			return
+		await game.close_game()
+		return
 	for view in [["classic-market.png",Vector3(-405,0.05,45)],["classic-office.png",Vector3(595,0.05,45)]]:
 		var position: Vector3=view[1]
 		game.car.position=position

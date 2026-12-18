@@ -26,6 +26,22 @@ static func box(parent: Node3D, pos: Vector3, size: Vector3, material: Material)
 	parent.add_child(inst)
 	return inst
 
+static func batch_meshes(staging: Node3D, materials: Array[Material]) -> ArrayMesh:
+	var combined:=ArrayMesh.new()
+	for material in materials:
+		var surface:=SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var used:=false
+		for raw in staging.get_children():
+			var node:=raw as MeshInstance3D
+			if node==null or node.material_override!=material:continue
+			surface.append_from(node.mesh,0,node.transform)
+			used=true
+		if used:
+			surface.set_material(material)
+			surface.commit(combined)
+	return combined
+
 # A bevelled cross-section loft with varying width, sill and shoulder heights.
 # Each row is [longitudinal z, half width, bottom y, top y].
 static func loft(parent: Node3D, sections: Array, material: Material) -> MeshInstance3D:
@@ -170,13 +186,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 			box(parent,Vector3(side*w,height*0.68,-l*0.30),Vector3(0.22,0.13,0.21),body)
 			box(parent,Vector3(side*w*0.96,belt-0.11,l*0.21),Vector3(0.04,0.05,0.24),trim)
 	elif index==4:
-		loft(parent,[[-l,w*0.84,0.55,height-0.2],[-l+0.35,w,0.45,height],[l-0.25,w,0.45,height],[l,w*0.86,0.55,height-0.2]],body)
-		box(parent,Vector3(0,2.23,-l-0.012),Vector3(width*0.78,1.34,0.04),glass)
-		for side in [-1.0,1.0]:
-			for n in range(6):
-				box(parent,Vector3(side*(w+0.018),2.20,-l+1.0+float(n)*1.20),Vector3(0.04,1.18,0.99),glass)
-			box(parent,Vector3(side*(w+0.03),1.13,0),Vector3(0.045,0.14,length*0.91),trim)
-		box(parent,Vector3(0,height+0.12,0.4),Vector3(1.6,0.25,2.0),rim)
+		city_bus(parent,body,glass,trim,rim,paint)
 	elif index==5:
 		box(parent,Vector3(0,0.75,0),Vector3(width,0.5,length),trim)
 		loft(parent,[[-l,w*0.85,0.8,height-0.15],[-l+0.20,w,0.75,height],[-l+2.10,w,0.75,height],[-l+2.25,w*0.9,0.8,height-0.1]],body)
@@ -219,6 +229,38 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 			disk(p,r*0.64,0.035,rim,side*r*0.39)
 			wheels.append(p)
 	return wheels
+
+# Original low-floor city bus with left-side boarding and a separate roof cap.
+static func city_bus(parent: Node3D, body: Material, glass: Material, trim: Material, metal: Material, paint: Color) -> void:
+	var staging:=Node3D.new()
+	loft(staging,[[-4.50,1.02,0.50,2.96],[-4.25,1.23,0.47,3.12],
+		[4.20,1.23,0.47,3.12],[4.50,1.03,0.52,2.99]],body)
+	loft(staging,[[-4.25,1.02,2.95,3.10],[-3.83,1.13,2.95,3.24],
+		[3.80,1.13,2.95,3.24],[4.16,1.02,2.95,3.13]],metal)
+	var panel := mat(paint.darkened(0.32),0.56)
+	box(staging,Vector3(0,0.59,-4.48),Vector3(2.05,0.23,0.08),trim)
+	box(staging,Vector3(0,2.16,-4.51),Vector3(1.97,1.12,0.05),glass)
+	box(staging,Vector3(0,2.17,-4.54),Vector3(0.055,1.10,0.025),trim)
+	box(staging,Vector3(0,2.84,-4.50),Vector3(1.77,0.21,0.08),trim)
+	box(staging,Vector3(0,2.24,4.52),Vector3(1.86,0.91,0.05),glass)
+	box(staging,Vector3(0,0.59,4.48),Vector3(2.06,0.23,0.08),trim)
+	for side in [-1.0,1.0]:
+		box(staging,Vector3(side*1.239,1.42,0.02),Vector3(0.025,0.12,8.40),metal)
+		for z in [-3.37,-2.05,-0.73,0.59,1.91,3.23]:
+			var boarding: bool = side<0.0 and (z==-3.37 or z==0.59)
+			if boarding:
+				box(staging,Vector3(-1.244,1.66,z),Vector3(0.040,2.05,1.12),trim)
+				for leaf in [-1.0,1.0]:
+					box(staging,Vector3(-1.268,1.94,z+leaf*0.27),Vector3(0.025,1.32,0.49),glass)
+				box(staging,Vector3(-1.25,0.68,z),Vector3(0.08,0.08,1.05),metal)
+			else:
+				box(staging,Vector3(side*1.242,2.20,z),Vector3(0.032,0.98,1.17),glass)
+	box(staging,Vector3(0,3.21,0.45),Vector3(1.48,0.14,1.48),panel)
+	var exterior:=MeshInstance3D.new()
+	exterior.name="BusExterior"
+	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,panel])
+	staging.free()
+	parent.add_child(exterior)
 
 # Original open-sided three-wheeler. Keep the existing catalog dimensions,
 # traffic proxy and vehicle ID so saved vehicles retain their selection.
