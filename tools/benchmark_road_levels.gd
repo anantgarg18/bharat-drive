@@ -35,7 +35,7 @@ func _initialize() -> void:
 	quit()
 func reference_lookup(atlas,point: Vector2,height: float) -> int:
 	var closest: int=atlas.nearest_node(point)
-	if not atlas.grades.contains_point(point):return closest
+	if not atlas.grades.contains_point(point):return closest if absf(height)<=2.0 else -1
 	var center:=Vector2i(floori(point.x/atlas.NODE_CELL),floori(point.y/atlas.NODE_CELL))
 	var best:=INF
 	var result:=-1

@@ -44,7 +44,7 @@ func load_map() -> bool:
 		for record in tile.get("street_nodes",[]):
 			if record[2]!="traffic_signals" and record[3]!="traffic_signals":continue
 			var point:=Vector2(float(record[0]),float(record[1]))
-			var id:=nearest_node(point)
+			var id:=nearest_level_node(point,0.0)
 			if id>=0 and graph.get_point_position(id).distance_squared_to(point)<9.0 and absf(float(grades.heights.get(graph.get_point_position(id),0.0)))<0.5:
 				signal_nodes[id]=true
 	ready = graph.get_point_count()>1000
@@ -76,8 +76,9 @@ func route(from: Vector2,to: Vector2,from_height: float=0.0,to_height: float=0.0
 
 func nearest_level_node(point: Vector2,height: float) -> int:
 	var closest := nearest_node(point)
-	if closest<0 or not grades.contains_point(point):
-		return closest
+	if closest<0:return -1
+	if not grades.contains_point(point):
+		return closest if absf(height)<=2.0 else -1
 	var closest_point:=graph.get_point_position(closest)
 	if absf(float(grades.heights.get(closest_point,0.0))-height)<=2.0:
 		return closest

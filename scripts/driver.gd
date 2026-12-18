@@ -14,6 +14,8 @@ var drive_grip := 1.0
 var fuel_available := true
 var headlight_on := false
 var body_lean := 0.0
+var road_pitch:=0.0
+var headlight_mount: Node3D
 var lights: Array[SpotLight3D] = []
 var horn_audio: AudioStreamPlayer3D
 var speed := 0.0
@@ -60,6 +62,8 @@ func _ready() -> void:
 	add_child(collision_node)
 	shell = Node3D.new()
 	add_child(shell)
+	headlight_mount=Node3D.new()
+	add_child(headlight_mount)
 	select_vehicle(0,0)
 	engine_audio = AudioStreamPlayer.new()
 	engine_audio.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
@@ -94,19 +98,20 @@ func select_vehicle(index: int, paint: int) -> void:
 	collision_node.position.y = Catalog.SIZES[model].y*0.5+0.025
 	for old_light in lights:
 		if is_instance_valid(old_light):
-			remove_child(old_light)
+			headlight_mount.remove_child(old_light)
 			old_light.queue_free()
 	lights.clear()
 	for side in [-1.0,1.0]:
 		var light := SpotLight3D.new()
-		light.position = Vector3(side*Catalog.SIZES[model].x*0.31,0.9,-Catalog.SIZES[model].z*0.50)
+		var dimensions:=Catalog.SIZES[model]
+		light.position = Vector3(side*dimensions.x*0.31,clampf(dimensions.y*0.53,0.62,1.35),-dimensions.z*0.50)
 		light.rotation_degrees.x = -6.0
 		light.light_color = Color("e3efff")
 		light.light_energy = 2.5
 		light.spot_range = 65.0
 		light.spot_angle = 28.0
 		light.shadow_enabled = false
-		add_child(light)
+		headlight_mount.add_child(light)
 		light.visible = headlight_on
 		lights.append(light)
 	transmission.speed_factor = Catalog.TOPS[model]/300.0
@@ -252,8 +257,13 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	if horizontal_motion>0.01:
 		desired_pitch=atan2(position.y-before.y,horizontal_motion)*signf(travel.dot(forward))
 	elif road_support.is_valid():
-		desired_pitch=shell.rotation.x
-	shell.rotation.x=lerpf(shell.rotation.x,clampf(desired_pitch,-0.12,0.12),minf(delta*9.0,1.0))
+		desired_pitch=road_pitch
+	road_pitch=lerpf(road_pitch,clampf(desired_pitch,-0.12,0.12),minf(delta*9.0,1.0))
+	var longitudinal_load:=clampf((absf(speed)-previous_speed)/delta,-12.0,8.0)
+	var travel_direction:=signf(travel.dot(forward))
+	var weight_transfer:=longitudinal_load*travel_direction*0.0035 if collision==null else 0.0
+	shell.rotation.x=lerpf(shell.rotation.x,road_pitch+weight_transfer,minf(delta*10.0,1.0))
+	headlight_mount.rotation.x=road_pitch
 	velocity.y=0.0
 	var flat := Vector2(position.x, position.z)
 	if flat.length() > world_limit:
@@ -280,6 +290,8 @@ func teleport(point: Vector2,yaw: float,height: float=0.0) -> void:
 	speed = 0.0
 	steer_smoothed=0.0
 	body_lean=0.0
+	road_pitch=0.0
+	if is_instance_valid(headlight_mount):headlight_mount.rotation.x=0.0
 	if is_instance_valid(shell):shell.rotation=Vector3.ZERO
 	parking_brake=false
 	transmission.reverse_selected=false

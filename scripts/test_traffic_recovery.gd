@@ -6,6 +6,10 @@ const Traffic = preload("res://scripts/atlas_traffic.gd")
 func _initialize() -> void:
 	call_deferred("run_test")
 func run_test() -> void:
+	if not Traffic.vertical_overlap(2.6,3.3,1.5,0.25) or Traffic.vertical_overlap(6.0,3.3,1.5,0.25):
+		push_error("Traffic clearance missed a tall vehicle or confused separate decks")
+		quit(1)
+		return
 	if Traffic.following_speed(8.0,9.0,7.8,0.7)!=0.0 or Traffic.following_speed(8.0,3.6,4.8,0.7)<1.39:
 		push_error("Following clearance must account for long vehicles")
 		quit(1)

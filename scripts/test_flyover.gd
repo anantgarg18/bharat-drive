@@ -44,6 +44,7 @@ func run_test() -> void:
 		if not drive_corridor(driver,grades.corridors[name],name):return
 
 	if not require_case(not ramp.is_empty(),"Missing collision test ramp"):return
+	if not require_case(check_headlight_alignment(driver,ramp),"Headlight beam did not follow the road in cockpit view"):return
 	if not await check_ramp_impacts(driver,grades,ramp):return
 	if not check_underpass(atlas,driver):return
 	if not await check_tunnel_geometry(atlas,driver):return
@@ -175,6 +176,8 @@ func check_underpass(atlas,driver) -> bool:
 		if not require_case(grades.sample(below,0.0,0.3)==0.0 and grades.sample(below,-6.0,0.3)==-6.0,
 			"Surface and covered roadway must retain independent support"):return false
 		var route: PackedVector2Array=atlas.route(below,portal[3],-6.0,0.0)
+		if not require_case(atlas.nearest_level_node(Vector2(8500,-4500),-6.0)==-1,
+			"GPS substituted the surface for a nonexistent underground destination"):return false
 		if not require_case(route.size()>4 and grades.heights.get(route[0],0.0)==-6.0,
 			"GPS snapped off the tunnel"):return false
 	return true
@@ -211,3 +214,20 @@ func check_tunnel_geometry(atlas,driver) -> bool:
 	await process_frame
 	return require_case(geometry_ok and impact_ok,
 		"Streamed tunnel clearance or collision containment failed")
+
+
+func check_headlight_alignment(driver,ramp: Array) -> bool:
+	var a: Vector2=ramp[0]
+	var b: Vector2=ramp[1]
+	var start:=a.lerp(b,0.2)
+	var direction:=a.direction_to(b)
+	driver.teleport(start,atan2(-direction.x,-direction.y),lerpf(ramp[3],ramp[4],0.2))
+	driver.speed=12.0
+	driver.set_headlights(true)
+	driver.set_cockpit(true)
+	for tick in range(12):
+		driver.drive(1.0/60.0,false,false,false,false)
+	var aligned: bool=driver.lights[0].is_visible_in_tree() and driver.headlight_mount.rotation.x>0.015
+	driver.set_cockpit(false)
+	driver.set_headlights(false)
+	return aligned

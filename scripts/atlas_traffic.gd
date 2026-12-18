@@ -156,7 +156,7 @@ func spawn_clear(index: int,point: Vector3) -> bool:
 		if j==index or not cars[j].visible:continue
 		var other:=cars[j].position
 		var other_size: Vector3=records[j]["size"]
-		if point.y+size.y<=other.y or other.y+other_size.y<=point.y:continue
+		if not vertical_overlap(other.y-point.y,size.y,other_size.y):continue
 		if Vector2(other.x-point.x,other.z-point.z).length_squared()<8.5*8.5:return false
 	return true
 
@@ -222,17 +222,19 @@ func tick(dt: float) -> void:
 		# Avoid transforming vehicles that cannot affect braking.
 		if car_transform.origin.distance_squared_to(player_point)<441.0:
 			var local_player:=world_to_car*player_point
-			if absf(local_player.y)<2.4 and absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z>-20.0:
+			if absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z>-20.0:
 				var player_size: Vector3=Catalog.SIZES[int(player.model)]
-				desired=minf(desired,following_speed(-local_player.z,size.z,player_size.z,0.65))
+				if vertical_overlap(local_player.y,size.y,player_size.y,0.25):
+					desired=minf(desired,following_speed(-local_player.z,size.z,player_size.z,0.65))
 		for j in range(active_count):
 			if i==j or not cars[j].visible:continue
 			var other:=cars[j].global_position
 			if car_transform.origin.distance_squared_to(other)>=289.0:continue
 			var rel:=world_to_car*other
-			if absf(rel.y)<2.4 and absf(rel.x)<2.3 and rel.z<0.0 and rel.z>-16.0:
+			if absf(rel.x)<2.3 and rel.z<0.0 and rel.z>-16.0:
 				var other_size: Vector3=records[j]["size"]
-				desired=minf(desired,following_speed(-rel.z,size.z,other_size.z,0.70))
+				if vertical_overlap(rel.y,size.y,other_size.y,0.25):
+					desired=minf(desired,following_speed(-rel.z,size.z,other_size.z,0.70))
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:
 			r["progress"]=float(r["progress"])+minf(stop_distance,float(r["speed"])*dt)
@@ -290,6 +292,9 @@ func tick(dt: float) -> void:
 	if animate:wheel_tick=0.0
 	if respawn_timer>0.5:respawn_timer=0.0
 
+static func vertical_overlap(offset: float,height: float,other_height: float,margin: float=0.0) -> bool:
+	return offset<height+margin and offset+other_height>-margin
+
 static func following_speed(distance: float,length: float,other_length: float,response: float) -> float:
 	var standstill_distance:=maxf(6.0,(length+other_length)*0.5+1.5)
 	return maxf(0.0,(distance-standstill_distance)*response)
@@ -311,7 +316,7 @@ func overlaps_traffic(i: int) -> bool:
 
 # Separating-axis test for oriented ground-plane vehicle rectangles.
 func rectangles_overlap(a: Vector3,ay: float,ad: Vector3,b: Vector3,by: float,bd: Vector3) -> bool:
-	if a.y+ad.y<=b.y or b.y+bd.y<=a.y:return false
+	if not vertical_overlap(b.y-a.y,ad.y,bd.y):return false
 	var delta:=Vector2(b.x-a.x,b.z-a.z)
 	if delta.length_squared()>pow(ad.z+bd.z+ad.x+bd.x,2.0)*0.25:return false
 	var ax:=Vector2(cos(ay),-sin(ay))

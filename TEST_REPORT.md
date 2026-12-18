@@ -69,3 +69,7 @@ Post-Build-75 Godot 4.4.1 integration passed all 20 groups in /workspace/bharat-
 Sprint IV targeted flyover test traverses both Sikandarpur carriageways using the production driver and sampler. It checks all four ramps, ground and tunnel support at the same projected point, tunnel-level routing, underground AI pose and all three prior flyovers. Genuine desktop Compatibility captures show the portal and covered section. Physical Android acceptance remains pending.
 
 All 20 groups passed during the Sprint IV integration. Log directory /workspace/bd4-full. After adding level-aware spawns, the targeted terrain, navigation, 300-second Smooth traffic and realism reruns passed. Streamed ceiling and retaining wall rays verified tunnel collision geometry. Classic lobby glazing passed the integrated scene test. Matched desktop captures are in /workspace/bd4-captures.
+
+Build 76 run 50258445350 completed successfully. All CI regression and real-image gates passed. Compatibility 17209028073 and Vulkan 17209393651 passed apksigner and Android badging. Physical Android testing remains pending.
+
+Source follow-up checks passed for tall-vehicle clearance, signal phases, the fixed traffic pool, streamed tunnel walls and ceilings, and a 17 m/s impact into a production tunnel wall. Visual suspension changes preserve flat and ramp collision tests. The uphill cockpit test verifies headlight pitch and visibility.
