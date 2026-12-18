@@ -153,6 +153,10 @@ func point(p: Vector2,mid: Vector2,angle: float,scale_value: float) -> Vector2:
 	return (p-mid).rotated(-angle)*scale_value
 
 func draw_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale_value: float,center: Vector2,radius: float,color: Color,width: float) -> void:
+	var points:=project_roads(lines,mid,angle,scale_value,center,radius)
+	if points.size()>1:draw_multiline(points,color,width,true)
+
+func project_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale_value: float,center: Vector2,radius: float) -> PackedVector2Array:
 	var points:=PackedVector2Array()
 	for segment in lines:
 		var a:=point(segment[0],mid,angle,scale_value)
@@ -169,7 +173,7 @@ func draw_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale
 			b=clipped[1]
 		points.append(center+a)
 		points.append(center+b)
-	if points.size()>1:draw_multiline(points,color,width,true)
+	return points
 
 func _draw() -> void:
 	if not is_instance_valid(game) or not game.loaded or size.x<10.0 or size.y<10.0:return
