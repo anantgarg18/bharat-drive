@@ -12,8 +12,10 @@ func capture() -> void:
 	var camera := Camera3D.new()
 	game.add_child(camera)
 	camera.current=true
-	if OS.get_cmdline_user_args().has("--bus"):
-		game._select_vehicle(4,2)
+	var args:=OS.get_cmdline_user_args()
+	if args.has("--bus") or args.has("--truck"):
+		var truck:=args.has("--truck")
+		game._select_vehicle(5 if truck else 4,2)
 		var position:=Vector3(-405,0.05,45)
 		game.car.position=position
 		game.car.rotation.y=0.0
@@ -22,8 +24,8 @@ func capture() -> void:
 		camera.look_at(position+Vector3(0,1.7,0))
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if root.get_texture().get_image().save_png("atlas-s3-bus.png")!=OK:
-			push_error("Could not save Metro Bus capture")
+		if root.get_texture().get_image().save_png("atlas-s4-truck.png" if truck else "atlas-s3-bus.png")!=OK:
+			push_error("Could not save fleet capture")
 			quit(1)
 			return
 		await game.close_game()

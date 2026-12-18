@@ -116,7 +116,7 @@ func spawn(index: int) -> void:
 		var angle:=rng.randf_range(-0.4,0.4) if index<8 else rng.randf_range(-PI,PI)
 		var distance:=float(32+index*13)+rng.randf_range(-4.0,12.0) if index<8 else rng.randf_range(40.0,230.0)
 		var near:=p+heading.rotated(angle)*distance
-		var a:=atlas.nearest_node(near)
+		var a:=atlas.nearest_level_node(near,player.position.y-0.05)
 		if a<0:continue
 		var links:=atlas.graph.get_point_connections(a)
 		if links.is_empty():continue
@@ -129,13 +129,10 @@ func spawn(index: int) -> void:
 		var direction:=(end-start).normalized()
 		var offset:=lane_offset(start,end)
 		var q:=start+direction*progress+Vector2(direction.y,-direction.x)*offset
-		if q.distance_to(p)<27.0 or q.distance_to(p)>300.0:continue
-		var clear:=true
-		for j in range(cars.size()):
-			if j!=index and cars[j].visible and Vector2(cars[j].position.x,cars[j].position.z).distance_to(q)<8.5:
-				clear=false
-				break
-		if not clear:continue
+		var distance_squared:=q.distance_squared_to(p)
+		if distance_squared<27.0*27.0 or distance_squared>300.0*300.0:continue
+		var elevation:=edge_height(start,end,q,progress/length)
+		if not spawn_clear(index,Vector3(q.x,0.05+elevation,q.y)):continue
 		var r:=records[index]
 		r["a"]=a
 		r["b"]=b
@@ -152,6 +149,24 @@ func spawn(index: int) -> void:
 	cars[index].visible=false
 	cars[index].collision_layer=0
 	records[index]["a"]=-1
+
+func spawn_clear(index: int,point: Vector3) -> bool:
+	var size: Vector3=records[index]["size"]
+	for j in range(cars.size()):
+		if j==index or not cars[j].visible:continue
+		var other:=cars[j].position
+		var other_size: Vector3=records[j]["size"]
+		if point.y+size.y<=other.y or other.y+other_size.y<=point.y:continue
+		if Vector2(other.x-point.x,other.z-point.z).length_squared()<8.5*8.5:return false
+	return true
+
+func edge_height(a: Vector2,b: Vector2,point: Vector2,fraction: float) -> float:
+	var heights: Dictionary=atlas.grades.heights
+	var height:=lerpf(float(heights.get(a,0.0)),float(heights.get(b,0.0)),fraction)
+	if heights.has(a) and heights.has(b):
+		var sampled: float=atlas.grades.sample(point,height,0.9)
+		if is_finite(sampled):return sampled
+	return height
 
 func tick(dt: float) -> void:
 	if not is_finite(dt) or dt<=0.0:return
@@ -313,14 +328,12 @@ func place(i: int,dt: float=0.0) -> void:
 	var r:=records[i]
 	var a:=atlas.graph.get_point_position(int(r["a"]))
 	var b:=atlas.graph.get_point_position(int(r["b"]))
-	var dir:=(b-a).normalized()
-	var p:=a.lerp(b,clampf(float(r["progress"])/maxf(0.2,a.distance_to(b)),0.0,1.0))
-	p+=Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
-	var fraction:=clampf(float(r["progress"])/maxf(0.2,a.distance_to(b)),0.0,1.0)
-	var height:=lerpf(float(atlas.grades.heights.get(a,0.0)),float(atlas.grades.heights.get(b,0.0)),fraction)
-	if atlas.grades.heights.has(a) and atlas.grades.heights.has(b):
-		var sampled: float=atlas.grades.sample(p,height,0.9)
-		if is_finite(sampled):height=sampled
+	var axis:=b-a
+	var length:=axis.length()
+	var dir:=axis/maxf(0.001,length)
+	var fraction:=clampf(float(r["progress"])/maxf(0.2,length),0.0,1.0)
+	var p:=a.lerp(b,fraction)+Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
+	var height:=edge_height(a,b,p,fraction)
 	var target:=Vector3(p.x,0.05+height,p.y)
 	var yaw:=atan2(-dir.x,-dir.y)
 	if dt<=0.0:

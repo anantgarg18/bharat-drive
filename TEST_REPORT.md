@@ -67,3 +67,5 @@ The portal audit regression detects intersecting ground strips at entries and ig
 Post-Build-75 Godot 4.4.1 integration passed all 20 groups in /workspace/bharat-sprint3-head, including the redesigned bus, touch corrections and tunnel-support fixture. Navigation and realism then passed again after removal of duplicate map route projection.
 
 Sprint IV targeted flyover test traverses both Sikandarpur carriageways using the production driver and sampler. It checks all four ramps, ground and tunnel support at the same projected point, tunnel-level routing, underground AI pose and all three prior flyovers. Genuine desktop Compatibility captures show the portal and covered section. Physical Android acceptance remains pending.
+
+All 20 groups passed during the Sprint IV integration. Log directory /workspace/bd4-full. After adding level-aware spawns, the targeted terrain, navigation, 300-second Smooth traffic and realism reruns passed. Streamed ceiling and retaining wall rays verified tunnel collision geometry. Classic lobby glazing passed the integrated scene test. Matched desktop captures are in /workspace/bd4-captures.

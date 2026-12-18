@@ -247,6 +247,20 @@ func terraced_building(p: Vector2,size: Vector3,figure: int,office: bool) -> voi
 			item("dark",Vector3(center.x,height,center.z),Vector3(upper.x+0.10,0.19,upper.z+0.10))
 		item("glass",Vector3(center.x,size.y+1.3,center.z),Vector3(upper.x*0.37,2.6,upper.z*0.53))
 		item("walk",Vector3(p.x,plinth_height+0.12,p.y),Vector3(size.x,0.23,size.z))
+		# Glazed lobby bands on both axes keep the office streets active even
+		# when the player approaches from the other side of the block.
+		var lobby_height:=minf(4.3,plinth_height*0.6)
+		for side in [-1.0,1.0]:
+			var front_z:=p.y+float(side)*(size.z*0.5+0.11)
+			var front_x:=p.x+float(side)*(size.x*0.5+0.11)
+			item("glass",Vector3(p.x,lobby_height*0.64,front_z),Vector3(size.x*0.88,lobby_height,0.22))
+			item("glass",Vector3(front_x,lobby_height*0.64,p.y),Vector3(0.22,lobby_height,size.z*0.88))
+			for n in range(5):
+				var fraction:=float(n-2)/5.0
+				item("dark",Vector3(p.x+size.x*fraction,lobby_height*0.64,front_z),Vector3(0.13,lobby_height,0.27))
+				item("dark",Vector3(front_x,lobby_height*0.64,p.y+size.z*fraction),Vector3(0.27,lobby_height,0.13))
+			item("sign",Vector3(p.x,lobby_height*1.16,front_z+float(side)*0.35),Vector3(size.x*0.64,0.24,0.75))
+			item("sign",Vector3(front_x+float(side)*0.35,lobby_height*1.16,p.y),Vector3(0.75,0.24,size.z*0.64))
 	else:
 		item("shop",Vector3(p.x,1.62,p.y-size.z*0.5-0.06),Vector3(size.x*0.92,2.8,0.12))
 		item("red",Vector3(p.x,3.06,p.y-size.z*0.5-0.52),Vector3(size.x*0.94,0.16,1.28))

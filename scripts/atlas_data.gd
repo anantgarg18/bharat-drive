@@ -76,7 +76,10 @@ func route(from: Vector2,to: Vector2,from_height: float=0.0,to_height: float=0.0
 
 func nearest_level_node(point: Vector2,height: float) -> int:
 	var closest := nearest_node(point)
-	if not grades.contains_point(point):
+	if closest<0 or not grades.contains_point(point):
+		return closest
+	var closest_point:=graph.get_point_position(closest)
+	if absf(float(grades.heights.get(closest_point,0.0))-height)<=2.0:
 		return closest
 	var center:=Vector2i(floori(point.x/NODE_CELL),floori(point.y/NODE_CELL))
 	var best:=INF
@@ -88,7 +91,7 @@ func nearest_level_node(point: Vector2,height: float) -> int:
 				var p:=graph.get_point_position(id)
 				if absf(float(grades.heights.get(p,0.0))-height)>2.0:continue
 				var distance:=point.distance_squared_to(p)
-				if distance<best:
+				if distance<best or (distance==best and id<result):
 					best=distance
 					result=id
 	return result if result>=0 or absf(height)>2.0 else closest

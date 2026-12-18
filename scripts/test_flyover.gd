@@ -2,6 +2,7 @@ extends SceneTree
 const Atlas = preload("res://scripts/atlas_data.gd")
 const Driver = preload("res://scripts/driver.gd")
 const Traffic = preload("res://scripts/atlas_traffic.gd")
+const World = preload("res://scripts/atlas_world.gd")
 
 func _initialize() -> void:
 	call_deferred("run_test")
@@ -45,6 +46,7 @@ func run_test() -> void:
 	if not require_case(not ramp.is_empty(),"Missing collision test ramp"):return
 	if not await check_ramp_impacts(driver,grades,ramp):return
 	if not check_underpass(atlas,driver):return
+	if not await check_tunnel_geometry(atlas,driver):return
 
 	driver.position=Vector3(deck_center.x,6.05,deck_center.y)
 	var across: Vector2=(deck[1]-deck[0]).orthogonal().normalized()
@@ -74,6 +76,11 @@ func run_test() -> void:
 	traffic.records[0]["progress"]=3.0
 	traffic.place(0)
 	if not require_case(traffic.cars[0].position.y<-5.9,"Tunnel traffic stayed at surface level"):return
+	traffic.cars[0].visible=true
+	var below: Vector3=traffic.cars[0].position
+	var above:=Vector3(below.x,0.05,below.z)
+	if not require_case(traffic.spawn_clear(1,above) and not traffic.spawn_clear(1,below),
+		"Spawn clearance confused surface and tunnel vehicles"):return
 	if not require_case(not traffic.rectangles_overlap(Vector3(0,0,0),0.0,Vector3(2,2,4),Vector3(0,6,0),0.0,Vector3(2,2,4)),"Traffic overlap ignored height"):return
 	driver.stop_audio()
 	await create_timer(0.15).timeout
@@ -171,3 +178,36 @@ func check_underpass(atlas,driver) -> bool:
 		if not require_case(route.size()>4 and grades.heights.get(route[0],0.0)==-6.0,
 			"GPS snapped off the tunnel"):return false
 	return true
+
+
+func check_tunnel_geometry(atlas,driver) -> bool:
+	var world:=World.new()
+	world.atlas=atlas
+	root.add_child(world)
+	var grades=atlas.grades
+	var portal: Array=grades.TUNNEL_PORTALS[0]
+	var chain: Array=grades.corridors[grades.UNDERPASS+str(portal[0])]
+	var segment: Array=chain[chain.size()/2]
+	var point: Vector2=(segment[0]+segment[1])*0.5
+	var wall_normal: Vector2=(segment[1]-segment[0]).normalized().orthogonal()
+	world.update_around(Vector3(point.x,-5.95,point.y),true)
+	await physics_frame
+	var space:=world.get_world_3d().direct_space_state
+	var center:=Vector3(point.x,-4.0,point.y)
+	var ceiling:=space.intersect_ray(PhysicsRayQueryParameters3D.create(center,center+Vector3.UP*5.0,1))
+	var wall:=space.intersect_ray(PhysicsRayQueryParameters3D.create(center,center+Vector3(wall_normal.x,0.0,wall_normal.y)*6.5,1))
+	var ceiling_y: float=ceiling.get("position",Vector3.ZERO).y
+	var geometry_ok:=ceiling_y>=-0.45 and ceiling_y<=-0.25 and not wall.is_empty()
+	driver.position=Vector3(point.x,-5.95,point.y)
+	driver.rotation.y=atan2(-wall_normal.x,-wall_normal.y)
+	driver.speed=17.0
+	driver.collision_events=0
+	await physics_frame
+	for tick in range(30):
+		driver.drive(1.0/60.0,false,false,false,false)
+		if driver.collision_events>0:break
+	var impact_ok: bool=driver.collision_events>0 and absf(driver.position.y+5.95)<0.01 and driver.speed==0.0
+	world.queue_free()
+	await process_frame
+	return require_case(geometry_ok and impact_ok,
+		"Streamed tunnel clearance or collision containment failed")

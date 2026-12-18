@@ -37,6 +37,8 @@ var card_styles: Dictionary = {}
 var pedal_styles: Dictionary = {}
 var fps_elapsed:=0.0
 var cached_fps:=30
+var show_diagnostics:=false
+var diagnostic_traffic:=0
 const PREFS := "user://atlas_controls.cfg"
 
 func _ready() -> void:
@@ -214,6 +216,11 @@ func _process(delta: float) -> void:
 	if fps_elapsed>0.6:
 		fps_elapsed=0.0
 		cached_fps=int(Engine.get_frames_per_second())
+		if show_diagnostics and game.loaded:
+			diagnostic_traffic=0
+			for car in game.traffic.cars:
+				if car.visible:diagnostic_traffic+=1
+			queue_redraw()
 	if wheel_finger==-100 and absf(wheel_angle)>0.001:
 		wheel_angle=move_toward(wheel_angle,0.0,delta*7.0)
 		queue_redraw()
@@ -296,8 +303,10 @@ func _draw() -> void:
 	center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
 	card(Rect2(220,238,184,24),bg)
 	label_at(Vector2(230,254),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
-	draw_rect(Rect2(size.x-188,169,92,29),Color(0.04,0.08,0.10,0.78))
-	label_at(Vector2(size.x-180,190),"%d FPS"%cached_fps,14,Color("d2e1e7"))
+	if show_diagnostics:
+		card(Rect2(size.x-270,168,246,52),bg)
+		label_at(Vector2(size.x-257,189),"%d FPS · %.1f ms/frame"%[cached_fps,1000.0/maxf(1,cached_fps)],14,Color.WHITE)
+		label_at(Vector2(size.x-257,208),"%d traffic · %d chunks"%[diagnostic_traffic,game.world.chunks.size()],14,Color.WHITE)
 	if game.dest_name!="":
 		var r:=Rect2(size.x*0.5-177,18,354,50)
 		card(r,bg)
@@ -697,6 +706,9 @@ func open_settings() -> void:
 		game.prepare_route()
 		game.dest_name=""
 		close_panel())
+	add_button(grid,"Live diagnostics / "+("ON" if show_diagnostics else "OFF"),func():
+		show_diagnostics=not show_diagnostics
+		open_settings())
 	add_button(grid,"15-second performance test",func():
 		close_panel()
 		game.start_benchmark())
