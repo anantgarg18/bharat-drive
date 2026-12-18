@@ -512,6 +512,28 @@ static func junction_boundary(point: Vector2, arms: Array, width: float) -> Pack
 	if outline.size()>1 and outline[0]==outline[-1]:outline.remove_at(outline.size()-1)
 	return outline
 
+# A wide same-direction fork can share pavement. Preserve tagged sidewalks and
+# lanes, but avoid drawing inferred kerbs and solid edges inside its branch.
+static func inside_fork_pavement(point: Vector2,road: Array,branches: Array) -> bool:
+	var direction:=Vector2(road[2]-road[0],road[3]-road[1]).normalized()*float(road[5])
+	for other in branches:
+		if other==road or other[5]==0 or other[14]!=road[14]:continue
+		var start:=Vector2(other[0],other[1])
+		var axis:=Vector2(other[2],other[3])-start
+		var length:=axis.length()
+		if length<0.5:continue
+		var heading:=axis/length
+		if direction.dot(heading*float(other[5]))<0.975:continue
+		var offset:=point-start
+		var station:=offset.dot(heading)
+		if station<0.0 or station>length:continue
+		var lateral:=offset.dot(Vector2(-heading.y,heading.x))
+		var minus:=float(other[16]) if other.size()>17 else 0.0
+		var plus:=float(other[17]) if other.size()>17 else 0.0
+		var half:=float(other[4])*0.5-0.12
+		if lateral>=-half+minus and lateral<=half-plus:return true
+	return false
+
 func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var root:=Node3D.new()
 	add_child(root)
@@ -655,6 +677,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var has_tunnel_surface:=false
 	var tunnel_lamps: Array[Transform3D]=[]
 	var tunnel_markers: Array[Transform3D]=[]
+	var nelson_branches: Array=[]
+	for road in data["r"]:
+		if road[7]=="Nelson Mandela Marg" and int(road[14])==0 and int(road[5])!=0:
+			nelson_branches.append(road)
 	for r in data["r"]:
 		var a:=Vector3(float(r[0]),0,float(r[1]))
 		var b:=Vector3(float(r[2]),0,float(r[3]))
@@ -752,6 +778,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			2:earth_roads.append(road_transform)
 			_:roads.append(road_transform)
 		var sidewalk:=int(r[10]) if r.size()>10 else -1
+		var reviewed_fork:=road_name=="Nelson Mandela Marg" and layer==0 and int(r[5])!=0 and Vector2(center.x,center.z).distance_squared_to(Vector2(4070,-5650))<175.0*175.0
 		if sidewalk>=0:source_sidewalk_count+=1
 		if width>=5.0 and not road_type.contains("motorway") and not road_type.contains("link"):
 			for side in [-1.0,1.0]:
@@ -765,8 +792,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 				var cut_b:=minf(width*0.6,length*0.22) if int(road_endpoints[road_endpoint_key(Vector2(b.x,b.z),layer)][0])>=3 else 0.0
 				var walk_length:=maxf(0.2,length-cut_a-cut_b)
 				var p:=center+direction*(cut_a-cut_b)*0.5+side_dir*sign_side*(curb_offset+0.8)+Vector3(0,0.07,0)
-				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
 				var kerb:=p-side_dir*sign_side*0.74+Vector3(0,0.065,0)
+				if reviewed_fork and sidewalk<0 and inside_fork_pavement(Vector2(kerb.x,kerb.z),r,nelson_branches):continue
+				walks.append(Transform3D(basis*Basis.from_scale(Vector3(1.6,0.14,walk_length)),p))
 				trims.append(Transform3D(basis*Basis.from_scale(Vector3(0.16,0.12,walk_length)),kerb))
 				if length>8.0 and center.distance_to(origin)<350.0:
 					var tree_pos:=center+side_dir*sign_side*(curb_offset+2.7)
@@ -831,7 +859,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 						lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.12,0.008,minf(3.0,paint_length*0.5))),p+side_dir*lane_offset+Vector3(0,0.036,0)))
 				var paint_center:=a+direction*((paint_start+paint_end)*0.5)
 				for side in [-1.0,1.0]:
-					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,paint_length)),paint_center+side_dir*(paved_offset+float(side)*(paved_width*0.5-0.35))+Vector3(0,0.037,0)))
+					var edge:=paint_center+side_dir*(paved_offset+float(side)*(paved_width*0.5-0.35))
+					if reviewed_fork and inside_fork_pavement(Vector2(edge.x,edge.z),r,nelson_branches):continue
+					lines.append(Transform3D(basis*Basis.from_scale(Vector3(0.10,0.008,paint_length)),edge+Vector3(0,0.037,0)))
 		if road_name!="" and not named_roads.has(road_name) and named_roads.size()<8 and length>12.0 and center.distance_to(origin)<200.0:
 			named_roads[road_name]=true
 			var sign_pos:=center+side_dir*(width*0.5+1.5)

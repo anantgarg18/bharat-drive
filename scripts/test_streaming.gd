@@ -32,6 +32,17 @@ func run_test() -> void:
 		push_error("Short junction did not preserve its fallback geometry")
 		quit(1)
 		return
+	var branch_a:=[0.0,0.0,40.0,0.0,12.0,1,"primary","Merge",2,"asphalt",-1,"","","",0]
+	var branch_b:=[0.0,4.0,40.0,4.0,12.0,1,"primary","Merge",2,"asphalt",-1,"","","",0]
+	if not World.inside_fork_pavement(Vector2(10,6),branch_a,[branch_a,branch_b]) or World.inside_fork_pavement(Vector2(10,-6),branch_a,[branch_a,branch_b]):
+		push_error("Fork pavement test failed to distinguish interior and exterior kerbs")
+		quit(1)
+		return
+	branch_b[5]=-1
+	if World.inside_fork_pavement(Vector2(10,6),branch_a,[branch_a,branch_b]):
+		push_error("Fork pavement test treated an opposing road as a shared merge")
+		quit(1)
+		return
 	var atlas = Atlas.new()
 	if not atlas.load_map():
 		push_error("Streaming test requires offline map")

@@ -85,3 +85,5 @@ All 20 local Sprint VI integration groups passed, including strict cached import
 The targeted follow-up passed flyover/underpass, streaming, scene, realism and touch validation. Regression checks prove the Balanced tunnel pool illuminates in daylight, Smooth uses no dynamic tunnel lights, and eligible mixed-width junctions retain their narrow approach cross-sections.
 
 Build 79's Compatibility APK passed metadata and v1/v2/v3 signature validation. Build 79 and 78 Vulkan logs show signed packages followed by badging failure on the Godot 4.4.1 binary manifest feature types. The follow-up tests the two-feature manifest normalization. CI will now withhold the Vulkan artifact unless both signature and package metadata checks complete successfully.
+
+The Nelson Mandela follow-up passed production streaming, the narrow mixed-width junction fixture, and a same-direction branch fixture that rejects opposing-carriageway and exterior-edge matches. Matched desktop renders show the inferred kerbs and solid paint removed from the shared pavement. Routing and collisions were unchanged by this cosmetic correction.
