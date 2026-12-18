@@ -1571,7 +1571,7 @@ func candidate_roof_style(b: Array,p: Vector2) -> int:
 		return 2 if seed%2==0 else 1
 	return 0
 
-func roof_style(b: Array,ring: PackedVector2Array,p: Vector2) -> int:
+func roof_style(b: Array,ring: PackedVector2Array,p := Vector2.ZERO) -> int:
 	if ring.size()!=4:return 0
 	var style:=candidate_roof_style(b,p)
 	if style==0:return 0

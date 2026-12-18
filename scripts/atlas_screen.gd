@@ -547,9 +547,20 @@ func open_route_map() -> void:
 	add_button(row,"ZOOM −",func():map_view.zoom(1.55))
 	add_button(row,"MY CAR",map_view.recenter)
 	add_button(row,"FULL ROUTE",map_view.fit_route)
+	add_button(row,"SET PIN",func():set_map_pin(map_view))
 	add_button(row,"FIND PLACE",open_search)
 	add_button(row,"DRIVE",close_panel)
-	body.add_child(make_label("Drag to pan • Pinch or +/− to zoom • Yellow arrow = car facing • Blue = route",15))
+	body.add_child(make_label("Pan the crosshair to a road and tap SET PIN • Pinch or +/− to zoom",15))
+
+func set_map_pin(map_view: RouteMap) -> void:
+	var point:=map_view.center_point()
+	var node: int=game.atlas.nearest_level_node(point,0.0)
+	if node<0 or game.atlas.graph.get_point_position(node).distance_squared_to(point)>100.0*100.0:
+		notice="Move the pin within 100 m of a surface road"
+		close_panel()
+		return
+	var target: Vector2=game.atlas.graph.get_point_position(node)
+	game.set_destination(["Map pin",target.x,target.y])
 
 func open_garage() -> void:
 	selected=game.car.model

@@ -486,9 +486,92 @@ func run_test() -> void:
 			push_error("Reverse lamps stayed on in forward gear")
 			quit(1)
 			return
+	var route_map=preload("res://scripts/atlas_route_map.gd").new()
+	route_map.game=game
+	route_map.size=Vector2(840,480)
+	route_map.follow=false
+	route_map.world_center=Vector2(1200,1200)
+	var pixel:=Vector2(500,180)
+	var before: Vector2=route_map.center_point()+(pixel-route_map.size*0.5)/route_map.pixels_per_metre()
+	route_map.zoom_at(0.6,pixel)
+	var after: Vector2=route_map.center_point()+(pixel-route_map.size*0.5)/route_map.pixels_per_metre()
+	route_map.free()
+	if not before.is_equal_approx(after):
+		push_error("Pinch zoom moved the road underneath the focal point")
+		quit(1)
+		return
 	game.car.transmission.gear=saved_gear
+	if not await verify_live_tunnel_portals(game):
+		push_error("Live Sikandarpur ramp, cockpit or save/restore regression")
+		quit(1)
+		return
 	game.car.stop_audio()
 	await create_timer(0.15).timeout
 	game.queue_free()
 	await process_frame
 	quit(0)
+
+# The physics-only grade fixture drives the entire routes. This integration
+# check exercises the actual streamed scene, camera, active traffic and save.
+func verify_live_tunnel_portals(game) -> bool:
+	game.set_physics_process(false)
+	var grades=game.atlas.grades
+	var tested:=0
+	for portal in grades.TUNNEL_PORTALS:
+		var chain: Array=grades.corridors[grades.UNDERPASS+str(portal[0])]
+		for uphill in [false,true]:
+			var sample: Array=[]
+			var best_length:=0.0
+			for segment in chain:
+				var change: float=segment[4]-segment[3]
+				if absf(change)<1.0 or (change>0.0)!=uphill:continue
+				var length: float=segment[0].distance_to(segment[1])
+				if length>best_length:
+					sample=segment
+					best_length=length
+			if sample.is_empty():return false
+			var a: Vector2=sample[0]
+			var b: Vector2=sample[1]
+			var direction:=a.direction_to(b)
+			var point:=a.lerp(b,0.25)
+			var height:=lerpf(sample[3],sample[4],0.25)
+			game.car.select_vehicle(5 if uphill else 4,2)
+			game.car.teleport(point,atan2(-direction.x,-direction.y),height)
+			game.car.set_headlights(true)
+			game.camera_mode=1
+			game.car.set_cockpit(true)
+			game.world.update_around(game.car.position,true)
+			game.traffic.reset_nearby()
+			await physics_frame
+			for tick in range(90):
+				game.traffic.tick(1.0/30.0)
+				if tick<20:
+					game.car.drive(1.0/60.0,true,false,false,false)
+					game.update_camera(1.0/60.0)
+			var position: Vector3=game.car.position
+			if not position.is_finite() or absf(position.y-height-0.05)>0.3:
+				print("Ramp ",tested," lost support: ",position.y," expected near ",height+0.05)
+				return false
+			if not game.camera.global_position.is_finite() or not game.car.lights[0].is_visible_in_tree():
+				print("Ramp ",tested," lost the cockpit camera or headlight")
+				return false
+			var populated:=0
+			for index in range(game.traffic.cars.size()):
+				if not game.traffic.cars[index].visible:continue
+				populated+=1
+				if game.traffic.overlaps_player(index) or game.traffic.overlaps_traffic(index):
+					print("Ramp ",tested," detected a traffic overlap")
+					return false
+			if populated==0:
+				print("Ramp ",tested," had no active traffic specimens")
+				return false
+			game.car.save_path="user://tunnel_portal_regression.json"
+			game.car.save_progress()
+			game.car.position=Vector3(10,0.05,10)
+			game.car.restore()
+			if game.car.position.distance_to(position)>0.015:
+				print("Ramp ",tested," restore mismatch: ",position," to ",game.car.position)
+				return false
+			tested+=1
+	print("PASS: ",tested," streamed Sikandarpur ramps with bus/truck cockpit lights, live AI and below-grade save/reload")
+	return tested==4

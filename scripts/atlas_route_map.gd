@@ -56,10 +56,22 @@ func zoom(factor: float) -> void:
 	automatic_zoom=false
 	queue_redraw()
 
+func zoom_at(factor: float,pixel: Vector2) -> void:
+	if not is_finite(factor) or factor<=0.0:return
+	if follow:world_center=vehicle_position()
+	follow=false
+	var angle:=vehicle_heading().angle()+PI*0.5 if heading_up else 0.0
+	var offset:=(pixel-size*0.5).rotated(angle)
+	var before:=offset/pixels_per_metre()
+	zoom(factor)
+	world_center=(world_center+before-offset/pixels_per_metre()).clamp(Vector2(-24000,-24000),Vector2(24000,24000))
+
+func center_point() -> Vector2:
+	return vehicle_position() if follow else world_center
+
 func recenter() -> void:
 	follow=true
 	world_center=vehicle_position()
-	span=220.0
 	queue_redraw()
 
 func fit_route() -> void:
@@ -103,12 +115,13 @@ func _gui_input(event: InputEvent) -> void:
 				var other: Vector2=touches[key]
 				var before:=maxf(10.0,old.distance_to(other))
 				var after:=maxf(10.0,event.position.distance_to(other))
-				zoom(before/after)
+				zoom_at(before/after,(old+other)*0.5)
+				pan((event.position-old)*0.5)
 		else:pan(event.relative)
 		accept_event()
 	elif event is InputEventMouseButton:
-		if event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom(0.75)
-		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom(1.33)
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom_at(0.75,event.position)
+		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom_at(1.33,event.position)
 		elif event.button_index==MOUSE_BUTTON_LEFT:drag_mouse=event.pressed
 		accept_event()
 	elif event is InputEventMouseMotion and drag_mouse:
@@ -225,6 +238,8 @@ func _draw() -> void:
 		var n:=center+north*(radius-11)
 		draw_string(font,n+Vector2(-4,4),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
 	else:
+		draw_line(center-Vector2(12,0),center+Vector2(12,0),Color("fff3c0"),1.5,true)
+		draw_line(center-Vector2(0,12),center+Vector2(0,12),Color("fff3c0"),1.5,true)
 		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: heading  •  Blue: route  •  Amber: elevated  •  Violet: tunnel",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
 		draw_string(font,Vector2(14,size.y-14),"%.0f m  |  © OpenStreetMap contributors"%(span*2.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("d6e1e5"))
 
