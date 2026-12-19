@@ -92,3 +92,9 @@
 
 - Give competing approaches at mapped signals and directed merges a shared reservation. Drivers wait outside the turning space and let the rear of the granted vehicle clear first.
 - Hold new traffic spawns outside controlled junctions and retain existing directional edges, lane placement and grade-aware collision tests.
+
+## v0.39 performance checkpoint
+
+- Smooth loads lower-cost player vehicle meshes, including the Crown SUV, and keeps traffic on lightweight proxies. Balanced and High retain the detailed variants.
+- Cache repeated lane-offset queries per streamed neighbourhood and reuse the same lane geometry and directions.
+- Add median FPS, longest continuous stall, maximum frame time and device metadata to the optional performance report.

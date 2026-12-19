@@ -118,3 +118,7 @@ Build 86, source dda1309, passed all 22 regression groups and GitHub Actions run
 ## v0.38 directed junction queues
 
 `scripts/test_v38_junction_flow.gd` exercised one mapped signal and one mapped merge, each for 300 seeded simulated seconds at 30 Hz. The signal cleared 63 vehicles with 28 successful stop-and-release events. The merge cleared 114 vehicles with 53 stop-and-release events. Each approach recorded over five queue releases. The replay reported no collider overlap or starvation over 44 seconds. The existing signal, traffic recovery, 300-second Smooth traffic, featured route and flyover tests also passed. Desktop Compatibility captures using `tools/preview_v38_junction_flow.gd` show a bus clearing the merge while the following queue waits. Road topology, traffic signal timing and terrain are unchanged.
+
+## v0.39 performance regression
+
+`test_v39_performance_budgets.gd` verifies the Smooth Crown SUV triangle cap and animated front wheels, restoration of the detailed Balanced SUV, two quality changes without retained traffic rigs, bounded lane offsets with map-tile invalidation, and the telemetry median/stall math. The targeted regression and actual matched Compatibility render passed locally. Use the matched handset procedure in PERFORMANCE_REPORT.md before marking the version accepted.

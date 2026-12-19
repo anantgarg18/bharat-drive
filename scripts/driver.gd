@@ -73,7 +73,7 @@ func _ready() -> void:
 	add_child(shell)
 	headlight_mount=Node3D.new()
 	add_child(headlight_mount)
-	select_vehicle(0,0)
+	select_vehicle(model,paint_index)
 	engine_audio = AudioStreamPlayer.new()
 	engine_audio.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(engine_audio)
@@ -142,13 +142,13 @@ func select_vehicle(index: int, paint: int) -> void:
 func set_smooth_exterior(enabled: bool) -> void:
 	if smooth_exterior==enabled:return
 	smooth_exterior=enabled
-	if model in [0,2,6,7,11]:rebuild_shell()
+	if Art.has_smooth_variant(model):rebuild_shell()
 
 func rebuild_shell() -> void:
 	for child in shell.get_children():
 		shell.remove_child(child)
 		child.queue_free()
-	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model in [0,2,6,7,11] and smooth_exterior))
+	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (smooth_exterior and Art.has_smooth_variant(model)))
 	build_signal_lamps()
 
 func set_driving_experience(unlimited: bool, limit: int, assist: bool=true) -> void:

@@ -24,3 +24,7 @@ Lock the acceptance set below before implementing each version. Changing it requ
 | v0.48 | Advanced simulation | Add opt-in time-of-day traffic demand with three scheduled density periods. Verify all transitions in a 20-minute accelerated-clock run without exceeding the active traffic cap. Load and drive an existing career save with the option off. |
 | v0.49 | Comprehensive quality assurance | Pass the full automated and Android installation matrices on two devices. Complete regression triage with zero reproducible release blockers and record all accepted limitations. |
 | v0.50 | Consolidated major release | Produce and verify both signed release candidates from one tagged checkpoint, lock the offline save migration and run one end-to-end acceptance pass on each reference device. Seek explicit approval for stable publication. |
+
+### Device-dependent v0.39 gate
+
+The v0.39 engineering checkpoint and telemetry instructions are in PERFORMANCE_REPORT.md. Keep its original handset acceptance criteria unchanged. Independent v0.40 navigation work can start from the validated v0.39 development checkpoint while the matched physical runs are pending.

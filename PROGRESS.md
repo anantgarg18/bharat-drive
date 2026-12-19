@@ -210,3 +210,7 @@ City Auto and Ridge Pickup use original Blender shells and new cockpit rigs. Tar
 ## development-v38
 
 Mapped signal and directed-merge yielding is implemented. Each acceptance scenario ran for 300 seeded simulated seconds at 30 Hz with no collider overlap. The signal recorded 28 stop-and-release events and the merge recorded 53. Matched desktop evidence is in `/workspace/bd11/evidence/junction-*.jpg`. Start v0.39 with the existing traffic benchmark and verify any CPU changes against the same scenario. Await the exact signed v0.38 integration before tagging it. The v0.39 device gates are finite and remain pending on the two reference handsets.
+
+## development-v39
+
+Smooth now selects the lightweight vehicle variants and keeps only traffic proxies resident. The Crown SUV scene draw count fell from 201 to 125 in the matched Compatibility desktop view. The bounded lane offset cache returned identical results across 384 sampled directed edges. Follow PERFORMANCE_REPORT.md for the two matched twenty-minute handset tests. Do not tag v0.39 as accepted while the physical criteria are open. Continue independently with the five-location v0.40 source and route audit after the development package validates.

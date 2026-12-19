@@ -154,6 +154,9 @@ static func build(parent: Node3D, paint: Color) -> Array[Node3D]:
 	parent.add_child(plate)
 	return wheels
 
+static func has_smooth_variant(index: int) -> bool:
+	return index in [6,7,19] or not daily_car_path(index).is_empty() or not external_car_path(index).is_empty()
+
 static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=true) -> Array[Node3D]:
 	var licensed_path:=daily_car_path(index)
 	if high_detail and licensed_path!="" and ResourceLoader.exists(licensed_path):
@@ -173,7 +176,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 		var imported:=concept_car(parent,paint)
 		if not imported.is_empty():return imported
 	if index>=10 and not CITY_SHELLS.has(index):
-		return sculpted_car(parent,index,paint)
+		return sculpted_car(parent,index,paint,high_detail)
 	var body := mat(paint,0.30,0.35)
 	var glass := mat(Color("284653"),0.20,0.22)
 	var trim := mat(Color("222930"),0.72)
@@ -554,7 +557,7 @@ static func motorcycle(parent: Node3D,paint: Color) -> Array[Node3D]:
 
 # Original designs with independent silhouette, cabin geometry, proportions and trim.
 # No logos, exact manufacturer meshes or endorsement claims.
-static func sculpted_car(parent: Node3D,index: int,paint: Color) -> Array[Node3D]:
+static func sculpted_car(parent: Node3D,index: int,paint: Color,high_detail: bool) -> Array[Node3D]:
 	var dimensions := Catalog.SIZES[index]
 	var l := dimensions.z*0.5
 	var w := dimensions.x*0.5
@@ -575,58 +578,72 @@ static func sculpted_car(parent: Node3D,index: int,paint: Color) -> Array[Node3D
 	var tire := mat(Color("15171a"),0.94)
 	var red := mat(Color("eb354a"),0.26,0.0,0.9)
 	var white := mat(Color("e5f1ff"),0.21,0.0,1.0)
+	var plate:=mat(Color("e9e9dc"),0.6)
+	var body_parts:=parent if high_detail else Node3D.new()
 	var bottom := radius*0.71
-	loft(parent,[[-l,w*(0.68 if sport else 0.79),bottom,belt*0.70],[-l+0.18,w*0.96,bottom,belt*0.90],[-l*0.57,w,bottom,belt],[-l*0.13,w*0.96,bottom,belt*1.01],[l*0.35,w*0.96,bottom,belt],[l*0.65,w,bottom,belt*0.98],[l-0.12,w*0.94,bottom,belt*0.88],[l,w*0.80,bottom+0.04,belt*0.80]],body)
+	loft(body_parts,[[-l,w*(0.68 if sport else 0.79),bottom,belt*0.70],[-l+0.18,w*0.96,bottom,belt*0.90],[-l*0.57,w,bottom,belt],[-l*0.13,w*0.96,bottom,belt*1.01],[l*0.35,w*0.96,bottom,belt],[l*0.65,w,bottom,belt*0.98],[l-0.12,w*0.94,bottom,belt*0.88],[l,w*0.80,bottom+0.04,belt*0.80]],body)
 	var cf := -l*rfront
 	var cr := l*rrear
 	var roof_front := cf+(cr-cf)*(0.28 if sport else 0.19)
 	var roof_rear := cr-(cr-cf)*(0.39 if sport else 0.16)
 	var cw := w*(0.68 if sport else 0.79)
-	loft(parent,[[cf,w*0.84,belt,belt+0.045],[roof_front,cw,belt,h-0.11],[roof_rear,cw,belt,h-0.11],[cr,w*0.81,belt,belt+0.04]],glass)
-	loft(parent,[[roof_front-0.07,cw,h-0.14,h-0.08],[roof_front+0.06,cw*1.02,h-0.14,h],[roof_rear-0.06,cw*1.02,h-0.14,h],[roof_rear+0.08,cw,h-0.14,h-0.06]],body)
+	loft(body_parts,[[cf,w*0.84,belt,belt+0.045],[roof_front,cw,belt,h-0.11],[roof_rear,cw,belt,h-0.11],[cr,w*0.81,belt,belt+0.04]],glass)
+	loft(body_parts,[[roof_front-0.07,cw,h-0.14,h-0.08],[roof_front+0.06,cw*1.02,h-0.14,h],[roof_rear-0.06,cw*1.02,h-0.14,h],[roof_rear+0.08,cw,h-0.14,h-0.06]],body)
 	var grille_w := w*(1.30 if luxury else 1.08)
 	if electric:
-		box(parent,Vector3(0,belt*0.72,-l-0.018),Vector3(grille_w,0.075,0.06),white)
+		box(body_parts,Vector3(0,belt*0.72,-l-0.018),Vector3(grille_w,0.075,0.06),white)
 	else:
-		box(parent,Vector3(0,belt*0.65,-l-0.017),Vector3(grille_w,belt*0.25,0.06),metal if luxury else black)
+		box(body_parts,Vector3(0,belt*0.65,-l-0.017),Vector3(grille_w,belt*0.25,0.06),metal if luxury else black)
 		for i in range(7 if luxury else 4):
 			var y := belt*0.56+float(i)*(belt*0.17)/6.0
-			box(parent,Vector3(0,y,-l-0.05),Vector3(grille_w*0.93,0.015,0.03),black if luxury else metal)
-	box(parent,Vector3(0,bottom+0.045,-l+0.09),Vector3(w*1.81,0.09,0.28),black)
-	box(parent,Vector3(0,bottom+0.045,l-0.09),Vector3(w*1.80,0.09,0.27),black)
+			box(body_parts,Vector3(0,y,-l-0.05),Vector3(grille_w*0.93,0.015,0.03),black if luxury else metal)
+	box(body_parts,Vector3(0,bottom+0.045,-l+0.09),Vector3(w*1.81,0.09,0.28),black)
+	box(body_parts,Vector3(0,bottom+0.045,l-0.09),Vector3(w*1.80,0.09,0.27),black)
 	var wheels: Array[Node3D] = []
 	for side in [-1.0,1.0]:
 		var x := float(side)
-		box(parent,Vector3(x*w*0.61,belt*0.82,-l-0.025),Vector3(w*0.43,0.08 if sport else 0.13,0.07),white)
-		box(parent,Vector3(x*w*0.65,belt*0.82,l+0.025),Vector3(w*0.45,0.09,0.07),red)
-		box(parent,Vector3(x*w*0.98,bottom+0.12,0),Vector3(0.075,0.13,l*0.97),black)
-		box(parent,Vector3(x*w*1.01,belt+0.16,cf+0.16),Vector3(0.22,0.12,0.23),body)
+		box(body_parts,Vector3(x*w*0.61,belt*0.82,-l-0.025),Vector3(w*0.43,0.08 if sport else 0.13,0.07),white)
+		box(body_parts,Vector3(x*w*0.65,belt*0.82,l+0.025),Vector3(w*0.45,0.09,0.07),red)
+		box(body_parts,Vector3(x*w*0.98,bottom+0.12,0),Vector3(0.075,0.13,l*0.97),black)
+		box(body_parts,Vector3(x*w*1.01,belt+0.16,cf+0.16),Vector3(0.22,0.12,0.23),body)
 		for z in [0.0,l*0.32] if not sport else [0.05]:
-			box(parent,Vector3(x*w*0.98,belt-0.08,z),Vector3(0.03,0.044,0.18),metal)
-		box(parent,Vector3(x*cw*1.01,belt+(h-belt)*0.44,(roof_front+roof_rear)*0.5),Vector3(0.03,(h-belt)*0.70,0.10),black)
+			box(body_parts,Vector3(x*w*0.98,belt-0.08,z),Vector3(0.03,0.044,0.18),metal)
+		box(body_parts,Vector3(x*cw*1.01,belt+(h-belt)*0.44,(roof_front+roof_rear)*0.5),Vector3(0.03,(h-belt)*0.70,0.10),black)
 		if utility:
-			box(parent,Vector3(x*cw*0.85,h+0.065,(roof_front+roof_rear)*0.5),Vector3(0.075,0.09,maxf(0.5,roof_rear-roof_front)),metal)
+			box(body_parts,Vector3(x*cw*0.85,h+0.065,(roof_front+roof_rear)*0.5),Vector3(0.075,0.09,maxf(0.5,roof_rear-roof_front)),metal)
 		if sport:
-			box(parent,Vector3(x*w*0.99,belt*0.66,l*0.38),Vector3(0.04,0.16,0.42),black)
+			box(body_parts,Vector3(x*w*0.99,belt*0.66,l*0.38),Vector3(0.04,0.16,0.42),black)
 		for z in [-l*0.65,l*0.64]:
-			var hub := Node3D.new()
-			hub.position = Vector3(x*(w-0.035),radius,z)
-			parent.add_child(hub)
-			disk(hub,radius,radius*0.73,tire)
-			disk(hub,radius*0.74,radius*0.74,black)
-			disk(hub,radius*0.68,0.035,metal,x*radius*0.38)
-			disk(hub,radius*0.49,0.045,black,x*radius*0.41)
-			for spoke in range(7 if luxury else 5):
-				var sp := box(hub,Vector3(x*radius*0.43,0,0),Vector3(0.025,radius*1.20,0.045),metal)
-				sp.rotation.x = TAU*float(spoke)/float(7 if luxury else 5)
+			var pivot:=Node3D.new()
+			pivot.position=Vector3(x*(w-0.035),radius,z)
+			parent.add_child(pivot)
+			var hub:=Node3D.new()
+			hub.set_meta("radius",radius)
+			hub.set_meta("front",z<0.0)
+			pivot.add_child(hub)
+			if high_detail:
+				disk(hub,radius,radius*0.73,tire)
+				disk(hub,radius*0.74,radius*0.74,black)
+				disk(hub,radius*0.68,0.035,metal,x*radius*0.38)
+				disk(hub,radius*0.49,0.045,black,x*radius*0.41)
+				for spoke in range(7 if luxury else 5):
+					var sp := box(hub,Vector3(x*radius*0.43,0,0),Vector3(0.025,radius*1.20,0.045),metal)
+					sp.rotation.x = TAU*float(spoke)/float(7 if luxury else 5)
+			else:
+				styled_wheel(hub,radius,x,tire,metal,black,false)
 			wheels.append(hub)
 	if kind in [9,10,11]:
-		box(parent,Vector3(0,belt+0.18,l*0.77),Vector3(w*1.72,0.07,0.31),black)
+		box(body_parts,Vector3(0,belt+0.18,l*0.77),Vector3(w*1.72,0.07,0.31),black)
 		for side in [-1.0,1.0]:
-			box(parent,Vector3(float(side)*w*0.43,belt+0.06,l*0.77),Vector3(0.07,0.25,0.10),black)
+			box(body_parts,Vector3(float(side)*w*0.43,belt+0.06,l*0.77),Vector3(0.07,0.25,0.10),black)
 	if luxury:
-		box(parent,Vector3(0,belt*0.83,l+0.037),Vector3(w*1.05,0.037,0.04),metal)
-	box(parent,Vector3(0,belt*0.61,l+0.045),Vector3(0.46,0.12,0.035),mat(Color("e9e9dc"),0.6))
+		box(body_parts,Vector3(0,belt*0.83,l+0.037),Vector3(w*1.05,0.037,0.04),metal)
+	box(body_parts,Vector3(0,belt*0.61,l+0.045),Vector3(0.46,0.12,0.035),plate)
+	if not high_detail:
+		var exterior:=MeshInstance3D.new()
+		exterior.mesh=batch_meshes(body_parts,[body,glass,black,metal,red,white,plate])
+		body_parts.free()
+		parent.add_child(exterior)
 	return wheels
 
 # CarConcept: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0.

@@ -33,6 +33,9 @@ var avoided_jumps:=0
 var recycled_blocked:=0
 var lanes: Dictionary={}
 var lane_tile:=Vector2i(99999,99999)
+var lane_offsets: Dictionary={}
+const MAX_CACHED_LANE_EDGES:=1024
+var detail_loaded:=false
 
 func _ready() -> void:
 	rng.seed=20261214
@@ -47,15 +50,6 @@ func _ready() -> void:
 		var low:=Proxy.make(model,color)
 		body.add_child(low)
 		proxy_count+=1
-		var detail: Node3D
-		var wheel_nodes: Array[Node3D]=[]
-		if i<6:
-			detail=Node3D.new()
-			detail.name="NearDetail"
-			body.add_child(detail)
-			wheel_nodes=Art.fleet(detail,model,color,i<3)
-			if detail.has_node("ImportedDailyVehicle"):detailed_count+=1
-			detail.visible=false
 		preload("res://scripts/contact_shadow.gd").make(body,Catalog.SIZES[model])
 		var shape:=BoxShape3D.new()
 		shape.size=Catalog.SIZES[model]
@@ -64,15 +58,40 @@ func _ready() -> void:
 		col.position.y=Catalog.SIZES[model].y*0.5
 		body.add_child(col)
 		cars.append(body)
-		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":wheel_nodes,"size":Catalog.SIZES[model],"proxy":low,"detail":detail})
+		records.append({"a":-1,"b":-1,"progress":0.0,"speed":8.0,"target_speed":8.0,"wheels":[],"size":Catalog.SIZES[model],"proxy":low,"detail":null,"model":model,"paint":color})
 		body.visible=false
 		body.collision_layer=0
+
+func configure_detail(enabled: bool) -> void:
+	if detail_loaded==enabled:return
+	detail_loaded=enabled
+	detailed_count=0
+	for i in range(mini(6,records.size())):
+		var r:=records[i]
+		if enabled:
+			var rig:=Node3D.new()
+			rig.name="NearDetail"
+			rig.hide()
+			cars[i].add_child(rig)
+			r["detail"]=rig
+			r["wheels"]=Art.fleet(rig,r["model"],r["paint"],i<3)
+			if rig.has_node("ImportedDailyVehicle"):detailed_count+=1
+		else:
+			var rig: Node3D=r["detail"]
+			r["detail"]=null
+			r["wheels"]=[]
+			r["proxy"].show()
+			if is_instance_valid(rig):
+				cars[i].remove_child(rig)
+				rig.queue_free()
+	if not enabled:visible_detail_count=0
 
 func refresh_lanes() -> void:
 	var tile:=Vector2i(floori(player.position.x/400.0),floori(player.position.z/400.0))
 	if tile==lane_tile:return
 	lane_tile=tile
 	lanes.clear()
+	lane_offsets.clear()
 	for x in range(tile.x-1,tile.x+2):
 		for z in range(tile.y-1,tile.y+2):
 			var key:="%d,%d"%[x,z]
@@ -86,6 +105,10 @@ func refresh_lanes() -> void:
 				lanes[cell].append(r)
 
 func lane_offset(a: Vector2,b: Vector2) -> float:
+	var edge:=Vector4(a.x,a.y,b.x,b.y)
+	var cached: Variant=lane_offsets.get(edge)
+	if cached!=null:return cached
+	var direction:=(b-a).normalized()
 	var p:=(a+b)*0.5
 	var cell:=Vector2i(floori(p.x/40.0),floori(p.y/40.0))
 	var width:=5.5
@@ -97,12 +120,14 @@ func lane_offset(a: Vector2,b: Vector2) -> float:
 				var c:=Vector2(float(r[0]),float(r[1]))
 				var d:=Vector2(float(r[2]),float(r[3]))
 				var value:=p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,c,d))
-				value+=4.0*(1.0-absf((b-a).normalized().dot((d-c).normalized())))
+				value+=4.0*(1.0-absf(direction.dot((d-c).normalized())))
 				if value<score:
 					score=value
 					width=float(r[4])
 					one_way=int(r[5]) if r.size()>5 else 0
-	return 0.0 if one_way!=0 else clampf(width*0.21,0.7,2.3)
+	var offset:=0.0 if one_way!=0 else clampf(width*0.21,0.7,2.3)
+	if lane_offsets.size()<MAX_CACHED_LANE_EDGES:lane_offsets[edge]=offset
+	return offset
 
 func set_density(count: int) -> void:
 	density=clampi(count,0,cars.size())

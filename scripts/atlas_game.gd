@@ -124,13 +124,18 @@ func _ready() -> void:
 		world = World.new()
 		world.atlas = atlas
 		add_child(world)
+		var cfg:=ConfigFile.new()
+		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args() and not "--graphics-preview" in OS.get_cmdline_user_args()
+		if saved:quality=posmod(int(cfg.get_value("drive","quality",1)),3)
 		car = Driver.new()
+		car.smooth_exterior=quality==0
+		car.model=int(cfg.get_value("drive","model",19)) if saved else 2
+		car.paint_index=int(cfg.get_value("drive","paint",2)) if saved else 0
 		car.world_limit = 20000.0
 		car.road_support = atlas.grades.sample
 		car.stream_speed_limit=world.resident_speed_limit
 		car.save_path = "user://atlas_drive_v5.json"
 		add_child(car)
-		car.select_vehicle(2,0)
 		var hits := atlas.search("Malviya Nagar Metro Station")
 		var start := Vector2(8600,-4200)
 		if not hits.is_empty():start = Vector2(float(hits[0][1]),float(hits[0][2]))
@@ -138,10 +143,7 @@ func _ready() -> void:
 		var near: Vector2=spawn.get("position",start)
 		car.rotation.y=float(spawn.get("yaw",0.0))
 		car.position=Vector3(near.x,0.05+float(spawn.get("height",0.0)),near.y)
-		var cfg:=ConfigFile.new()
-		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args() and not "--graphics-preview" in OS.get_cmdline_user_args()
 		if saved:
-			car.select_vehicle(clampi(int(cfg.get_value("drive","model",19)),0,Catalog.NAMES.size()-1),clampi(int(cfg.get_value("drive","paint",2)),0,Catalog.PAINTS.size()-1))
 			car.restore()
 			var restored:=Vector2(car.position.x,car.position.z)
 			if atlas.nearest(restored).distance_to(restored)>120.0:
@@ -182,8 +184,6 @@ func _ready() -> void:
 			cycle_weather()
 			traffic_level=clampi(int(cfg.get_value("drive","traffic",1)),0,3)
 			traffic.set_density([0,16,24,8][traffic_level])
-			quality=posmod(int(cfg.get_value("drive","quality",1))-1,3)
-			toggle_quality()
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
 			car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
@@ -269,6 +269,9 @@ func _process(_delta: float) -> void:
 		benchmark_result["peak_measured_kmh"]=benchmark_peak_measured_kmh
 		benchmark_result["stream_limit_seconds"]=benchmark_stream_limit_seconds
 		benchmark_result["renderer"]=RenderingServer.get_current_rendering_method()
+		benchmark_result["os"]=OS.get_name()
+		benchmark_result["os_version"]=OS.get_version()
+		benchmark_result["device_model"]=OS.get_model_name()
 		benchmark_result["target_fps"]=target_fps
 		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
 		benchmark_result["peak_primitives"]=benchmark_peak_primitives
@@ -287,15 +290,33 @@ func _process(_delta: float) -> void:
 		print("DEVICE PERFORMANCE REPORT ",benchmark_result)
 
 func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
-	if samples.is_empty():return {"mean_fps":0.0,"p95_ms":0.0,"p99_ms":0.0,"hitches":0,"frames":0}
+	if samples.is_empty():return {"mean_fps":0.0,"median_fps":0.0,"p95_ms":0.0,"p99_ms":0.0,"max_frame_ms":0.0,"longest_stall_ms":0.0,"hitches":0,"frames":0}
 	var ordered:=samples.duplicate()
 	ordered.sort()
 	var total:=0.0
 	var hitches:=0
-	for ms in ordered:
+	var stall:=0.0
+	var longest_stall:=0.0
+	for ms in samples:
 		total+=ms
-		if ms>=50.0:hitches+=1
-	return {"mean_fps":1000.0*float(ordered.size())/maxf(1.0,total),"p95_ms":ordered[clampi(ceili(float(ordered.size())*0.95)-1,0,ordered.size()-1)],"p99_ms":ordered[clampi(ceili(float(ordered.size())*0.99)-1,0,ordered.size()-1)],"hitches":hitches,"frames":ordered.size()}
+		if ms>=50.0:
+			hitches+=1
+			stall+=ms
+			longest_stall=maxf(longest_stall,stall)
+		else:
+			stall=0.0
+	var count:=ordered.size()
+	var median_ms:=(ordered[(count-1)/2]+ordered[count/2])*0.5
+	return {
+		"mean_fps":1000.0*float(count)/maxf(1.0,total),
+		"median_fps":1000.0/maxf(0.001,median_ms),
+		"p95_ms":ordered[ceili(float(count)*0.95)-1],
+		"p99_ms":ordered[ceili(float(count)*0.99)-1],
+		"max_frame_ms":ordered[count-1],
+		"longest_stall_ms":longest_stall,
+		"hitches":hitches,
+		"frames":count,
+	}
 
 func measure_vehicle_step(before: Vector3, delta: float) -> void:
 	if delta<=0.0:return
@@ -617,6 +638,7 @@ func apply_quality() -> void:
 	pedestrian_budget=[6,12,22][quality]
 	traffic.detail_budget=[0,2,4][quality]
 	traffic.detail_distance=[0.0,48.0,72.0][quality]
+	traffic.configure_detail(quality>0)
 	traffic.update_lod()
 	world.set_quality(quality,car.position)
 	low_fps_samples=0

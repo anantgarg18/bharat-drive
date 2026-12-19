@@ -49,3 +49,7 @@ City Auto and Ridge Pickup have original Blender bodywork, animated wheels and d
 ## v0.38 acceptance
 
 The two required mapped scenarios each ran for five simulated minutes without overlap. The NCR signal recorded 28 queue releases after a complete stop, and the Gurugram merge recorded 53. The reproducible Compatibility renders and independent traffic and grade-separated regressions passed locally. Both Android APK exports, signatures and handset behavior are separate evidence.
+
+## v0.39 progress
+
+Smooth vehicle geometry, traffic detail residency and lane-offset caching have automated gates. Matched desktop renders measure the scene primitive and draw reductions in PERFORMANCE_REPORT.md. The two 20-minute handset runs, 30 FPS median on the low-end handset, and p95 improvement across the device pair remain open. The v0.39 APK is a development checkpoint pending these finite requirements.
