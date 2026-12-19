@@ -1,4 +1,5 @@
 extends RefCounted
+const FREE_LIMITS: Array[int] = [120,180,250,300,400,500]
 const TOP_SPEED := 300.0 / 3.6
 const LIMITS: Array[float] = [65.0, 110.0, 160.0, 210.0, 260.0, 300.0]
 const PULL: Array[float] = [10.5, 10.0, 9.0, 8.2, 7.4, 6.5]
@@ -6,6 +7,7 @@ var automatic := true
 var explicit_direction := false
 var reverse_selected := false
 var speed_factor := 1.0
+var unlimited_limit := 0.0
 var pull_scale := 1.0
 var brake_scale := 1.0
 var gear := 1
@@ -13,8 +15,11 @@ var rpm := 900.0
 const REVERSE_HOLD_SECONDS := 0.22
 var reverse_hold := 0.0
 
+func effective_ratio() -> float:
+	return unlimited_limit/300.0 if unlimited_limit>0.0 else speed_factor
+
 func choose_gear(speed: float) -> int:
-	var kmh := maxf(speed, 0.0) * 3.6 / speed_factor
+	var kmh := maxf(speed, 0.0) * 3.6 / effective_ratio()
 	for i in range(LIMITS.size()):
 		if kmh < LIMITS[i] * 0.88:
 			return i + 1
@@ -42,10 +47,12 @@ func shift(direction: int, speed: float) -> void:
 
 func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 	var v := speed
-	var service_braking := 18.0 * brake_scale * dt
+	var ratio:=effective_ratio()
+	var boost:=1.65 if unlimited_limit>0.0 else 1.0
+	var service_braking := 18.0 * brake_scale * dt * (1.35 if unlimited_limit>0.0 and absf(speed)>30.0 else 1.0)
 	var directional_braking := 12.0 * brake_scale * dt
 	var reverse_pull := 4.0 * pull_scale * dt
-	var forward_pull := (0.55 + 0.45 * speed_factor) * pull_scale * dt
+	var forward_pull := (0.55 + 0.45 * ratio) * pull_scale * dt * boost
 	if automatic and explicit_direction and reverse_selected:
 		gear=-1
 		if brake:
@@ -71,7 +78,7 @@ func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 				v = move_toward(v, 0.0, directional_braking)
 			elif gas:
 				var forward_gear := choose_gear(v)
-				var cap := LIMITS[forward_gear - 1] * speed_factor / 3.6
+				var cap := LIMITS[forward_gear - 1] * ratio / 3.6
 				v = move_toward(v, cap, PULL[forward_gear - 1] * forward_pull)
 			else:
 				v = move_toward(v, 0.0, (0.8 + absf(v) * 0.014) * dt)
@@ -83,7 +90,7 @@ func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 		elif gas and gear == -1:
 			v = move_toward(v, 0.0, directional_braking) if v > 0.0 else move_toward(v, -9.0, reverse_pull)
 		elif gas and gear > 0:
-			var cap := LIMITS[gear - 1] * speed_factor / 3.6
+			var cap := LIMITS[gear - 1] * ratio / 3.6
 			if v < 0.0:
 				v = move_toward(v, 0.0, directional_braking)
 			elif v <= cap:
@@ -93,10 +100,10 @@ func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 		else:
 			var drag := 0.35 if gear == 0 else 0.8 + absf(v) * 0.014 + 1.0 / maxf(1.0, absf(gear))
 			v = move_toward(v, 0.0, drag * dt)
-	v = clampf(v, -9.0, TOP_SPEED*speed_factor)
+	v = clampf(v, -9.0, TOP_SPEED*ratio)
 	var target_rpm := 900.0
 	if gear > 0:
-		target_rpm = 900.0 + 6900.0 * clampf(absf(v) * 3.6 / (LIMITS[gear - 1]*speed_factor), 0.0, 1.0)
+		target_rpm = 900.0 + 6900.0 * clampf(absf(v) * 3.6 / (LIMITS[gear - 1]*ratio), 0.0, 1.0)
 	elif gear == -1:
 		target_rpm = 900.0 + absf(v) / 9.0 * 4200.0
 	elif gas:

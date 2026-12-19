@@ -96,3 +96,7 @@ Build 80 Actions run 50317001389 finished successfully. Real desktop screenshot,
 ## Sprint VII
 
 Build 81 (2ba220f) passed all 20 Godot 4.4.1 local validation groups. GitHub Actions run 50340034796 passed all steps, including the build, render and both APK metadata and v1/v2/v3 signature gates. The latest road/architecture follow-up adds a reviewed directional-alias unit case, original architecture import budgets, rotated vehicle clearance and turning-speed checks, and route elevation/zoom tests. The local review uses matched 1280×720 Compatibility screenshots in /workspace/bd7/{before,after}. The final groups and run are recorded in PROGRESS.md. Physical Android acceptance remains pending.
+
+## Special Gurugram sprint
+
+Godot 4.4.1 automated checks cover all six Unlimited presets, the Classic boulevard displacement and save/reload, 100–500 km/h swept impacts, graded corner/braking, new district geometry, bus-safe featured location starts and 12 directed routes. Matched Compatibility software-rendered screenshots include day street, cockpit, chase, overview and night for each location, plus two Apex exterior angles. Capture prerequisites and remaining Android testing are recorded in PROGRESS.md.

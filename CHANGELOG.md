@@ -60,3 +60,10 @@
 - Add original modular Delhi entrance arches, Gurugram office canopies and Classic vaulted market shelters.
 - Slow simulated cars and heavy vehicles before sharp turns. Reduce oriented collision-check calculation cost.
 - Ease the NCR minimap zoom into an upcoming turn and show surface, flyover and tunnel route segments with different colours.
+
+### Special Gurugram development integration
+
+- Add a Featured Locations panel for connected Cyber City, Sector 4, Sector 7 and New Colony starts and routing.
+- Add footprint-aligned Gurugram district architecture, including Cyber City chamfered office profiles, Sector 4 gates, Sector 7 storefronts and New Colony shuttered terrace bays.
+- Add an original Apex GT Smooth exterior, eight physical right-hand cockpits and live speed, RPM and gear instrumentation.
+- Add the Realistic and Unlimited Free Drive experiences with six configurable speed limits up to 500 km/h, high-speed steering assistance and a predictive NCR streaming guard.

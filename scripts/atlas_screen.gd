@@ -1,6 +1,7 @@
 extends Control
 const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const Featured=preload("res://scripts/featured_gurugram.gd")
 const RouteMap = preload("res://scripts/atlas_route_map.gd")
 const GarageView = preload("res://scripts/menu.gd")
 var game: Node3D
@@ -297,7 +298,7 @@ func _draw() -> void:
 		var dial := Vector2(size.x*0.5,size.y-67)
 		draw_circle(dial,61,Color(0.025,0.035,0.04,0.83),true,-1,true)
 		draw_arc(dial,55,PI*0.75,PI*2.25,60,Color("63727b"),3,true)
-		var top: float=Catalog.TOPS[game.car.model]
+		var top: float=game.car.effective_speed_cap()
 		var speed_kmh:=absf(float(game.car.speed))*3.6
 		draw_arc(dial,55,PI*0.75,PI*0.75+PI*1.5*maxf(0.001,clampf(speed_kmh/top,0.0,1.0)),60,accent,5,true)
 		for i in range(13):
@@ -500,7 +501,7 @@ func open_unavailable() -> void:
 	add_button(body,"RETURN TO BHARAT DRIVE",game.leave)
 
 func open_search() -> void:
-	begin_panel("Search Delhi NCR")
+	begin_panel("NCR Free Drive / Locations")
 	body.add_child(make_label("Offline road and place index · South Delhi–Gurugram corridor",16))
 	query=LineEdit.new()
 	query.placeholder_text="Search a station, road or neighbourhood"
@@ -510,7 +511,7 @@ func open_search() -> void:
 	var row:=HBoxContainer.new()
 	body.add_child(row)
 	add_button(row,"Malviya Nagar Metro",func():quick_search("Malviya Nagar Metro"))
-	add_button(row,"New Colony Gurugram",func():quick_search("New Colony Gurugram"))
+	add_button(row,"DRIVING SETTINGS",open_settings)
 	var scroll:=ScrollContainer.new()
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
@@ -529,15 +530,50 @@ func refresh_search(value: String) -> void:
 	for child in results.get_children():
 		results.remove_child(child)
 		child.queue_free()
+	if value.strip_edges().is_empty():
+		results.add_child(make_label("FEATURED GURUGRAM LOCATIONS",18))
+		for place in Featured.PLACES:add_featured_location(place)
+		return
 	var hits: Array=game.atlas.search(value)
-	if hits.is_empty():
+	var featured_names: Dictionary={}
+	for place in Featured.PLACES:
+		var name:=String(place[0]).to_lower()
+		if value.strip_edges().to_lower().replace("gurgaon","gurugram") in name:
+			add_featured_location(place)
+			featured_names[name]=true
+	if hits.is_empty() and featured_names.is_empty():
 		results.add_child(make_label("Search a mapped place. Unmapped destinations are not available.",18))
 	for p in hits:
+		if featured_names.has(String(p[0]).to_lower()):continue
 		var row:=HBoxContainer.new()
 		results.add_child(row)
 		add_button(row,str(p[0])+"  /  "+str(p[3]),func():game.set_destination(p))
 		var spawn:=add_button(row,"START HERE",func():game.spawn_place(p))
 		spawn.size_flags_horizontal=Control.SIZE_SHRINK_END
+
+func add_featured_location(place: Array) -> void:
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	results.add_child(row)
+	var preview_path:="res://assets/featured/%s.jpg"%place[5]
+	if ResourceLoader.exists(preview_path):
+		var preview:=TextureRect.new()
+		preview.texture=load(preview_path)
+		preview.custom_minimum_size=Vector2(184,104)
+		preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(preview)
+	var detail:=VBoxContainer.new()
+	detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(detail)
+	detail.add_child(make_label(place[0],21))
+	var description:=make_label(place[4],15)
+	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(description)
+	var actions:=HBoxContainer.new()
+	detail.add_child(actions)
+	add_button(actions,"START HERE",func():game.spawn_place(place))
+	add_button(actions,"SET DESTINATION",func():game.set_destination(place))
 
 func open_route_map() -> void:
 	begin_panel("Navigation map")
@@ -639,6 +675,23 @@ func open_settings() -> void:
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",9)
 	scroll.add_child(grid)
+	add_button(grid,"Driving Experience / "+("Unlimited Free Drive" if game.unlimited_drive else "Realistic"),func():
+		game.unlimited_drive=not game.unlimited_drive
+		game.apply_driving_experience()
+		game.save_profile()
+		open_settings())
+	if game.unlimited_drive:
+		var limits:=preload("res://scripts/transmission.gd").FREE_LIMITS
+		add_button(grid,"Speed limit / %d km/h"%limits[game.unlimited_preset],func():
+			game.unlimited_preset=(game.unlimited_preset+1)%limits.size()
+			game.apply_driving_experience()
+			game.save_profile()
+			open_settings())
+		add_button(grid,"High-speed assist / "+("ON" if game.high_speed_assist else "OFF"),func():
+			game.high_speed_assist=not game.high_speed_assist
+			game.apply_driving_experience()
+			game.save_profile()
+			open_settings())
 	add_button(grid,"Transmission / "+("Automatic" if game.car.transmission.automatic else "Manual"),func():
 		game.car.transmission.toggle(game.car.speed)
 		open_settings())

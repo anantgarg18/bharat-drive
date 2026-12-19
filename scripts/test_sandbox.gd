@@ -57,6 +57,33 @@ func run_test() -> void:
 		return
 	game._photo_mode()
 	game._open_menu()
+	game.set_physics_process(false)
+	game._select_vehicle(0,0)
+	game.career.ghost=false
+	game.career.unlimited_drive=true
+	game.career.unlimited_preset=5
+	game.apply_sandbox()
+	game.car.teleport(Vector2(-5,820),0)
+	await physics_frame
+	var measured:=0.0
+	for frame in range(1600):
+		var before: Vector3=game.car.position
+		game.car.drive(1.0/60.0,true,false,false,false)
+		measured=maxf(measured,game.car.position.distance_to(before)*216.0)
+		if measured>=499.97 or game.car.collision_events>0:break
+	if absf(measured-500.0)>0.08 or game.hud.max_speed!=500.0 or game.car.collision_events>0:
+		push_error("Classic Free Drive did not safely reach 500 km/h on the boulevard")
+		quit(1)
+		return
+	game.career.save()
+	var restored=game.career.get_script().new()
+	restored.sandbox=true
+	restored.restore()
+	if not restored.unlimited_drive or restored.unlimited_preset!=5:
+		push_error("Unlimited Free Drive settings did not survive profile reload")
+		quit(1)
+		return
+	print("PASS: Classic central boulevard %.3f km/h measured by displacement and speed limit saved"%measured)
 	game._set_play_mode(false)
 	if game.career.cash!=777 or game.career.mission!=4 or game.career.stage!=1 or game.career.health!=33.0:
 		push_error("Career profile was modified by sandbox")

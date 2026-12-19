@@ -95,14 +95,36 @@ def model_van():
     ], .26)
 
 
+def model_apex():
+    sculpt("PaintedBody", [
+        (-2.35, .62, .36, .57), (-2.26, .87, .28, .65),
+        (-2.06, .98, .23, .68), (-1.60, 1.025, .20, .74),
+        (-1.10, .98, .22, .77), (-.42, .90, .23, .69),
+        (.35, .93, .23, .69), (.87, 1.02, .23, .77),
+        (1.53, 1.025, .24, .79), (2.13, .99, .28, .70),
+        (2.31, .86, .34, .64), (2.35, .70, .40, .60),
+    ], .30)
+    sculpt("Glazing", [
+        (-1.39, .68, .71, .78), (-.86, .72, .66, 1.10),
+        (-.43, .73, .64, 1.19), (.16, .71, .63, 1.22),
+        (.63, .74, .64, 1.13), (1.26, .79, .68, .76),
+    ], .40)
+    sculpt("RoofSkin", [
+        (-.52, .62, 1.102, 1.16), (-.18, .68, 1.13, 1.235),
+        (.20, .67, 1.13, 1.26), (.56, .61, 1.047, 1.15),
+    ], .39)
+
+
 def main():
     out = Path("assets/garage").resolve()
     out.mkdir(parents=True, exist_ok=True)
-    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*FLEET, "van"]
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*FLEET, "van", "apex"]
     for name in names:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         if name == "van":
             model_van()
+        elif name == "apex":
+            model_apex()
         else:
             model(name, FLEET[name])
         bpy.ops.export_scene.gltf(filepath=str(out / f"{name}.glb"),

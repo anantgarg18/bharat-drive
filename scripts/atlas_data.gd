@@ -133,7 +133,7 @@ func scenic_spawn(point: Vector2,radius: float) -> Vector2:
 
 # Place the car on the mapped road segment itself, aligned to its direction.
 # Lane positions are estimated from available road width, not surveyed lane geometry.
-func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false,reference_height: float=0.0) -> Dictionary:
+func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false,reference_height: float=0.0,vehicle_length: float=0.0) -> Dictionary:
 	if not point.is_finite() or not is_finite(reference_height) or not is_finite(radius) or radius<=0.0:return {}
 	var best: Dictionary={}
 	var score:=-INF
@@ -157,7 +157,7 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false,refer
 				var b:=Vector2(float(r[2]),float(r[3]))
 				var width:=float(r[4])
 				var length:=a.distance_to(b)
-				if length<6.5 or width<3.6:continue
+				if length<maxf(6.5,vehicle_length+3.0) or width<(5.5 if vehicle_length>0.0 else 3.6):continue
 				if prefer_wide and width<7.5:continue
 				var mid:=(a+b)*0.5
 				var distance:=mid.distance_to(point)
@@ -166,6 +166,7 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false,refer
 				if grades.has_grade(r) and grades.heights.has(a) and grades.heights.has(b):
 					elevation=lerpf(grades.heights[a],grades.heights[b],0.5)
 				if absf(elevation-reference_height)>1.75:continue
+				if vehicle_length>0.0 and (grades.has_grade(r) or (r.size()>14 and int(r[14])!=0)):continue
 				var dir:=(b-a).normalized()
 				var one_way:=int(r[5]) if r.size()>5 else 0
 				if one_way==-1:dir=-dir
@@ -181,12 +182,14 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false,refer
 						position=mid+Vector2(dir.y,-dir.x)*lane_offset
 					value+=minf(80.0,float(ahead))*7.5+minf(100.0,float(district_density(mid,density_bins)))*4.0
 				if value>score:
+					if vehicle_length>0.0 and not featured_spawn_clear(position,dir,vehicle_length):continue
 					var id:=nearest_level_node(mid,elevation)
 					if id<0 or graph.get_point_connections(id).is_empty():continue
 					score=value
-					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width,"height":elevation}
+					best={"position":position,"yaw":atan2(-dir.x,-dir.y),"width":width,"height":elevation,"road":r[7]}
 	if not best.is_empty():return best
-	if prefer_wide:return road_spawn(point,radius,false,reference_height)
+	if prefer_wide:return road_spawn(point,radius,false,reference_height,vehicle_length)
+	if vehicle_length>0.0:return {}
 	var id:=nearest_level_node(point,reference_height)
 	if id<0:return {}
 	var start:=graph.get_point_position(id)
@@ -195,6 +198,11 @@ func road_spawn(point: Vector2,radius: float=500.0,prefer_wide: bool=false,refer
 	var links:=graph.get_point_connections(id)
 	var direction:=start.direction_to(graph.get_point_position(links[0])) if not links.is_empty() else Vector2.UP
 	return {"position":start,"yaw":atan2(-direction.x,-direction.y),"width":0.0,"height":elevation}
+
+func featured_spawn_clear(position: Vector2, direction: Vector2, length: float) -> bool:
+	for station in [-0.5,0.0,0.5]:
+		if not clear_street_point(position+direction*length*float(station),1.4,"",true):return false
+	return true
 
 func district_density(point: Vector2,bins: Dictionary) -> int:
 	var key:=Vector2i(floori(point.x/50.0),floori(point.y/50.0))
@@ -238,13 +246,14 @@ func index_clearance(bins: Dictionary,low: Vector2,high: Vector2,record: Array,t
 			if not bins.has(key):bins[key]=[]
 			bins[key].append(record)
 
-func clear_street_point(p: Vector2,margin: float=0.25,ignored_road: String="") -> bool:
+func clear_street_point(p: Vector2,margin: float=0.25,ignored_road: String="",buildings_only: bool=false) -> bool:
 	var tile:=Vector2i(floori(p.x/400.0),floori(p.y/400.0))
 	var cell:=Vector2i(floori(p.x/20.0),floori(p.y/20.0))
 	var bins:=clearance_tile(tile)
 	for entry in bins.get(cell,[]):
 		var r: Array=entry[1]
 		if int(entry[0])==1:
+			if buildings_only:continue
 			if not ignored_road.is_empty() and String(r[7])==ignored_road:continue
 			var a:=Vector2(float(r[0]),float(r[1]))
 			var b:=Vector2(float(r[2]),float(r[3]))

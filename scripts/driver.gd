@@ -4,7 +4,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
 const Interior = preload("res://scripts/vehicle_interior.gd")
-const INTERIOR_MODELS := [1,2,3,10,11,22]
+const INTERIOR_MODELS := [0,1,2,3,8,10,11,22]
 const Catalog = preload("res://scripts/catalog.gd")
 var transmission := Gearbox.new()
 var collision_shape: BoxShape3D
@@ -39,6 +39,9 @@ const Contact=preload("res://scripts/contact_shadow.gd")
 const SAVE_FILE := "user://drive_v1.json"
 var save_path := SAVE_FILE
 var speed_cap := 300.0
+var high_speed_assist:=true
+var stream_speed_limit:=Callable()
+var streaming_limited:=false
 var world_limit := 995.0
 var steering_gain := 1.0
 var sound_gain := 1.0:
@@ -138,14 +141,22 @@ func select_vehicle(index: int, paint: int) -> void:
 func set_smooth_exterior(enabled: bool) -> void:
 	if smooth_exterior==enabled:return
 	smooth_exterior=enabled
-	if model==2:rebuild_shell()
+	if model in [0,2]:rebuild_shell()
 
 func rebuild_shell() -> void:
 	for child in shell.get_children():
 		shell.remove_child(child)
 		child.queue_free()
-	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model==2 and smooth_exterior))
+	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model in [0,2] and smooth_exterior))
 	build_signal_lamps()
+
+func set_driving_experience(unlimited: bool, limit: int, assist: bool=true) -> void:
+	transmission.unlimited_limit=float(limit) if unlimited and limit in Gearbox.FREE_LIMITS else 0.0
+	high_speed_assist=assist
+
+func effective_speed_cap() -> float:
+	if transmission.unlimited_limit>0.0:return transmission.unlimited_limit
+	return minf(speed_cap,Catalog.TOPS[model])
 
 func lamp_at(point: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
 	var node:=MeshInstance3D.new()
@@ -225,12 +236,15 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		speed=move_toward(speed,0.0,24.0*delta)
 	var reverse_power:=transmission.automatic and transmission.gear<0 and speed<0.0
 	update_lamps(delta,(brake and not reverse_power) or handbrake)
-	if speed>speed_cap/3.6: speed = move_toward(speed,speed_cap/3.6,delta*20.0)
+	if speed>effective_speed_cap()/3.6: speed=move_toward(speed,effective_speed_cap()/3.6,delta*20.0)
 	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
 	if handbrake:
 		speed = move_toward(speed,0.0,24.0*delta)
 	steer_smoothed = move_toward(steer_smoothed,steer,delta*steering_response)
 	var steering_angle := steer_smoothed * lerpf(maximum_steer,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
+	if absf(speed)>Gearbox.TOP_SPEED:
+		var weighting:=Gearbox.TOP_SPEED/absf(speed)
+		steering_angle*=weighting*weighting if high_speed_assist else weighting
 	var prior_yaw:=rotation.y
 	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip * steering_gain
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*(0.30 if model==9 else 0.075),minf(delta*5.0,1.0))
@@ -245,6 +259,13 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	var before:=position
 	var forward:=-global_transform.basis.z
 	forward.y=0.0
+	streaming_limited=false
+	if stream_speed_limit.is_valid() and transmission.unlimited_limit>0.0 and absf(speed)>0.05:
+		var projected_heading:=forward.normalized()*signf(speed)
+		var safe_speed: float=stream_speed_limit.call(position,projected_heading,absf(speed),delta)
+		if safe_speed<absf(speed):
+			speed=signf(speed)*safe_speed
+			streaming_limited=true
 	var travel:=forward.normalized()*speed*delta
 	var support:=ROAD_Y
 	if road_support.is_valid():
@@ -305,14 +326,14 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	last_valid_position=position
 	if is_instance_valid(cabin) and cabin.visible:
 		cabin.rotation.x=road_pitch
-		cabin.update_instruments(speed,steer_smoothed)
+		cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic)
 	for wheel in wheels:
 		Art.animate_wheel(wheel,speed,delta,steering_angle)
 
 func ensure_cabin() -> void:
 	if is_instance_valid(cabin) or model not in INTERIOR_MODELS:return
 	cabin=Interior.new()
-	cabin.build(Catalog.SIZES[model],model in [3,22])
+	cabin.build(Catalog.SIZES[model],model)
 	add_child(cabin)
 	cabin.rotation.x=road_pitch
 	cabin.show()
@@ -322,7 +343,7 @@ func set_cockpit(on: bool,show_interior: bool=true) -> void:
 	if on and show_interior:ensure_cabin()
 	if is_instance_valid(cabin):
 		cabin.visible=on and show_interior
-		if cabin.visible:cabin.update_instruments(speed,steer_smoothed)
+		if cabin.visible:cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic)
 
 func reset_car() -> void:
 	teleport(Vector2(-5.0,830.0),0.0)

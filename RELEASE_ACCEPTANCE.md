@@ -13,3 +13,11 @@ The listed checkpoints are development builds. ₹0 additional expenditure. Stab
 | Android export | Build 81 passed CI, package metadata and v1/v2/v3 signature verification on both Android variants. Use the exact verified artifacts for handset checks. | Confirm the exact exported APKs install and run. |
 | Performance | Smooth preset budgets passed in simulation. Linux level-query and 15% map projection improvement are recorded in PERFORMANCE_REPORT.md. The Smooth sedan geometry count and oriented collision CPU measurement are recorded. Both handset presets are pending. | Record p95 frame time, thermal throttling, memory and FPS over 20-minute runs on low-end and mid-range devices. |
 | Hardware and release | Physical-device verification pending. v0.35 acceptance remains open. | Complete TEST_REPORT.md handset checks. Keep the production branch and stable releases untouched. |
+
+## Special sprint acceptance
+
+| Requirement | Evidence | Remaining |
+| --- | --- | --- |
+| Four connected Gurugram locations | Offline OSM anchors, four suitable surface starts, 12 directed routes and matched desktop gameplay captures | Drive all routes on Android and improve landmark-specific detail and coverage |
+| Premium vehicles | Original Smooth Apex mesh, additional right-hand cockpits, exact speed, RPM and gear readouts | Broader fleet redesign and device render assessment |
+| Unlimited Free Drive | Actual Classic displacement at 500.001 km/h, six limits, gear 6, saved preferences, high-speed grade and obstacle tests | Measure actual Android high-speed streaming, long-distance braking and thermal behaviour |

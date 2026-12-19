@@ -6,16 +6,23 @@ var eye := Vector3.ZERO
 var steering: Node3D
 var speed_readout: Label3D
 var displayed_speed := -1
+var engine_readout: Label3D
+var displayed_engine:=""
 
-func build(dimensions: Vector3, utility: bool) -> void:
+func build(dimensions: Vector3, model: int) -> void:
+	var utility:=model in [3,8,22]
+	var sport:=model==0
+	var van:=model==8
 	var w:=dimensions.x
 	var h:=dimensions.y
 	var dash_z:=-dimensions.z*0.18
-	var dash_y:=h*(0.57 if utility else 0.54)
-	eye=Vector3(w*0.21,h*0.79,dimensions.z*0.055)
+	var dash_y:=h*(0.65 if van else (0.57 if utility else 0.54))
+	eye=Vector3(w*0.21,h*(0.86 if van else 0.79),dimensions.z*(0.014 if van else 0.055))
 	var vinyl:=Art.mat(Color("272b32"),0.88)
-	var insert:=Art.mat(Color("585f64") if utility else Color("6c5847"),0.65)
-	var leather:=Art.mat(Color("34312f"),0.95)
+	var trim_palette: Dictionary={0:Color("813d26"),1:Color("536367"),2:Color("77624d"),3:Color("6e6a62"),
+		8:Color("3d4c56"),10:Color("87a5a1"),11:Color("49394f"),22:Color("354754")}
+	var insert:=Art.mat(trim_palette.get(model,Color("6c5847")),0.65)
+	var leather:=Art.mat(Color("454c4e") if van or model in [1,10] else Color("34312f"),0.95)
 	var trim:=Art.mat(Color("11171d"),0.85)
 	var metal:=Art.mat(Color("adb8c2"),0.39,0.22)
 	var staging:=Node3D.new()
@@ -26,6 +33,13 @@ func build(dimensions: Vector3, utility: bool) -> void:
 		[dash_z,w*0.43,dash_y-0.27,dash_y+0.013]],vinyl)
 	Art.box(staging,Vector3(0,dash_y-0.07,dash_z+0.014),Vector3(w*0.78,0.049,0.045),insert)
 	Art.box(staging,Vector3(eye.x,dash_y+0.05,dash_z-0.10),Vector3(0.31,0.14,0.22),trim)
+	if not van:
+		var console:=Art.box(staging,Vector3(-w*0.04,dash_y-0.11,dash_z+0.05),Vector3(0.26,0.22,0.11),trim)
+		console.rotation.x=-0.18
+		Art.box(staging,Vector3(-w*0.04,dash_y-0.065,dash_z+0.11),Vector3(0.18,0.068,0.012),insert)
+	for side in [-1.0,1.0]:
+		Art.box(staging,Vector3(side*w*0.445,dash_y-0.14,eye.z-0.17),Vector3(0.055,0.23,0.96),vinyl)
+		Art.box(staging,Vector3(side*w*0.426,dash_y-0.10,eye.z-0.09),Vector3(0.062,0.047,0.41),insert)
 	for i in range(5):
 		Art.box(staging,Vector3((i-2)*0.024,dash_y+0.022,dash_z+0.023),Vector3(0.013,0.038,0.018),trim)
 	for side in [-1.0,1.0]:
@@ -43,8 +57,8 @@ func build(dimensions: Vector3, utility: bool) -> void:
 	steering.position=Vector3(eye.x,dash_y-0.055,dash_z+0.19)
 	add_child(steering)
 	var wheel:=TorusMesh.new()
-	wheel.inner_radius=0.144
-	wheel.outer_radius=0.179
+	wheel.inner_radius=0.157 if van else 0.144
+	wheel.outer_radius=0.194 if van else 0.179
 	wheel.rings=24
 	wheel.ring_segments=8
 	wheel.material=vinyl
@@ -53,7 +67,7 @@ func build(dimensions: Vector3, utility: bool) -> void:
 	wheel_mesh.rotation.x=PI*0.5
 	steering.add_child(wheel_mesh)
 	var spokes:=Node3D.new()
-	for degrees in [0.0,120.0,240.0]:
+	for degrees in ([40.0,145.0,215.0,320.0] if van else ([0.0,76.0,284.0] if sport else [0.0,120.0,240.0])):
 		var angle:=deg_to_rad(degrees)
 		var bar:=Art.box(spokes,Vector3(sin(angle)*0.087,-cos(angle)*0.087,0),Vector3(0.044,0.135,0.025),metal)
 		bar.rotation.z=angle
@@ -71,11 +85,23 @@ func build(dimensions: Vector3, utility: bool) -> void:
 	speed_readout.outline_size=0
 	speed_readout.modulate=Color("92efdb")
 	add_child(speed_readout)
+	engine_readout=Label3D.new()
+	engine_readout.position=Vector3(eye.x,dash_y+0.034,dash_z+0.025)
+	engine_readout.font_size=28
+	engine_readout.pixel_size=0.0008
+	engine_readout.outline_size=0
+	engine_readout.modulate=Color("ffc88b") if sport else Color("bddad5")
+	add_child(engine_readout)
 	hide()
 
-func update_instruments(speed: float, steer: float) -> void:
+func update_instruments(speed: float, steer: float, rpm: float=900.0, gear: int=1, automatic: bool=true) -> void:
 	steering.rotation.z=steer*1.8
 	var kmh:=roundi(absf(speed)*3.6)
-	if kmh==displayed_speed:return
-	displayed_speed=kmh
-	speed_readout.text="%d km/h"%kmh
+	if kmh!=displayed_speed:
+		displayed_speed=kmh
+		speed_readout.text="%d km/h"%kmh
+	var label:="R" if gear<0 else ("N" if gear==0 else ("D%d"%gear if automatic else str(gear)))
+	var next:="%s   %d RPM"%[label,roundi(rpm/100.0)*100]
+	if next!=displayed_engine:
+		displayed_engine=next
+		engine_readout.text=next

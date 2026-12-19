@@ -35,6 +35,9 @@ var camera_mode := 0
 var loaded := false
 var quality := 1
 var target_fps:=30
+var unlimited_drive:=false
+var unlimited_preset:=3
+var high_speed_assist:=true
 var adaptive_graphics:=true
 var performance_elapsed:=0.0
 var low_fps_samples:=0
@@ -121,6 +124,7 @@ func _ready() -> void:
 		car = Driver.new()
 		car.world_limit = 20000.0
 		car.road_support = atlas.grades.sample
+		car.stream_speed_limit=world.resident_speed_limit
 		car.save_path = "user://atlas_drive_v5.json"
 		add_child(car)
 		car.select_vehicle(2,0)
@@ -163,6 +167,10 @@ func _ready() -> void:
 			target_fps=60 if int(cfg.get_value("drive","fps",30))==60 else 30
 			Engine.max_fps=target_fps
 			adaptive_graphics=bool(cfg.get_value("drive","adaptive",true))
+			unlimited_drive=bool(cfg.get_value("drive","unlimited_drive",false))
+			unlimited_preset=clampi(int(cfg.get_value("drive","unlimited_preset",3)),0,Driver.Gearbox.FREE_LIMITS.size()-1)
+			high_speed_assist=bool(cfg.get_value("drive","high_speed_assist",true))
+			apply_driving_experience()
 			engine_volume=clampi(int(cfg.get_value("drive","engine_volume",0)),0,AUDIO_LEVELS.size()-1)
 			horn_volume=clampi(int(cfg.get_value("drive","horn_volume",0)),0,AUDIO_LEVELS.size()-1)
 			apply_audio_settings()
@@ -189,7 +197,11 @@ func _ready() -> void:
 	layer.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	profile_ready=loaded
-	if loaded:apply_quality()
+	if loaded:
+		apply_quality()
+		if get_tree().has_meta("open_featured_gurugram"):
+			get_tree().remove_meta("open_featured_gurugram")
+			screen.open_search()
 	if "--atlas-preview" in OS.get_cmdline_user_args():
 		call_deferred("capture")
 	elif "--graphics-preview" in OS.get_cmdline_user_args():
@@ -277,7 +289,10 @@ func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
 	if screen.panel_open or photo_mode:return
+	var was_limited:=car.streaming_limited
 	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"),screen.analog_steer,screen.held("handbrake"))
+	if car.streaming_limited and not was_limited:
+		screen.notice="Slowing while road data streams"
 	trip_km+=absf(car.speed)*delta/1000.0
 	save_elapsed+=delta
 	if save_elapsed>10.0:
@@ -342,6 +357,12 @@ func set_destination(p: Array) -> void:
 	if not loaded or p.size()<3:return
 	var start := Vector2(car.position.x,car.position.z)
 	var target := Vector2(float(p[1]),float(p[2]))
+	if p.size()>=7:
+		var landmark:=featured_spawn(p)
+		if landmark.is_empty():
+			screen.notice="No clear approach to this location"
+			return
+		target=landmark["position"]
 	if not target.is_finite():return
 	route_target=target
 	route_target_height=0.0
@@ -423,6 +444,8 @@ func update_mirror() -> void:
 		mirror_camera.look_at(mirror_camera.global_position+car.global_transform.basis.z*25.0,Vector3.UP)
 
 func update_camera(delta: float) -> void:
+	var widened:=clampf((absf(car.speed)*3.6-220.0)/280.0,0.0,1.0)
+	camera.fov=lerpf(camera.fov,62.0+(6.0*widened if car.transmission.unlimited_limit>0.0 else 0.0),minf(delta*3.0,1.0))
 	var dimensions := Catalog.SIZES[car.model]
 	var offset := Vector3(0,dimensions.y+1.65,dimensions.z+2.15)
 	if camera_mode==1:offset=car.cabin.eye if is_instance_valid(car.cabin) else Vector3(0.27 if car.model!=9 else 0.0,dimensions.y*0.94,-dimensions.z*0.15)
@@ -521,9 +544,12 @@ func cycle_weather() -> void:
 	(world.concrete_road_mesh.material as StandardMaterial3D).roughness=0.57 if weather==3 else 0.86
 	(world.earth_road_mesh.material as StandardMaterial3D).albedo_color=Color("86755d") if weather==3 else Color("ab9477")
 
+func featured_spawn(p: Array) -> Dictionary:
+	return atlas.road_spawn(Vector2(float(p[1]),float(p[2])),230.0,false,0.0,maxf(9.0,Catalog.SIZES[car.model].z))
+
 func spawn_place(p: Array) -> void:
 	var reference:=-6.0 if p[0]==atlas.grades.UNDERPASS else 0.0
-	var spawn:=atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0,false,reference)
+	var spawn:=featured_spawn(p) if p.size()>=7 else atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0,false,reference)
 	if spawn.is_empty():
 		screen.notice="No road available on that level"
 		screen.close_panel()
@@ -633,6 +659,9 @@ func apply_audio_settings() -> void:
 	car.sound_gain=AUDIO_LEVELS[engine_volume]
 	car.horn_gain=AUDIO_LEVELS[horn_volume]
 
+func apply_driving_experience() -> void:
+	car.set_driving_experience(unlimited_drive,Driver.Gearbox.FREE_LIMITS[unlimited_preset],high_speed_assist)
+
 func save_profile() -> void:
 	if not profile_ready or not loaded:return
 	if "--atlas-preview" in OS.get_cmdline_user_args() or "--graphics-preview" in OS.get_cmdline_user_args():return
@@ -646,6 +675,9 @@ func save_profile() -> void:
 	cfg.set_value("drive","quality",quality)
 	cfg.set_value("drive","fps",target_fps)
 	cfg.set_value("drive","adaptive",adaptive_graphics)
+	cfg.set_value("drive","unlimited_drive",unlimited_drive)
+	cfg.set_value("drive","unlimited_preset",unlimited_preset)
+	cfg.set_value("drive","high_speed_assist",high_speed_assist)
 	cfg.set_value("drive","engine_volume",engine_volume)
 	cfg.set_value("drive","horn_volume",horn_volume)
 	cfg.set_value("drive","camera",camera_mode)

@@ -174,7 +174,7 @@ func _physics_process(delta: float) -> void:
 	hud.fuel = career.fuel
 	hud.health = career.health
 	hud.vehicle_name = Catalog.name_for(career.vehicle)
-	hud.max_speed = Catalog.TOPS[career.vehicle]
+	hud.max_speed = car.effective_speed_cap()
 	hud.has_target = career.has_destination if career.sandbox else career.mission>=0
 	hud.target = career.free_destination if career.sandbox else career.target()
 	hud.job_title = ("CUSTOM DESTINATION" if career.has_destination else "") if career.sandbox else ("" if career.mission<0 else Career.TITLES[career.mission])
@@ -230,7 +230,10 @@ func _update_camera(delta: float) -> void:
 			desired = hit.position + hit.normal * 0.25
 		camera.global_position = camera.global_position.lerp(desired, minf(delta * 8.0, 1.0))
 	camera.look_at(target, Vector3.UP)
-	camera.fov = lerpf(camera.fov, 66.0 + minf(absf(car.speed)/83.333,1.0)*13.0, minf(delta*3.0,1.0))
+	var widened:=absf(car.speed)/Driver.Gearbox.TOP_SPEED
+	var fov:=66.0+13.0*minf(widened,1.0)
+	if car.transmission.unlimited_limit>0.0:fov+=3.0*clampf((widened-1.0)*1.5,0.0,1.0)
+	camera.fov=lerpf(camera.fov,fov,minf(delta*3.0,1.0))
 
 func _switch_camera() -> void:
 	camera_mode = (camera_mode+1)%4
@@ -349,6 +352,8 @@ func apply_sandbox() -> void:
 	var free := career.sandbox
 	car.collision_mask = 1 if free and career.ghost else 5
 	car.speed_cap = [300.0,60.0,120.0,180.0][career.cruise_limit] if free else 300.0
+	car.set_driving_experience(free and career.unlimited_drive,Driver.Gearbox.FREE_LIMITS[career.unlimited_preset],career.high_speed_assist)
+	hud.max_speed=car.effective_speed_cap()
 	car.steering_gain = [0.75,1.0,1.25][career.handling] if free else 1.0
 	car.sound_gain = [0.0,0.4,1.0,1.5][career.engine_volume] if free else 1.0
 	traffic.set_density(career.traffic_density if free else 2)
@@ -362,7 +367,11 @@ func _sandbox_option(key: String) -> void:
 		"damage": career.damage_sim = not career.damage_sim
 		"traffic": career.traffic_density = (career.traffic_density+1)%4
 		"ghost": career.ghost = not career.ghost
-		"cap": career.cruise_limit = (career.cruise_limit+1)%4
+		"experience": career.unlimited_drive=not career.unlimited_drive
+		"assist": career.high_speed_assist=not career.high_speed_assist
+		"cap":
+			if career.unlimited_drive:career.unlimited_preset=(career.unlimited_preset+1)%Driver.Gearbox.FREE_LIMITS.size()
+			else:career.cruise_limit=(career.cruise_limit+1)%4
 		"handling": career.handling = (career.handling+1)%3
 		"sound": career.engine_volume = (career.engine_volume+1)%4
 		"cycle":

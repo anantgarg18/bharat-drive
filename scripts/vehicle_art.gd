@@ -1,6 +1,7 @@
 extends RefCounted
 const Catalog = preload("res://scripts/catalog.gd")
 const CITY_SHELLS := {
+	0: preload("res://assets/garage/apex.glb"),
 	1: preload("res://assets/garage/compact.glb"),
 	2: preload("res://assets/garage/sedan.glb"),
 	8: preload("res://assets/garage/van.glb"),
@@ -159,7 +160,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	if high_detail and source_path!="" and ResourceLoader.exists(source_path):
 		var imported_model:=collect_car(parent,index,paint,source_path)
 		if not imported_model.is_empty():return imported_model
-	if index == 0:
+	if index == 0 and high_detail:
 		return build(parent,paint)
 	if index==6:
 		return city_auto(parent,paint)
@@ -185,7 +186,9 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	var w:=width*0.5
 	var r:=0.48 if index in [4,5] else (0.32 if index==10 else 0.35)
 	var compact:=index in [1,2,3,10]
-	if compact:
+	if index==0:
+		apex_exterior(parent,body,glass,trim,rim,lamp,tail)
+	elif compact:
 		compact_fleet_shell(parent,index,Vector3(w,height,l),body,glass,trim,rim,lamp,tail)
 	elif index==4:
 		city_bus(parent,body,glass,trim,rim,paint)
@@ -205,7 +208,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 		delivery_van(parent,body,glass,trim,rim,lamp,tail)
 	var wheels: Array[Node3D] = []
 	for side in [-1.0,1.0]:
-		if not compact and index!=8:
+		if not compact and index not in [0,8]:
 			box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
 			box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
 		var zs: Array[float] = [-l*0.64,l*0.64]
@@ -290,6 +293,27 @@ static func add_imported_shell(staging: Node3D,index: int,body: Material,glass: 
 			piece.material_override=glass if part.name=="Glazing" else body
 			staging.add_child(piece)
 	source.free()
+
+static func apex_exterior(parent: Node3D,body: Material,glass: Material,trim: Material,metal: Material,lamp: Material,tail: Material) -> void:
+	var staging:=Node3D.new()
+	add_imported_shell(staging,0,body,glass)
+	box(staging,Vector3(0,0.39,-2.33),Vector3(1.59,0.12,0.11),trim)
+	box(staging,Vector3(0,0.42,2.32),Vector3(1.52,0.16,0.12),trim)
+	box(staging,Vector3(0,0.74,2.17),Vector3(1.58,0.08,0.25),metal)
+	for side in [-1.0,1.0]:
+		var mirror:=box(staging,Vector3(side*1.03,0.91,-0.83),Vector3(0.22,0.092,0.15),body)
+		mirror.rotation.y=-side*0.18
+		var intake:=box(staging,Vector3(side*0.93,0.48,0.59),Vector3(0.07,0.20,0.61),trim)
+		intake.rotation.y=side*0.12
+		var front_lamp:=box(staging,Vector3(side*0.72,0.59,-2.28),Vector3(0.38,0.057,0.13),lamp)
+		front_lamp.rotation.y=side*0.21
+		box(staging,Vector3(side*0.68,0.59,2.33),Vector3(0.44,0.055,0.045),tail)
+		box(staging,Vector3(side*0.89,0.69,0.12),Vector3(0.045,0.032,0.14),metal)
+	var exterior:=MeshInstance3D.new()
+	exterior.name="ApexExterior"
+	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,lamp,tail])
+	staging.free()
+	parent.add_child(exterior)
 
 static func delivery_van(parent: Node3D,body: Material,glass: Material,trim: Material,metal: Material,lamp: Material,tail: Material) -> void:
 	var staging:=Node3D.new()

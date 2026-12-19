@@ -36,3 +36,7 @@ The imported Smooth Executive Sedan has 1,560 total vehicle-mesh triangles and 1
 Linux Godot 4.4.1, 100,000 identical seeded oriented vehicle collision checks, three runs each. Median baseline 193.16 ms, candidate 109.08 ms (43.5% reduction for this operation). All three run pairs returned the same result hash. Five minutes of simulated Smooth traffic used the same fixed pool and registered 1,794 active pose checks without overlap. The SAT timing is a focused CPU microbenchmark. Mobile frame pacing, memory and thermal results remain pending the 20-minute reference handset tests.
 
 Reproduce the isolated collision query comparison with Godot 4.4.1 and tools/benchmark_traffic_collision.gd. Run the same script from both checkouts and compare the result hash before comparing timings.
+
+## Special sprint high-speed engineering
+
+Fixed-step Godot simulations measured 500.001 km/h from independent world displacement on Classic's central boulevard. The step guard test at a 10 m boundary allowed 14.14 m/s with the next tile absent and 138.89 m/s when resident. Unlimited NCR prefetch can look 315 m ahead and stays inside the existing Smooth chunk budget. These fixtures measure vehicle speed and residency behaviour. Physical Android loading latency, frames, memory and thermal measurements remain open.

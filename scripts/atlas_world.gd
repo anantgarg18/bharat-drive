@@ -1,4 +1,5 @@
 extends Node3D
+const Featured=preload("res://scripts/featured_gurugram.gd")
 const Signals=preload("res://scripts/atlas_signals.gd")
 var signal_materials: Array[Array]=[]
 var displayed_signal_phase:=-1
@@ -103,6 +104,7 @@ var entrance_step_mesh: BoxMesh
 var frontage_count:=0
 var delhi_entry_parts: Array=[]
 var gurugram_entry_parts: Array=[]
+var featured_front_parts: Array=[]
 
 func _ready() -> void:
 	shutter_mesh=make_mesh(Color("777d79"),"","",1.0)
@@ -231,6 +233,10 @@ func _ready() -> void:
 	service_parts=load_parts("res://assets/realism/facade_services.glb",3.0)
 	delhi_entry_parts=load_parts("res://assets/architecture/delhi_portal.glb",2.75)
 	gurugram_entry_parts=load_parts("res://assets/architecture/gurugram_entry.glb",3.14)
+	featured_front_parts=[
+		load_parts("res://assets/architecture/sector_four.glb",1.76),
+		load_parts("res://assets/architecture/sector_seven.glb",2.74),
+		load_parts("res://assets/architecture/new_colony.glb",3.28)]
 	ground=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2(2600,2600)
@@ -322,7 +328,8 @@ func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZE
 	if not immediate and tile==last_tile and abs(last_prefetch.x-tile.x)+abs(last_prefetch.y-tile.y)<=1:
 		ahead=last_prefetch
 	if not immediate and motion.length()>3.0:
-		var predict:=pos+motion.normalized()*clampf(motion.length()*3.0,40.0,105.0)
+		var horizon:=clampf(motion.length()*3.0,40.0,315.0 if motion.length()>85.0 else 105.0)
+		var predict:=pos+motion.normalized()*horizon
 		var future:=Vector2i(floori(predict.x/400),floori(predict.z/400))
 		# Limit speculative work to a single cardinal neighbour.
 		if future.x!=tile.x and (future.y==tile.y or absf(motion.x)>=absf(motion.z)):
@@ -364,6 +371,40 @@ func update_around(pos: Vector3,immediate: bool=false,motion: Vector3=Vector3.ZE
 	if (pos.y<-2.0)!=(previous_light_pos.y<-2.0) or ((pos.y<-2.0 or active_weather==2) and pos.distance_squared_to(previous_light_pos)>24.0*24.0):
 		refresh_night_lights(pos)
 
+# Grid traversal finds the first missing chunk, including a short diagonal
+# crossing. The braking envelope leaves room for the front of the longest car.
+func resident_distance(position: Vector2, heading: Vector2, reach: float) -> float:
+	var tile:=Vector2i(floori(position.x/400.0),floori(position.y/400.0))
+	var step:=Vector2i(int(signf(heading.x)),int(signf(heading.y)))
+	var next_x:=INF
+	var next_y:=INF
+	if not is_zero_approx(heading.x):
+		next_x=(400.0*(tile.x+(1 if step.x>0 else 0))-position.x)/heading.x
+	if not is_zero_approx(heading.y):
+		next_y=(400.0*(tile.y+(1 if step.y>0 else 0))-position.y)/heading.y
+	var stride_x:=400.0/absf(heading.x) if step.x!=0 else INF
+	var stride_y:=400.0/absf(heading.y) if step.y!=0 else INF
+	var distance:=0.0
+	while distance<reach:
+		if not chunks.has("%d,%d"%[tile.x,tile.y]):return distance
+		distance=minf(next_x,next_y)
+		if next_x<next_y:
+			tile.x+=step.x
+			next_x+=stride_x
+		else:
+			tile.y+=step.y
+			next_y+=stride_y
+	return reach
+
+func resident_speed_limit(position: Vector3, heading: Vector3, speed: float, dt: float) -> float:
+	var forward:=Vector2(heading.x,heading.z)
+	var start:=Vector2(position.x,position.z)
+	var side:=Vector2(-forward.y,forward.x)*1.30
+	var reach:=minf(425.0,speed*speed/50.0+10.0)
+	var clear:=minf(resident_distance(start-side,forward,reach),resident_distance(start+side,forward,reach))
+	var room:=maxf(0.0,clear-6.0)
+	return minf(speed,minf(sqrt(room*50.0),room/dt))
+
 func tile_distance(key: String,pos: Vector3) -> float:
 	var values:=key.split(",")
 	return Vector2(float(values[0])*400.0+200.0,float(values[1])*400.0+200.0).distance_squared_to(Vector2(pos.x,pos.z))
@@ -385,7 +426,7 @@ func add_quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,normal
 		st.set_normal(normal)
 		st.add_vertex(p)
 
-func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,collision: PackedVector3Array, terrace: bool=false) -> bool:
+func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,collision: PackedVector3Array, terrace: bool=false, cyber_tower: bool=false) -> bool:
 	if b.size()<7 or b[6].size()<3:return false
 	var ring:=PackedVector2Array()
 	for a in b[6]:
@@ -419,6 +460,16 @@ func footprint(st: SurfaceTool,roof: SurfaceTool,b: Array,p: Vector3,h: float,co
 			upper=PackedVector2Array([upper[0],a,a.lerp(c,0.31),
 				inner_a.lerp(inner_c,0.31),inner_a.lerp(inner_c,0.69),
 				a.lerp(c,0.69),c,upper[3]])
+		if tower and cyber_tower:
+			# Cut corners inward so the curved mass remains within its mapped plot.
+			var chamfer:=PackedVector2Array()
+			var inset_corner:=0.20 if seed%2==0 else 0.34
+			for i in range(upper.size()):
+				var a:=upper[i]
+				var b_corner:=upper[(i+1)%upper.size()]
+				chamfer.append(a.lerp(b_corner,inset_corner))
+				chamfer.append(a.lerp(b_corner,1.0-inset_corner))
+			upper=chamfer
 		var upper_indices:=Geometry2D.triangulate_polygon(upper)
 		if not upper_indices.is_empty():
 			var lower_height:=minf(h*0.28,9.0) if tower else h*0.55
@@ -706,6 +757,10 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var has_geometry:=false
 	var office_entries: Array[Transform3D]=[]
 	var colony_entries: Array[Transform3D]=[]
+	var sector_four: Array[Transform3D]=[]
+	var sector_seven: Array[Transform3D]=[]
+	var new_colony: Array[Transform3D]=[]
+	var featured_fronts: Array=[sector_four,sector_seven,new_colony]
 	var office_entry_count:=0
 	var flyover_piers: Array[Transform3D]=[]
 	var tunnel_walls: Array[Transform3D]=[]
@@ -939,6 +994,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var material_tag:=String(b[8]) if b.size()>8 else ""
 		var seed_value:=posmod(floori(district_point.x*7.0)+floori(district_point.y*13.0),101)
 		var district:=district_profile(district_point)
+		var featured:=Featured.area(district_point)
 		var office:=building_kind in ["office","commercial","hotel"]
 		var measured: bool=b.size()>9 and bool(b[9])
 		var inferred_office:=district==2 and building_kind=="yes" and minf(size.x,size.z)>22.0 and float(size.x*size.z)>660.0 and seed_value%4!=0
@@ -954,8 +1010,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		elif material_tag.contains("glass") or ((office or inferred_office) and size.y>=15.0):group=4
 		elif building_kind in ["retail","supermarket","commercial"]:group=5
 		elif building_kind in ["warehouse","industrial","garage","shed","roof","kiosk"]:group=6
+		if material_tag.is_empty() and building_kind in ["yes","house","residential"]:
+			if featured==1:group=[0,1,3][seed_value%3]
+			elif featured==2:group=5 if seed_value%6==0 and minf(size.x,size.z)>7.0 else [1,2,3][seed_value%3]
+			elif featured==3:group=5 if seed_value%5==0 and minf(size.x,size.z)>6.0 else [2,2,0][seed_value%3]
+		var cyber_tower:=featured==0 and group==4 and size.y>=23.0
 		var terrace:=quality_level>0 and not measured and group<=4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and (group==4 or seed_value%2==0) and terrace_count-terraces_before<28
-		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace)
+		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace,cyber_tower)
 		if valid_footprint:
 			if quality_level>0 and group==4 and p.distance_to(origin)<190.0 and office_entry_count<8:
 				var entry:=streetfront_transform(b,p,data["r"])
@@ -995,6 +1056,16 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			facade_style_counts[group]+=1
 		else:
 			masses.append(Transform3D(basis*Basis.from_scale(size),p))
+		var has_featured_front:=false
+		if featured>0 and quality_level>0 and valid_footprint and seed_value%3!=1 and p.distance_to(origin)<[0.0,140.0,205.0][quality_level]:
+			var frontages: Array[Transform3D]=featured_fronts[featured-1]
+			var residential:=building_kind in ["yes","house","residential","apartments"]
+			if frontages.size()<[0,10,18][quality_level] and ((featured==1 and residential) or (featured>1 and (group==5 or residential and seed_value%4==0))):
+				var placement:=streetfront_transform(b,p,data["r"])
+				if not placement.is_empty():
+					var front: Transform3D=placement["transform"]
+					frontages.append(front)
+					has_featured_front=true
 		# Detail follows the actual footprint edges, not its bounding box.
 		var added_modules:=0
 		if quality_level>0 and valid_footprint and not terrace and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
@@ -1002,13 +1073,13 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			module_count+=added_modules
 		if group<4 and not terrace and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
-		if quality_level>0 and valid_footprint and p.distance_to(origin)<[0.0,95.0,165.0][quality_level] and posmod(int(p.x*3+p.z),2)==0 and shutter_bays.size()<[0,16,32][quality_level] and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),11)==0):
+		if not has_featured_front and quality_level>0 and valid_footprint and p.distance_to(origin)<[0.0,95.0,165.0][quality_level] and posmod(int(p.x*3+p.z),2)==0 and shutter_bays.size()<[0,16,32][quality_level] and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),11)==0):
 			var front:=streetfront_transform(b,p,data["r"])
 			if not front.is_empty():
 				var placement: Transform3D=front["transform"]
 				if append_shop_bay(placement,shutter_bays,shutter_slats,shop_boards,entrance_steps):
 					frontage_count+=1
-		if p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0) and not (quality_level>0 and posmod(int(p.x*3+p.z),2)==0):
+		if not has_featured_front and p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0) and not (quality_level>0 and posmod(int(p.x*3+p.z),2)==0):
 			var frontage:=streetfront_transform(b,p,data["r"])
 			if not frontage.is_empty():
 				shops.append(frontage["transform"])
@@ -1091,6 +1162,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	instance_parts(root,service_parts,service_modules)
 	instance_parts(root,delhi_entry_parts,colony_entries)
 	instance_parts(root,gurugram_entry_parts,office_entries)
+	for i in range(featured_fronts.size()):
+		instance_parts(root,featured_front_parts[i],featured_fronts[i])
+	root.set_meta("gurugram_fronts",Vector3i(sector_four.size(),sector_seven.size(),new_colony.size()))
 	root.set_meta("district_entries",Vector2i(colony_entries.size(),office_entries.size()))
 	build_transit(root,data,origin)
 	build_street_details(root,data,origin)

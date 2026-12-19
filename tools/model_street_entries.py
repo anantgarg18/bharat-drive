@@ -71,6 +71,45 @@ def gurugram():
     panel("Concrete plinth", -2.02, 2.02, .0, .13, -.82, .17, steel)
 
 
+def sector_four():
+    brick = material("Buff brick", (.55, .35, .24), .92)
+    steel = material("Green painted steel", (.095, .19, .145), .65)
+    panel("Low perimeter wall", -2.1, 2.1, 0.0, .44, -.68, -.39, brick)
+    for x in (-1.9, -.91, .91, 1.9):
+        panel("Gate pier", x-.10, x+.10, .0, 1.71, -.73, -.30, brick)
+        panel("Pier coping", x-.16, x+.16, 1.65, 1.76, -.79, -.26, brick)
+    for x in (-.73, -.48, -.24, 0.0, .24, .48, .73):
+        panel("Gate bar", x-.035, x+.035, .37, 1.48, -.55, -.50, steel)
+    panel("Gate cross rail", -.91, .91, 1.25, 1.32, -.57, -.48, steel)
+
+
+def sector_seven():
+    plaster = material("Mustard painted plaster", (.68, .42, .21), .87)
+    glass = material("Green display glazing", (.09, .23, .22), .39)
+    panel("Shop sill", -2.1, 2.1, .0, .18, -.56, .30, plaster)
+    for x in (-1.34, 1.34):
+        panel("Shop display", x-.62, x+.62, .47, 2.43, .18, .31, glass)
+        panel("Recessed display sill", x-.67, x+.67, .37, .52, -.30, .35, plaster)
+    for x in (-2.13, -.64, .64, 2.13):
+        panel("Storefront jamb", x-.11, x+.11, .14, 2.53, -.28, .32, plaster)
+    panel("Canopy", -2.27, 2.27, 2.57, 2.74, -.82, .26, plaster)
+    panel("Recessed shop fascia", -2.2, 2.2, 2.27, 2.58, -.23, .32, glass)
+
+
+def new_colony():
+    plaster = material("Painted red oxide", (.48, .14, .085), .91)
+    timber = material("Teal painted timber", (.08, .22, .205), .69)
+    for x in (-1.31, 1.31):
+        panel("Market terrace pier", x-.11, x+.11, .06, 2.55, -.33, .30, plaster)
+    panel("Recessed double shutter", -1.16, 1.16, .18, 2.15, .19, .34, timber)
+    for x in (-.76, 0.0, .76):
+        panel("Shutter frame", x-.035, x+.035, .2, 2.28, .09, .30, plaster)
+    panel("Projected floor slab", -1.53, 1.53, 2.37, 2.54, -.83, .32, plaster)
+    panel("Terrace top rail", -1.43, 1.43, 3.21, 3.28, -.71, -.57, timber)
+    for x in (-1.34, -1.0, -.67, -.34, 0.0, .34, .67, 1.0, 1.34):
+        panel("Terrace railing", x-.035, x+.035, 2.51, 3.23, -.68, -.60, timber)
+
+
 def build(output, builder):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     builder()
@@ -89,3 +128,6 @@ if __name__ == "__main__":
     folder.mkdir(parents=True, exist_ok=True)
     build(folder / "delhi_portal.glb", delhi)
     build(folder / "gurugram_entry.glb", gurugram)
+    build(folder / "sector_four.glb", sector_four)
+    build(folder / "sector_seven.glb", sector_seven)
+    build(folder / "new_colony.glb", new_colony)

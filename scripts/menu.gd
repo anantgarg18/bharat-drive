@@ -194,6 +194,9 @@ func rebuild() -> void:
 		content.add_child(make_label("FREE MODE / Configure your world",28,Color("9edcff")))
 		content.add_child(make_label("All vehicles, colours and service are free. Career saves remain separate.",18,Color("b8cbdc")))
 		button(content,"START FREE DRIVE",func():resume_requested.emit(),true)
+		button(content,"NCR FEATURED LOCATIONS",func():
+			get_tree().set_meta("open_featured_gurugram",true)
+			atlas_requested.emit())
 		button(content,"VEHICLE & PAINT  /  "+Catalog.name_for(career.vehicle),func():open_page(1))
 		var grid := GridContainer.new()
 		grid.columns = 2
@@ -203,7 +206,13 @@ func rebuild() -> void:
 		button(grid,"FUEL USE  /  "+("ON" if career.fuel_sim else "OFF"),func():option("fuel"))
 		button(grid,"DAMAGE  /  "+("ON" if career.damage_sim else "OFF"),func():option("damage"))
 		button(grid,"TRAFFIC COLLISIONS  /  "+("OFF" if career.ghost else "ON"),func():option("ghost"))
-		button(grid,"SPEED CAP  /  "+["VEHICLE MAX","60 KM/H","120 KM/H","180 KM/H"][career.cruise_limit],func():option("cap"))
+		button(grid,"DRIVING EXPERIENCE  /  "+("UNLIMITED FREE DRIVE" if career.unlimited_drive else "REALISTIC"),func():option("experience"))
+		if career.unlimited_drive:
+			var limits:=preload("res://scripts/transmission.gd").FREE_LIMITS
+			button(grid,"SPEED LIMIT  /  %d KM/H"%limits[career.unlimited_preset],func():option("cap"))
+			button(grid,"HIGH-SPEED ASSIST  /  "+("ON" if career.high_speed_assist else "OFF"),func():option("assist"))
+		else:
+			button(grid,"SPEED CAP  /  "+["VEHICLE MAX","60 KM/H","120 KM/H","180 KM/H"][career.cruise_limit],func():option("cap"))
 		button(grid,"STEERING RESPONSE  /  "+["SOFT","NORMAL","QUICK"][career.handling],func():option("handling"))
 		button(grid,"ENGINE AUDIO  /  "+["OFF","LOW","NORMAL","HIGH"][career.engine_volume],func():option("sound"))
 		button(grid,"WEATHER  /  "+weather_label,func():
@@ -254,7 +263,7 @@ func choose_paint(index: int) -> void:
 
 func refresh_status() -> void:
 	if is_instance_valid(status) and career != null:
-		status.text = ("FREE DRIVE  •  UNLIMITED" if career.sandbox else "CAREER  •  Rs %d"%career.cash)+"    |    Fuel %d%%    |    Condition %d%%"%[int(career.fuel),int(career.health)]
+		status.text = (("FREE DRIVE  •  UNLIMITED" if career.unlimited_drive else "FREE DRIVE  •  REALISTIC") if career.sandbox else "CAREER  •  Rs %d"%career.cash)+"    |    Fuel %d%%    |    Condition %d%%"%[int(career.fuel),int(career.health)]
 
 func garage_preview(parent: Control) -> void:
 	var container := SubViewportContainer.new()
