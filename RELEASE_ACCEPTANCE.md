@@ -69,3 +69,7 @@ The NCR garage previews two new cosmetic categories. Each can be applied and rev
 ## v0.43 acceptance
 
 The timed shower can be started during each lighting condition. Daytime and nighttime transitions were tested in all three graphics presets. The sky, wet surfaces, visibility and batched rain were visually reviewed in matched Compatibility views. All tested cases retained the exact streaming budget and added zero real-time lights. Both APK exports and physical-device use remain separately tracked.
+
+## v0.44 acceptance
+
+The standard sedan stops from 60 km/h in 18.257 m on dry asphalt, inside the 16–28 m requirement. The measured 120 km/h yaw step stays within 3°. The three-vehicle collision matrix passes all 42 tests on dry level and wet inclined pavement. Matched desktop renders reproduce the real stopping positions. Android export and handset behavior are tracked separately.

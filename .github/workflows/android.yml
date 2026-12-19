@@ -199,6 +199,7 @@ jobs:
               "development-v41": ("0.41.0-rc.1", "org.bharatdrive.development.v41", "Bharat Drive v0.41 RC"),
               "development-v42": ("0.42.0-rc.1", "org.bharatdrive.development.v42", "Bharat Drive v0.42 RC"),
               "development-v43": ("0.43.0-rc.1", "org.bharatdrive.development.v43", "Bharat Drive v0.43 RC"),
+              "development-v44": ("0.44.0-rc.1", "org.bharatdrive.development.v44", "Bharat Drive v0.44 RC"),
               "chatgpt-v35": (f"0.27-dev.{run}", "org.bharatdrive.candidate", "Bharat Drive Dev"),
           }
           if branch in releases:
@@ -413,6 +414,16 @@ jobs:
             test -s "atlas-v43-$light-dry.png" && test -s "atlas-v43-$light-monsoon.png"
           done
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v43-monsoon-preview.log; then exit 1; fi
+      - name: Render the measured 60 km/h sedan stop
+        if: github.ref_name == 'development-v44'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/v44-braking-preview"
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v44_braking.gd 2>&1 | tee v44-braking-preview.log
+          test -s atlas-v44-braking.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v44-braking-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -488,6 +499,7 @@ jobs:
             v41-jobs-preview.log
             v42-garage-preview.log
             v43-monsoon-preview.log
+            v44-braking-preview.log
             sprint5-preview.log
             sprint6-preview.log
             realism-test.log

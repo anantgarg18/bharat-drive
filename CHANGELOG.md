@@ -121,3 +121,8 @@
 
 - Start a short monsoon shower from Driving Settings during day, sunset, night or existing rain. The shower builds for six seconds, holds for thirty and fades for nine, with early ending available.
 - Fade wet road materials, reduce daylight and visibility, and reuse a batched rain overlay. No new real-time lights or streamed map content are required.
+
+## v0.44 grip, braking and high-speed steering
+
+- Calibrate Realistic road-speed braking so the Executive Sedan stops within the measured 16–28 m target from 60 km/h. Class-specific brake scales and reduced grip on wet asphalt affect stopping distance.
+- Blend in a 3° yaw-step limit at 120 km/h and above while retaining the existing low-speed steering, manual gears, automatic direction changes and Unlimited motion safeguards.

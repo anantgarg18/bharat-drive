@@ -10,6 +10,7 @@ var speed_factor := 1.0
 var unlimited_limit := 0.0
 var pull_scale := 1.0
 var brake_scale := 1.0
+var brake_grip := 1.0
 var gear := 1
 var rpm := 900.0
 const REVERSE_HOLD_SECONDS := 0.22
@@ -49,8 +50,14 @@ func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 	var v := speed
 	var ratio:=effective_ratio()
 	var boost:=1.65 if unlimited_limit>0.0 else 1.0
-	var service_braking := 18.0 * brake_scale * dt * (1.35 if unlimited_limit>0.0 and absf(speed)>30.0 else 1.0)
-	var directional_braking := 12.0 * brake_scale * dt
+	var speed_ms:=absf(speed)
+	# Ordinary service braking is traction-limited at road speeds.
+	# Aerodynamic drag contributes increasingly as speed rises.
+	var road_braking:=(7.55+5.5*smoothstep(16.0,56.0,speed_ms))*brake_grip
+	var service_braking:=road_braking*brake_scale*dt
+	if unlimited_limit>0.0:
+		service_braking=(24.3 if speed_ms>30.0 else 18.0)*brake_scale*dt
+	var directional_braking:=12.0*brake_scale*dt
 	var reverse_pull := 4.0 * pull_scale * dt
 	var forward_pull := (0.55 + 0.45 * ratio) * pull_scale * dt * boost
 	if automatic and explicit_direction and reverse_selected:

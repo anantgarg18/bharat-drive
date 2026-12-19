@@ -700,6 +700,7 @@ func update_monsoon(delta: float) -> void:
 
 func update_monsoon_look() -> void:
 	var amount: float=monsoon.visual_step
+	car.drive_grip=lerpf(1.0,0.78,1.0 if weather==3 else amount)
 	environment.fog_density=lerpf(base_fog_density,0.0056 if weather==2 else 0.0045,amount)
 	environment.ambient_light_energy=base_ambient_energy*lerpf(1.0,0.66,amount)
 	light.light_energy=base_sun_energy*lerpf(1.0,0.44,amount)

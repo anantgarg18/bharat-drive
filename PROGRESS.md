@@ -230,3 +230,7 @@ The NCR garage supports independently previewed, applied and reverted body finis
 ## development-v43
 
 The repeatable NCR monsoon passed its day/night regression across all three graphics presets. It reuses the existing lighting and resident chunks. Open Driving Settings and select Start monsoon shower. The visual reproduction is `tools/preview_v43_monsoon.gd`. The next work is the v0.44 measured 60 km/h stop and 120 km/h yaw limit, with a three-vehicle, two-surface collision regression. Await the v0.43 signed integration before assigning its exact candidate tag.
+
+## development-v44
+
+Measured and validated the Executive Sedan stop and yaw targets and the two-surface collision matrix. The before and after values and reproduction commands are in TEST_REPORT.md. Preserve the Android validation for this exact source before tagging. Next, extend one connected source-map area by at least two drivable kilometres, test both directions and prove the same twelve-chunk Smooth cap.

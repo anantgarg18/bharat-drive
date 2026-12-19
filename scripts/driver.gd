@@ -235,6 +235,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	if not is_finite(speed):speed=0.0
 	if not is_finite(rotation.y):rotation.y=0.0
 	var previous_speed := absf(speed)
+	transmission.brake_grip=clampf(drive_grip,0.55,1.0)
 	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake and not handbrake)
 	if parking_brake:
 		speed=move_toward(speed,0.0,24.0*delta)
@@ -251,7 +252,11 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		var weighting:=Gearbox.TOP_SPEED/absf(speed)
 		steering_angle*=weighting*weighting if high_speed_assist else weighting
 	var prior_yaw:=rotation.y
-	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip * steering_gain
+	var max_speed:=maxf(previous_speed,absf(speed))
+	var high_speed_weight:=smoothstep(95.0/3.6,120.0/3.6,max_speed)
+	var yaw_limit:=lerpf(PI,deg_to_rad(3.0),high_speed_weight)
+	var yaw_step:=(speed/(Catalog.SIZES[model].z*0.62))*tan(steering_angle)*delta*drive_grip*steering_gain
+	rotation.y+=clampf(yaw_step,-yaw_limit,yaw_limit)
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*(0.30 if model==9 else 0.075),minf(delta*5.0,1.0))
 	shell.rotation.z = body_lean
 	if is_instance_valid(engine_audio):
