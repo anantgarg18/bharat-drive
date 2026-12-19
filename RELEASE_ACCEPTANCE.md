@@ -41,3 +41,12 @@ Build 88 passed the first v0.36 integration on development-v36 at 3169f50. The C
 - [v0.36 Compatibility archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50480363110/artifacts/17307071329)
 - [v0.36 Vulkan Mobile archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50480363110/artifacts/17307201390)
 - [Build 88 validation and package logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50480363110/artifacts/17307291227)
+
+### v0.36-rc.1 signed checkpoint
+
+Build 89 packages `7f7847f`, tagged `v0.36-rc.1`. The 23 automated groups, rendered Classic Market and New Colony checks and real-NCR expressway simulation passed on the Linux CI runner. The two APKs have package version `0.36.0-rc.1`, code 1089, and verified v1/v2/v3 signatures. Physical Android acceptance is pending. Artifacts expire on 19 March 2027 at 18:26 UTC.
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50523465810/artifacts/17323912845)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50523465810/artifacts/17324232891)
+- [Compatibility gameplay renders](https://github.com/anantgarg18/bharat-drive/actions/runs/50523465810/artifacts/17324162253)
+- [Validation and Android packaging logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50523465810/artifacts/17324222039)

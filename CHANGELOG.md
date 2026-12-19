@@ -82,3 +82,7 @@
 
 - Give the Classic Market sandstone bays and indigo shutters, and give road-facing New Colony terraces projecting jali screens.
 - Retain existing architecture and collision on Smooth and batch the optional Balanced and High details without extra shadow passes.
+
+## v0.36-rc.1 · Build 89
+
+- Preserved the Classic Market sandstone arcade and New Colony jali balconies in the signed graphics candidate. Both Compatibility and Vulkan Mobile APKs passed package and signature validation. Handset acceptance remains pending.
