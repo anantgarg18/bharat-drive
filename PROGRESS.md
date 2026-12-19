@@ -206,3 +206,5 @@ The independent v0.36 graphics checks are complete. Keep v0.35 handset checks on
 ## development-v37
 
 City Auto and Ridge Pickup use original Blender shells and new cockpit rigs. Targeted validation and matched Compatibility desktop geometry and cockpit renders passed. Build 89 for v0.36-rc.1 is tracked at https://github.com/anantgarg18/bharat-drive/actions/runs/50523465810. Await exact v0.37 regression, render, export and signature evidence before tagging the signed v0.37 source. The next implementation is v0.38 traffic junction yielding and 20 successful queue releases per scenario, as specified in DEVELOPMENT_PLAN.md. Replay `tools/preview_v37_utility_fleet.gd` and `scripts/test_v37_utility_fleet.gd` for matched images and the vehicle regression.
+
+Build 90 passed all 24 CI validation groups and both signed APK exports from 48899db. The exact downloaded artifacts and expiry are recorded in RELEASE_ACCEPTANCE.md. Continue new work on development-v38. The earlier local collision run encountered a host-level Godot thread crash during concurrent rendering. An isolated rerun and CI both passed all 36 wall and 12 ramp impact cases with no diagnostic.
