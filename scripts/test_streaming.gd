@@ -106,13 +106,13 @@ func run_test() -> void:
 	var fast:=Vector3(138.89,0,0)
 	edge.x=floorf(edge.x/400.0)*400.0+120.0
 	world.update_around(edge,true)
-	var initial:=world.prefetch_count
+	var initial: int=world.prefetch_count
 	world.update_around(edge,false,fast)
 	if world.prefetch_count<=initial or world.chunks.size()+world.pending_chunks.size()>12:
 		push_error("500 km/h predictive streaming did not stage the next strip within its budget")
 		quit(1)
 		return
-	var high_speed_ms:=world.sample_stream_peak_ms
+	var high_speed_ms: float=world.sample_stream_peak_ms
 	print("STREAM: high-speed lookahead physical chunk budget ",world.chunks.size()+world.pending_chunks.size(),
 		"; peak local build time through scenario ",high_speed_ms," ms")
 	world.queue_free()
