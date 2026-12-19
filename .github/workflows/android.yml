@@ -276,6 +276,16 @@ jobs:
           test -s atlas-featured-fleet-apex-front.png && test -s atlas-featured-fleet-apex-rear.png && test -s atlas-featured-cyber-city-station.png
           test -s atlas-featured-fleet-swiftback-front.png && test -s atlas-featured-fleet-swiftback-rear.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' featured-preview.log; then exit 1; fi
+      - name: Render measured 500 km/h cockpit and chase views
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/expressway-preview-data"
+          timeout 110s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/benchmark_featured_expressway.gd -- --capture-500 2>&1 | tee expressway-preview.log
+          test -s atlas-featured-speed-chase.png && test -s atlas-featured-speed-cockpit.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' expressway-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -343,6 +353,7 @@ jobs:
             highend-export.log
             featured-preview.log
             unlimited-expressway.log
+            expressway-preview.log
             apk-info.txt
             apk-mobile-info.txt
           if-no-files-found: ignore

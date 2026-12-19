@@ -19,7 +19,10 @@ func run() -> void:
 	game.set_physics_process(false)
 	game.quality=0
 	game.apply_quality()
-	var live: bool="--live-traffic" in OS.get_cmdline_user_args()
+	var flags:=OS.get_cmdline_user_args()
+	var live: bool="--live-traffic" in flags
+	var capture: bool="--capture-500" in flags
+	if capture:RenderingServer.render_loop_enabled=false
 	game.traffic.set_density(12 if live else 0)
 	game.traffic.reset_nearby()
 	game.car.select_vehicle(0,3)
@@ -66,7 +69,21 @@ func run() -> void:
 	if speed<499.90 or total<1450.0 or peak_chunks>12 or (live and traffic_samples==0):
 		await finish(game,"Expressway did not complete the test within its speed and chunk budget")
 		return
+	if capture:
+		RenderingServer.render_loop_enabled=true
+		if not await capture_speed(game,0,"atlas-featured-speed-chase.png") or not await capture_speed(game,1,"atlas-featured-speed-cockpit.png"):
+			await finish(game,"Could not save the measured 500 km/h views")
+			return
 	await finish(game,"")
+
+func capture_speed(game: Node,mode: int,filename: String) -> bool:
+	game.camera_mode=mode
+	game.car.set_cockpit(mode==1)
+	game.update_camera(1.0)
+	game.screen.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image().save_png(filename)==OK
 
 func inside_corridor(tiles: Dictionary, point: Vector2) -> bool:
 	var x:=floori(point.x/400.0)

@@ -7,6 +7,7 @@ var steering: Node3D
 var speed_readout: Label3D
 var displayed_speed := -1
 var engine_readout: Label3D
+var speed_needle: Node3D
 var displayed_engine:=""
 
 func build(dimensions: Vector3, model: int) -> void:
@@ -32,7 +33,7 @@ func build(dimensions: Vector3, model: int) -> void:
 		[dash_z-depth*0.16,w*0.44,dash_y-0.26,dash_y+0.065],
 		[dash_z,w*0.43,dash_y-0.27,dash_y+0.013]],vinyl)
 	Art.box(staging,Vector3(0,dash_y-0.07,dash_z+0.014),Vector3(w*0.78,0.049,0.045),insert)
-	Art.box(staging,Vector3(eye.x,dash_y+0.05,dash_z-0.10),Vector3(0.31,0.14,0.22),trim)
+	Art.box(staging,Vector3(eye.x,dash_y+0.103,dash_z-0.10),Vector3(0.34,0.20,0.22),trim)
 	if not van:
 		var console:=Art.box(staging,Vector3(-w*0.04,dash_y-0.11,dash_z+0.05),Vector3(0.26,0.22,0.11),trim)
 		console.rotation.x=-0.18
@@ -48,8 +49,15 @@ func build(dimensions: Vector3, model: int) -> void:
 		var back:=Art.box(staging,Vector3(x,h*0.46,eye.z+0.36),Vector3(w*0.27,0.53,0.13),leather)
 		back.rotation.x=0.12
 		Art.box(staging,Vector3(x,h*0.67,eye.z+0.43),Vector3(w*0.15,0.16,0.13),leather)
+	var dial:=Vector3(eye.x-0.25,dash_y+0.109,dash_z+0.026)
+	Art.box(staging,dial-Vector3(0,0,0.012),Vector3(0.19,0.19,0.016),trim)
+	for mark in range(7):
+		var angle:=lerpf(deg_to_rad(135.0),deg_to_rad(-135.0),float(mark)/6.0)
+		var offset:=Vector3(-sin(angle),cos(angle),0)*0.073
+		var tick:=Art.box(staging,dial+offset,Vector3(0.006,0.016,0.006),metal)
+		tick.rotation.z=angle
 	var dash:=MeshInstance3D.new()
-	dash.mesh=Art.batch_meshes(staging,[vinyl,insert,leather,trim])
+	dash.mesh=Art.batch_meshes(staging,[vinyl,insert,leather,trim,metal])
 	add_child(dash)
 	staging.free()
 
@@ -77,8 +85,13 @@ func build(dimensions: Vector3, model: int) -> void:
 	steering.add_child(spoke_mesh)
 	spokes.free()
 
+	speed_needle=Node3D.new()
+	speed_needle.position=dial+Vector3(0,0,0.009)
+	add_child(speed_needle)
+	Art.box(speed_needle,Vector3(0,0.030,0),Vector3(0.007,0.065,0.006),Art.mat(Color("f29d45"),0.5,0.0,0.70))
+
 	speed_readout=Label3D.new()
-	speed_readout.position=Vector3(eye.x,dash_y+0.067,dash_z+0.018)
+	speed_readout.position=Vector3(eye.x,dash_y+0.155,dash_z+0.018)
 	speed_readout.text="0 km/h"
 	speed_readout.font_size=42
 	speed_readout.pixel_size=0.001
@@ -86,7 +99,7 @@ func build(dimensions: Vector3, model: int) -> void:
 	speed_readout.modulate=Color("92efdb")
 	add_child(speed_readout)
 	engine_readout=Label3D.new()
-	engine_readout.position=Vector3(eye.x,dash_y+0.034,dash_z+0.025)
+	engine_readout.position=Vector3(eye.x,dash_y+0.115,dash_z+0.025)
 	engine_readout.font_size=28
 	engine_readout.pixel_size=0.0008
 	engine_readout.outline_size=0
@@ -94,9 +107,11 @@ func build(dimensions: Vector3, model: int) -> void:
 	add_child(engine_readout)
 	hide()
 
-func update_instruments(speed: float, steer: float, rpm: float=900.0, gear: int=1, automatic: bool=true) -> void:
+func update_instruments(speed: float, steer: float, rpm: float=900.0, gear: int=1, automatic: bool=true, limit: float=300.0) -> void:
 	steering.rotation.z=steer*1.8
-	var kmh:=roundi(absf(speed)*3.6)
+	var speed_kmh:=absf(speed)*3.6
+	speed_needle.rotation.z=lerpf(deg_to_rad(135.0),deg_to_rad(-135.0),clampf(speed_kmh/maxf(1.0,limit),0.0,1.0))
+	var kmh:=roundi(speed_kmh)
 	if kmh!=displayed_speed:
 		displayed_speed=kmh
 		speed_readout.text="%d km/h"%kmh

@@ -22,7 +22,7 @@ func verify() -> void:
 	print("PASS: %.3f km/h from independent vehicle displacement; gear 6"%measured)
 	car.set_smooth_exterior(true)
 	car.set_cockpit(true)
-	if not car.shell.has_node("ApexExterior") or car.cabin.speed_readout.text!="500 km/h" or not "D6" in car.cabin.engine_readout.text:
+	if not car.shell.has_node("ApexExterior") or car.cabin.speed_readout.text!="500 km/h" or not "D6" in car.cabin.engine_readout.text or absf(car.cabin.speed_needle.rotation.z-deg_to_rad(-135.0))>0.01:
 		await finish(car,"The original Apex exterior or cockpit speed/gear readout failed")
 		return
 	car.set_cockpit(false)
@@ -33,6 +33,22 @@ func verify() -> void:
 		if absf(speed*3.6-limit)>0.02:
 			await finish(car,"Configured speed limit was not reached")
 			return
+	var manual:=Driver.Gearbox.new()
+	manual.unlimited_limit=500.0
+	manual.toggle(0.0)
+	var manual_speed:=0.0
+	for gear in range(1,7):
+		for frame in range(1500):manual_speed=manual.step(manual_speed,1.0/60.0,true,false)
+		var expected: float=Driver.Gearbox.LIMITS[gear-1]*500.0/300.0
+		if absf(manual_speed*3.6-expected)>0.02 or manual.gear!=gear:
+			await finish(car,"Unlimited manual ratio failed in gear %d"%gear)
+			return
+		if gear<6:manual.shift(1,manual_speed)
+	for i in range(7):manual.shift(-1,manual_speed)
+	if manual.gear!=0 or manual.step(manual_speed,1.0/60.0,true,false)>=manual_speed:
+		await finish(car,"Unlimited manual mode lost neutral coasting or its reverse interlock")
+		return
+	print("PASS: six scaled manual limits, 500 km/h in gear 6 and reverse protection")
 	car.set_driving_experience(true,120)
 	var before_limit:=500.0/3.6
 	var reduced:=car.transmission.step(before_limit,1.0/60.0,true,false)

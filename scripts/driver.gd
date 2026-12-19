@@ -327,7 +327,7 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	last_valid_position=position
 	if is_instance_valid(cabin) and cabin.visible:
 		cabin.rotation.x=road_pitch
-		cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic)
+		cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic,effective_speed_cap())
 	for wheel in wheels:
 		Art.animate_wheel(wheel,speed,delta,steering_angle)
 
@@ -344,7 +344,7 @@ func set_cockpit(on: bool,show_interior: bool=true) -> void:
 	if on and show_interior:ensure_cabin()
 	if is_instance_valid(cabin):
 		cabin.visible=on and show_interior
-		if cabin.visible:cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic)
+		if cabin.visible:cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic,effective_speed_cap())
 
 func reset_car() -> void:
 	teleport(Vector2(-5.0,830.0),0.0)

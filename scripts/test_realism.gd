@@ -687,5 +687,18 @@ func verify_original_vehicle_meshes(game) -> bool:
 		game.update_camera(1.0)
 		if game.camera.global_position.distance_to(game.car.cabin.to_global(game.car.cabin.eye))>0.001:return false
 		game.car.set_cockpit(false)
+	for model in [0,1,2,3,8,10,11,22]:
+		game.car.select_vehicle(model,0)
+		game.car.set_cockpit(true)
+		var cabin: Node3D=game.car.cabin
+		var wheel: TorusMesh=cabin.steering.get_child(0).mesh
+		for readout in [cabin.speed_readout,cabin.engine_readout]:
+			var eye: Vector3=cabin.eye
+			var ratio: float=(cabin.steering.position.z-eye.z)/(readout.position.z-eye.z)
+			var clearance: float=lerpf(eye.y,readout.position.y,ratio)-cabin.steering.position.y-wheel.outer_radius
+			if clearance<0.003:
+				push_error("Steering wheel obscures the cockpit instruments for "+str(model))
+				return false
+		game.car.set_cockpit(false)
 	print("PASS: 3 original Blender exteriors and 6 lazy right-hand cockpits with grade-aligned cameras")
 	return true

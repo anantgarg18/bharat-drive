@@ -70,3 +70,4 @@
 - Add a curved Cyber City Rapid Metro station canopy aligned to the mapped rail and measured station podium, with courtyard planting and clear-setback market carts.
 - Add an original low-cost Urban Swiftback hatchback exterior and real-expressway validation at 500 km/h.
 - Record HUD speed, independently measured displacement speed and time spent under the streaming limit in optional NCR telemetry.
+- Raise the digital speed, RPM and gear readouts above the steering rim, add an analogue speed needle and verify 500 km/h in both automatic and manual modes.
