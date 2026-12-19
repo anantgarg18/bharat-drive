@@ -1,23 +1,29 @@
-# v0.35 release acceptance
+# Release acceptance
 
-The listed checkpoints are development builds. ₹0 additional expenditure. Stable releases and production remain intact.
+## v0.35 scope freeze
 
-| Area | Current evidence | Next acceptance check |
+**Status: release candidate pending Android handset acceptance.** The verified functional baseline is Build 86 at dda1309. The freeze preserves Classic and NCR Free Drive, offline saves and settings, featured Gurugram destinations, route guidance, existing vehicles and cockpit instruments, traffic, both gearboxes, the six Unlimited speed limits, all graphic presets, and existing roads including Sikandarpur and the flyovers.
+
+| Release gate | Evidence and required result | Status |
 | --- | --- | --- |
-| Sikandarpur and existing flyovers | Both tunnel directions and three flyovers implemented. Headless driving, support, routing and traffic tests pass. The portal and covered road rendered on desktop. | Drive all four portal ramps with traffic on an Android phone. Repeat with the bus and the least powerful car. Check high and cockpit cameras and save/reload underground. |
-| Road geometry | Reviewed the four portal footprints. The north descent starts past the surface overlap, and the southern ramps use clear approaches. Nagpal opposing strips preserve four tagged lanes each and no longer overlap at the audited pair. The Nelson Mandela merge follow-up removes interior kerbs and solid edge paint. Nelson kerb and paint tapers and the reviewed Pataudi opposing-road surfaces are corrected. Remaining high-area candidates require rendered review. | Review remaining finite-width pairs against joined rendered geometry. Extend grade separation only after checking the full deck or excavation width. |
-| Driving and input | Existing manual, automatic, direction change, coast, collision, multitouch and responsive layout regressions pass. | Test real multi-finger input, cutouts and rotations on at least two landscape phones. Record impact and downhill braking behaviour. |
-| Districts and fleet | NCR upper-storey variation and Classic market and office forms implemented and desktop-rendered. Original Metro Bus and cargo truck use batched exteriors. Seven original Blender bodies and eight right-hand cockpits have automated and rendered evidence. Delhi and Gurugram original entrances and Classic canopies have matched Compatibility renders. | Complete broader district, fleet, cockpit and asset provenance review. Test reported visual changes in real Android gameplay. |
-| Traffic and navigation | Tunnel-aware heading and routing, level-separated traffic, signal and avoidance regressions pass. Level-aware spawning, moving traffic headway, anchored pinch and map pins passed automated checks. | Check planned corner braking and coloured grade guidance in live traffic. Play through junctions, self-recovery and GPS recalculations. Add signal and overtaking cases where channels support them. |
-| Profiles and saving | Automated independent profile, fallback and lifecycle coverage passes. | Install and run in airplane mode. Save, close and resume in the tunnel, on a flyover and in each game mode. |
-| Android export | Build 86 passed CI, package metadata and v1/v2/v3 signature verification on both Android variants. Use the exact verified artifacts for handset checks. | Confirm the exact exported APKs install and run. |
-| Performance | Smooth preset budgets passed in simulation. Linux level-query and 15% map projection improvement are recorded in PERFORMANCE_REPORT.md. The Smooth sedan geometry count and oriented collision CPU measurement are recorded. Both handset presets are pending. | Record p95 frame time, thermal throttling, memory and FPS over 20-minute runs on low-end and mid-range devices. |
-| Hardware and release | Physical-device verification pending. v0.35 acceptance remains open. | Complete TEST_REPORT.md handset checks. Keep the production branch and stable releases untouched. |
+| Build and offline content | Godot 4.4.1 imports the map and assets. All 22 strict validation groups pass, including lifecycle, saves and recovery. | Build 86 passed. Repeat for the labelled candidate. |
+| Drive, route and stream | All 12 directed featured routes work. Sikandarpur and flyover routes retain level separation. Manual and automatic gearboxes, 100–500 km/h swept impacts and loaded-chunk boundaries pass. The mapped expressway test reaches at least 499.9 km/h with at most 12 resident Smooth chunks. | Build 86 passed. Repeat for the labelled candidate. |
+| Android packaging | Compatibility and Vulkan Mobile both export with correct package and version metadata. Each passes APK v1, v2 and v3 signature verification. | Build 86 passed. Require both on the labelled candidate. |
+| Offline handset use | Install and cold launch in airplane mode on a low-end device with Compatibility and on a Vulkan-capable device with the Mobile APK. From the four featured starts, confirm a journey, map destination, steering and pedals with simultaneous touch, cabin view, and a saved pose restored after force-close. Drive both Sikandarpur carriageways and one flyover. | Pending physical devices. Required for stable approval. |
+| Handset reliability | Drive for 20 minutes on each device using the existing report. Log preset, median FPS, p95 frame time, peak memory and thermal state. Any crash, unrecoverable freeze, lost save, blocked core route or reproducible unusable controls/performance blocks stable approval. | Pending physical devices. Future tuning targets belong to v0.39. |
 
-## Special sprint acceptance
+A reproducible crash, save loss, failed install or offline launch, impassable route in the frozen scope, failure to load collision geometry safely, regression in working inputs or gearboxes, signing failure, or confirmed licensing blocker justifies an RC fix. The isolated exit warning from the ad hoc 20 Hz probe did not reproduce in its rerun or the strict lifecycle suite. Treat it as a known issue unless it reproduces in a shipping flow.
 
-| Requirement | Evidence | Remaining |
-| --- | --- | --- |
-| Four connected Gurugram locations | Offline OSM anchors, four suitable surface starts, 12 directed routes and matched desktop gameplay captures | Drive all routes on Android and improve landmark-specific detail and coverage |
-| Premium vehicles | Original Smooth Apex and Swiftback meshes, eight right-hand cockpits, analogue and digital speed, RPM and gear readouts | Broader fleet redesign and device render assessment |
-| Unlimited Free Drive | Classic 500.001 km/h and mapped NCR 500.002 km/h from displacement, with six limits, grade and obstacle tests, manual gear ratios and live traffic | Measure actual Android high-speed streaming, long-distance braking and thermal behaviour |
+Broader visual fidelity and original architecture are v0.36. Additional vehicles and interiors are v0.37. Advanced traffic is v0.38. Further performance targets are v0.39. Broader geographic audits and non-blocking road geometry improvements are v0.40. Further missions and UI features follow the roadmap. These items do not expand v0.35.
+
+### Preserved Build 86 evidence
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50477542255/artifacts/17305477636)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50477542255/artifacts/17305234317)
+- [Strict validation, package and signature logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50477542255/artifacts/17305822697)
+
+Stable publication requires explicit approval after handset acceptance. The next development branch can proceed while that gate remains open.
+
+## v0.36 acceptance
+
+The finite acceptance criteria for v0.36 and each subsequent version are in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Freeze the active version when its documented gates pass. Add later non-critical work to the relevant future version.

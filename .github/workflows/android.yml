@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35, chatgpt-v35]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35, development-v36, chatgpt-v35]
 permissions:
   contents: read
 jobs:
@@ -180,19 +180,35 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout 45s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_signs.gd 2>&1 | tee sign-preview.log
           test -s shop-sign-preview.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sign-preview.log; then exit 1; fi
-      - name: Isolate autonomous development installation
-        if: github.ref_name == 'autonomous-v35' || github.ref_name == 'chatgpt-v35'
+      - name: Configure isolated Android version
+        if: contains(fromJSON('["autonomous-v35","development-v36","chatgpt-v35"]'), github.ref_name)
         shell: bash
         run: |
           python3 - <<'PYTHON'
           import os
           from pathlib import Path
-          p = Path('export_presets.cfg')
-          text = p.read_text().replace('org.bharatdrive.prototype', 'org.bharatdrive.candidate')
-          text = text.replace('package/name="Bharat Drive"', 'package/name="Bharat Drive Dev"')
-          text = text.replace('version/code=27', 'version/code=' + str(1000 + int(os.environ['GITHUB_RUN_NUMBER'])))
-          text = text.replace('version/name="0.27.0"', 'version/name="0.27-dev.' + os.environ['GITHUB_RUN_NUMBER'] + '"')
-          p.write_text(text)
+
+          branch = os.environ["GITHUB_REF_NAME"]
+          run = int(os.environ["GITHUB_RUN_NUMBER"])
+          version, package, label = {
+              "autonomous-v35": ("0.35.0-rc.1", "org.bharatdrive.candidate", "Bharat Drive v0.35 RC"),
+              "development-v36": (f"0.36.0-dev.{run}", "org.bharatdrive.development", "Bharat Drive v0.36 Dev"),
+              "chatgpt-v35": (f"0.27-dev.{run}", "org.bharatdrive.candidate", "Bharat Drive Dev"),
+          }[branch]
+          preset = Path("export_presets.cfg")
+          text = preset.read_text()
+          for original, replacement in {
+              "org.bharatdrive.prototype": package,
+              'package/name="Bharat Drive"': f'package/name="{label}"',
+              "version/code=27": f"version/code={1000 + run}",
+              'version/name="0.27.0"': f'version/name="{version}"',
+          }.items():
+              if original not in text:
+                  raise SystemExit(f"Missing Android preset value: {original}")
+              text = text.replace(original, replacement)
+          preset.write_text(text)
+          with Path(os.environ["GITHUB_ENV"]).open("a") as env:
+              env.write(f"BD_PACKAGE={package}\nBD_VERSION={version}\nBD_VERSION_CODE={1000 + run}\n")
           PYTHON
       - name: Export debug APK
         shell: bash
@@ -201,13 +217,18 @@ jobs:
           mkdir -p build
           godot --headless --path . --export-debug Android build/BharatDrive.apk
           test -s build/BharatDrive.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/BharatDrive.apk | tee apk-signatures.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/BharatDrive.apk > apk-info.txt
+          if [ -n "${BD_VERSION:-}" ]; then
+            grep -F "package: name='$BD_PACKAGE' versionCode='$BD_VERSION_CODE' versionName='$BD_VERSION'" apk-info.txt
+            for scheme in 1 2 3; do grep -Eq "^Verified using v${scheme} scheme.*: true$" apk-signatures.txt; done
+          fi
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-Android-${{ github.ref_name }}-${{ github.run_number }}
           path: build/BharatDrive.apk
+          retention-days: 90
           if-no-files-found: error
       - name: Render optional desktop preview screenshots
         continue-on-error: true
@@ -301,7 +322,7 @@ jobs:
           if-no-files-found: ignore
       - name: Export experimental Vulkan Mobile edition
         id: vulkan_export
-        continue-on-error: true
+        continue-on-error: ${{ github.ref_name != 'autonomous-v35' && github.ref_name != 'development-v36' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -309,7 +330,7 @@ jobs:
           cp export_presets.cfg /tmp/bd-original-export.cfg
           trap 'cp /tmp/bd-original-project.godot project.godot; cp /tmp/bd-original-export.cfg export_presets.cfg' EXIT
           sed -i 's/GL Compatibility/Mobile/g; s/="gl_compatibility"/="mobile"/g' project.godot
-          sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
+          sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org.bharatdrive.development/org.bharatdrive.development.mobile/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
           godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
           test -s build/BharatDrive-Mobile.apk
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
@@ -319,14 +340,19 @@ jobs:
             --ks-key-alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
             --ks-pass env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD --key-pass env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD \
             --out build/BharatDrive-Mobile.apk "$RUNNER_TEMP/vulkan-aligned.apk"
-          "$build_tools/apksigner" verify --verbose build/BharatDrive-Mobile.apk
+          "$build_tools/apksigner" verify --verbose build/BharatDrive-Mobile.apk | tee apk-mobile-signatures.txt
           "$build_tools/aapt" dump badging build/BharatDrive-Mobile.apk > apk-mobile-info.txt
+          if [ -n "${BD_VERSION:-}" ]; then
+            grep -F "package: name='$BD_PACKAGE.mobile' versionCode='$BD_VERSION_CODE' versionName='$BD_VERSION'" apk-mobile-info.txt
+            for scheme in 1 2 3; do grep -Eq "^Verified using v${scheme} scheme.*: true$" apk-mobile-signatures.txt; done
+          fi
           sed -n '1,15p' apk-mobile-info.txt
       - uses: actions/upload-artifact@v4
         if: steps.vulkan_export.outcome == 'success'
         with:
           name: BharatDrive-Mobile-Vulkan-${{ github.ref_name }}-${{ github.run_number }}
           path: build/BharatDrive-Mobile.apk
+          retention-days: 90
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
@@ -356,4 +382,6 @@ jobs:
             expressway-preview.log
             apk-info.txt
             apk-mobile-info.txt
+            apk-signatures.txt
+            apk-mobile-signatures.txt
           if-no-files-found: ignore

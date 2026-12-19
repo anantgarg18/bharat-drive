@@ -71,3 +71,9 @@
 - Add an original low-cost Urban Swiftback hatchback exterior and real-expressway validation at 500 km/h.
 - Record HUD speed, independently measured displacement speed and time spent under the streaming limit in optional NCR telemetry.
 - Raise the digital speed, RPM and gear readouts above the steering rim, add an analogue speed needle and verify 500 km/h in both automatic and manual modes.
+
+### v0.35 RC scope freeze
+
+- Freeze the verified Build 86 gameplay feature set. Keep the handset checklist as a stable release gate and move non-blocking expansion to v0.36 through v0.50.
+- Build a labelled Android candidate from the frozen source and check both packages and all three APK signature schemes.
+- Open v0.36 development from the frozen checkpoint, beginning with distinct streetscape architecture for Classic and NCR.
