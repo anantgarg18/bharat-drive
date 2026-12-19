@@ -2,7 +2,7 @@ name: Build Android prototype
 on:
   workflow_dispatch:
   push:
-    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35, development-v36, chatgpt-v35]
+    branches: [main, alpha-v03, alpha-v04, atlas-v05, realism-v06, city-v07, ui-v08, cockpit-v09, visual-v10, urban-v11, fleet-v12, streets-v13, district-v14, street-v15, fleet-v16, render-v17, citylife-v18, stability-v20, mobile-v21, roads-v22, stream-v23, handling-v24, performance-v25, terrain-v26, streetscape-v27, autonomous-v35, 'development-v[0-9][0-9]', chatgpt-v35]
 permissions:
   contents: read
 jobs:
@@ -181,7 +181,7 @@ jobs:
           test -s shop-sign-preview.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' sign-preview.log; then exit 1; fi
       - name: Configure isolated Android version
-        if: contains(fromJSON('["autonomous-v35","development-v36","chatgpt-v35"]'), github.ref_name)
+        if: startsWith(github.ref_name, 'development-v') || github.ref_name == 'autonomous-v35' || github.ref_name == 'chatgpt-v35'
         shell: bash
         run: |
           python3 - <<'PYTHON'
@@ -190,11 +190,18 @@ jobs:
 
           branch = os.environ["GITHUB_REF_NAME"]
           run = int(os.environ["GITHUB_RUN_NUMBER"])
-          version, package, label = {
+          releases = {
               "autonomous-v35": ("0.35.0-rc.1", "org.bharatdrive.candidate", "Bharat Drive v0.35 RC"),
-              "development-v36": (f"0.36.0-dev.{run}", "org.bharatdrive.development", "Bharat Drive v0.36 Dev"),
+              "development-v36": ("0.36.0-rc.1", "org.bharatdrive.development", "Bharat Drive v0.36 RC"),
               "chatgpt-v35": (f"0.27-dev.{run}", "org.bharatdrive.candidate", "Bharat Drive Dev"),
-          }[branch]
+          }
+          if branch in releases:
+              version, package, label = releases[branch]
+          else:
+              minor = int(branch.removeprefix("development-v"))
+              version = f"0.{minor}.0-dev.{run}"
+              package = f"org.bharatdrive.development.v{minor}"
+              label = f"Bharat Drive v0.{minor} Dev"
           preset = Path("export_presets.cfg")
           text = preset.read_text()
           for original, replacement in {
@@ -333,7 +340,7 @@ jobs:
           if-no-files-found: ignore
       - name: Export experimental Vulkan Mobile edition
         id: vulkan_export
-        continue-on-error: ${{ github.ref_name != 'autonomous-v35' && github.ref_name != 'development-v36' }}
+        continue-on-error: ${{ github.ref_name != 'autonomous-v35' && !startsWith(github.ref_name, 'development-v') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -341,7 +348,7 @@ jobs:
           cp export_presets.cfg /tmp/bd-original-export.cfg
           trap 'cp /tmp/bd-original-project.godot project.godot; cp /tmp/bd-original-export.cfg export_presets.cfg' EXIT
           sed -i 's/GL Compatibility/Mobile/g; s/="gl_compatibility"/="mobile"/g' project.godot
-          sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org.bharatdrive.development/org.bharatdrive.development.mobile/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
+          sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org\.bharatdrive\.development\(\.v[0-9][0-9]*\)\?"/org.bharatdrive.development\1.mobile"/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
           godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
           test -s build/BharatDrive-Mobile.apk
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
