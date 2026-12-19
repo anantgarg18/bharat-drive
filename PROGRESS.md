@@ -234,3 +234,7 @@ The repeatable NCR monsoon passed its day/night regression across all three grap
 ## development-v44
 
 Measured and validated the Executive Sedan stop and yaw targets and the two-surface collision matrix. The before and after values and reproduction commands are in TEST_REPORT.md. Preserve the Android validation for this exact source before tagging. Next, extend one connected source-map area by at least two drivable kilometres, test both directions and prove the same twelve-chunk Smooth cap.
+
+## development-v45
+
+The Pataudi Road West expansion adds 16.416 km of mapped roads connected to the old NCR graph. Test both directions from Sector 4 using `scripts/test_v45_pataudi_expansion.gd`. Regenerate the area from the original cached or BBBike New Delhi PBF using `ATLAS_PBF=/path/to/NewDelhi.osm.pbf python3 tools/atlas.py`. Keep an eye on the exact Android gates before tagging. The next milestone is improved route selection and driving settings on 16:9 and 20:9, including control reset.

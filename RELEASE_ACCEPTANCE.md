@@ -73,3 +73,7 @@ The timed shower can be started during each lighting condition. Daytime and nigh
 ## v0.44 acceptance
 
 The standard sedan stops from 60 km/h in 18.257 m on dry asphalt, inside the 16–28 m requirement. The measured 120 km/h yaw step stays within 3°. The three-vehicle collision matrix passes all 42 tests on dry level and wet inclined pavement. Matched desktop renders reproduce the real stopping positions. Android export and handset behavior are tracked separately.
+
+## v0.45 acceptance
+
+The bounded Pataudi Road West addition contains 16,416.37 m of new source road segments in the connected drivable graph for the local extract. Regeneration preserved the complete prior node and edge arrays and added 527 nodes, 608 edges and 15 streaming tiles. The actual GPS graph routes through 131 nodes westbound from Sector 4 and 122 nodes in the return direction. The Smooth test reached exactly 12 resident-plus-pending chunks and retained the supported surface. Genuine Compatibility screenshots show search, the new route and its departure. GitHub packaging and handset acceptance are tracked separately.

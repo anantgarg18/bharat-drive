@@ -728,7 +728,8 @@ func featured_spawn(p: Array) -> Dictionary:
 
 func spawn_place(p: Array) -> void:
 	var reference:=-6.0 if p[0]==atlas.grades.UNDERPASS else 0.0
-	var spawn:=featured_spawn(p) if p.size()>=7 else atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0,false,reference)
+	var requires_clearance: bool=p.size()>=7 or (p.size()>3 and p[3]=="Expansion")
+	var spawn:=featured_spawn(p) if requires_clearance else atlas.road_spawn(Vector2(float(p[1]),float(p[2])),180.0,false,reference)
 	if spawn.is_empty():
 		screen.notice="No road available on that level"
 		screen.close_panel()

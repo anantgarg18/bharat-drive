@@ -6,9 +6,26 @@ from carriageways import trim_inferred_carriageways
 P=Path('assets');P.mkdir(exist_ok=True)
 ORIGIN=(28.49,77.115)
 BBOX="28.435,77.005,28.55,77.23"
+PATAUDI_WEST="28.439,76.997,28.450,77.008"
 LOCAL=["28.517,77.19,28.541,77.222","28.446,77.009,28.476,77.045"]
 def xy(lat,lon):
     return [round((lon-ORIGIN[1])*111320*math.cos(math.radians(ORIGIN[0])),2),round((ORIGIN[0]-lat)*111320,2)]
+def in_bounds(lat,lon,box):
+    south,west,north,east=box
+    return south<=lat<=north and west<=lon<=east
+
+def length_in_bounds(a,b,low,high):
+    first,last=0.0,1.0
+    for origin,end,minimum,maximum in zip(a,b,low,high):
+        delta=end-origin
+        if abs(delta)<1e-9:
+            if not minimum<=origin<=maximum:return 0.0
+            continue
+        near,far=sorted(((minimum-origin)/delta,(maximum-origin)/delta))
+        first=max(first,near)
+        last=min(last,far)
+    return max(0.0,last-first)*math.dist(a,b)
+
 def polygon_center(vertices):
     lat,lon=vertices[0]['lat'],vertices[0]['lon']
     local=[(p['lon']-lon,p['lat']-lat) for p in vertices]
@@ -38,19 +55,20 @@ def fetch(query):
 def from_pbf(path):
     import osmium
     south,west,north,east=map(float,BBOX.split(","))
-    local_boxes=[tuple(map(float,b.split(","))) for b in LOCAL]
+    core=(south,west,north,east)
+    expanded=tuple(map(float,PATAUDI_WEST.split(",")))
+    def included(lat,lon):return in_bounds(lat,lon,core) or in_bounds(lat,lon,expanded)
     highway=set("motorway trunk primary secondary tertiary motorway_link trunk_link primary_link secondary_link tertiary_link residential unclassified living_street service".split())
-    roads=[];buildings=[];places=[];land=[];trees=[];rail=[];street_nodes=[]
-    def inside(lat,lon,box):return box[0]<=lat<=box[2] and box[1]<=lon<=box[3]
+    roads=[];extra_roads=[];buildings=[];places=[];land=[];trees=[];rail=[];street_nodes=[]
     def poi(t):return t.get("name") and (t.get("railway") in ("station","halt","subway_entrance") or t.get("place") in ("suburb","neighbourhood","quarter","locality") or t.get("amenity") in ("hospital","school","college","university","fuel","marketplace"))
     class Handler(osmium.SimpleHandler):
         def node(self,n):
             if not n.location.valid():return
             lat,lon=n.location.lat,n.location.lon
-            if inside(lat,lon,(south,west,north,east)) and n.tags.get("natural")=="tree":trees.append([lat,lon])
-            if inside(lat,lon,(south,west,north,east)) and n.tags.get("highway") in ("crossing","traffic_signals"):
+            if included(lat,lon) and n.tags.get("natural")=="tree":trees.append([lat,lon])
+            if included(lat,lon) and n.tags.get("highway") in ("crossing","traffic_signals"):
                 street_nodes.append([lat,lon,n.tags.get("highway"),n.tags.get("crossing",""),n.tags.get("crossing:markings","")])
-            if inside(lat,lon,(south,west,north,east)) and poi(n.tags):
+            if included(lat,lon) and poi(n.tags):
                 places.append({"lat":lat,"lon":lon,"tags":dict(n.tags)})
         def way(self,w):
             t=dict(w.tags);isroad=t.get("highway") in highway;isbld=bool(t.get("building"));ispo=bool(poi(t));island=t.get("leisure") in ("park","garden","pitch","recreation_ground") or t.get("natural") in ("wood","water","scrub","grassland") or t.get("landuse") in ("grass","forest","meadow","recreation_ground","cemetery") or t.get("amenity")=="parking"
@@ -63,9 +81,11 @@ def from_pbf(path):
                     pts.append({"lat":n.location.lat,"lon":n.location.lon});nid.append(n.ref)
             if len(pts)<2:return
             lat=sum(p["lat"] for p in pts)/len(pts);lon=sum(p["lon"] for p in pts)/len(pts)
-            if not any(inside(p["lat"],p["lon"],(south,west,north,east)) for p in pts):return
-            if isroad:roads.append({"tags":t,"geometry":pts,"nodes":nid})
-            if isbld and inside(lat,lon,(south,west,north,east)):buildings.append({"tags":t,"geometry":pts})
+            if not any(included(p["lat"],p["lon"]) for p in pts):return
+            if isroad:
+                old=any(in_bounds(p["lat"],p["lon"],core) for p in pts)
+                (roads if old else extra_roads).append({"tags":t,"geometry":pts,"nodes":nid})
+            if isbld and included(lat,lon):buildings.append({"tags":t,"geometry":pts})
             if ispo:places.append({"tags":t,"center":{"lat":lat,"lon":lon}})
             if sector_seven and len(pts)>=4 and nid[0]==nid[-1]:
                 places.append({"tags":{"name":"Sector 7 Centre, Gurugram","place":"neighbourhood"},
@@ -73,14 +93,14 @@ def from_pbf(path):
             if island and len(pts)>=4 and nid[0]==nid[-1]:land.append({"tags":t,"geometry":pts})
             if israil:rail.append({"tags":t,"geometry":pts})
     Handler().apply_file(path,locations=True,idx="flex_mem")
-    print("PBF source records",len(roads),len(buildings),len(places))
-    return {"elements":roads},{"elements":buildings},{"elements":places},land,trees,rail,street_nodes
+    print("PBF source records",len(roads),"+",len(extra_roads),len(buildings),len(places))
+    return {"elements":roads+extra_roads},{"elements":buildings},{"elements":places},land,trees,rail,street_nodes
 
 def main():
     major='motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link'
     local=major+'|residential|unclassified|living_street|service'
     q='[out:json][timeout:80];(way["highway"~"^('+major+')$"]('+BBOX+');'
-    for box in LOCAL:q+='way["highway"~"^('+local+')$"]('+box+');'
+    for box in LOCAL+[PATAUDI_WEST]:q+='way["highway"~"^('+local+')$"]('+box+');'
     q+=');out geom;'
     import os
     pbf=os.environ.get('ATLAS_PBF','')
@@ -98,9 +118,15 @@ def main():
         places_raw={'elements':[]};buildings_raw={'elements':[]}
         try: places_raw=fetch(q)
         except Exception as ex: print('Optional POI query failed:',ex)
-        try: buildings_raw=fetch('[out:json][timeout:80];(' + ''.join('way["building"]('+b+');' for b in LOCAL)+');out geom;')
+        try: buildings_raw=fetch('[out:json][timeout:80];(' + ''.join('way["building"]('+b+');' for b in LOCAL+[PATAUDI_WEST])+');out geom;')
         except Exception as ex: print('Optional footprint query failed:',ex)
     nodes=[];ids={};edges=[];segments=[];places=[];tiles={};names=set()
+    core=tuple(map(float,BBOX.split(",")))
+    expanded=tuple(map(float,PATAUDI_WEST.split(",")))
+    low=xy(expanded[2],expanded[1])
+    high=xy(expanded[0],expanded[3])
+    expansion_edges={}
+    expansion_frontage=[]
     def tile(x,z):
         key=f'{math.floor(x/400)},{math.floor(z/400)}'
         return tiles.setdefault(key,{'r':[],'b':[],'land':[],'trees':[],'rail':[],'street_nodes':[]})
@@ -132,6 +158,7 @@ def main():
                 ids[n]=len(nodes);nodes.append(xy(p['lat'],p['lon']))
             ids2.append(ids[n])
         typ=t.get('highway','residential')
+        is_new=not any(in_bounds(p['lat'],p['lon'],core) for p in geom) and any(in_bounds(p['lat'],p['lon'],expanded) for p in geom)
         direction=road_direction(t)
         width,lanes=road_dimensions(t,direction)
         bridge,tunnel,layer=vertical_road_tags(t)
@@ -141,6 +168,14 @@ def main():
             x,z=nodes[a];u,v=nodes[b]
             length=math.hypot(u-x,v-z)
             if length<.2:continue
+            if is_new:
+                inside=length_in_bounds(nodes[a],nodes[b],low,high)
+                if inside>0.2:
+                    expansion_edges[tuple(sorted((a,b)))]=inside
+                    if t.get('name')=='Pataudi Road' and not bridge and not tunnel and layer==0:
+                        for endpoint in (a,b):
+                            if all(l<=c<=h for l,c,h in zip(low,nodes[endpoint],high)):
+                                expansion_frontage.append(endpoint)
             # Split long segments for spatial streaming; graph still uses true OSM node IDs.
             count=max(1,math.ceil(length/60))
             for k in range(count):
@@ -238,9 +273,16 @@ def main():
     roots=[find(i) for i in range(len(nodes))]
     largest=Counter(roots).most_common(1)[0][0]
     routable=[i for i,r in enumerate(roots) if r==largest]
+    connected_metres=sum(length for (a,b),length in expansion_edges.items() if roots[a]==largest and roots[b]==largest)
+    midpoint=[(a+b)*0.5 for a,b in zip(low,high)]
+    connected_frontage=[n for n in expansion_frontage if roots[n]==largest]
+    if connected_frontage:
+        anchor=min(connected_frontage,key=lambda n:math.dist(nodes[n],midpoint))
+        add_place('Pataudi Road West, Gurugram',nodes[anchor],'Expansion')
     # Publish derived database in unencrypted form alongside APK.
     trimmed_carriageways=trim_inferred_carriageways(tiles)
     out={'source':'OpenStreetMap contributors (ODbL 1.0)','timestamp':roads.get('osm3s',{}).get('timestamp_osm_base','unknown'),'origin':ORIGIN,'nodes':nodes,'edges':edges,'routable':routable,'tiles':tiles,'places':places,'stats':{'trimmed_carriageway_strips':trimmed_carriageways,'nodes':len(nodes),'edges':len(edges),'places':len(places),'buildings':sum(len(t['b']) for t in tiles.values()),'land_areas':sum(len(t['land']) for t in tiles.values()),'mapped_trees':sum(len(t['trees']) for t in tiles.values()),'elevated_rail_segments':sum(len(t['rail']) for t in tiles.values()),'street_nodes':sum(len(t['street_nodes']) for t in tiles.values()),'tagged_building_heights':sum(sum(bool(b[9]) for b in t['b']) for t in tiles.values()),'tagged_road_surfaces':sum(sum(bool(r[9]) for r in t['r']) for t in tiles.values()),'tagged_sidewalks':sum(sum(r[10]>=0 for r in t['r']) for t in tiles.values()),'named_buildings':sum(sum(bool(b[10]) for b in t['b']) for t in tiles.values()),'tagged_building_colours':sum(sum(bool(b[12]) for b in t['b']) for t in tiles.values())}}
+    out['expansion']={'name':'Pataudi Road West','bounds':[low,high],'connected_metres':round(connected_metres,2)}
     (P/'atlas.json').write_text(json.dumps(out,separators=(',',':')),encoding='utf-8')
     print('ATLAS VERIFIED SOURCE',out['stats'])
 if __name__=='__main__':

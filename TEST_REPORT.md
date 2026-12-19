@@ -144,3 +144,7 @@ The offline BBBike NCR extract supplies DLF Cyber City locality node 2727388994,
 ## v0.44 handling and collision matrix
 
 The Executive Sedan's 60 km/h dry braking distance moved from 7.578 m to 18.257 m. Wet asphalt at the production 0.78 grip level yielded 23.445 m. The full-input sedan yaw measurement at 120 km/h went from 7.230° to 3.000° in the tested 60 Hz and 30 Hz integration steps. `test_v44_handling.gd` passed 42 impacts across a compact car, the Executive Sedan and a bus. It covers dry level pavement, wet inclined pavement and seven speeds spanning the existing low-speed wall, high-speed wall and 500 km/h matrices. The manual, automatic, invalid-delta and Unlimited high-speed groups also passed. `tools/preview_v44_braking.gd` captured the measured dry stop on the mapped expressway with a debug marker at brake application.
+
+## v0.45 map expansion
+
+`test_v45_pataudi_expansion.gd` requires at least 2,000 metres of new connected roads inside the selected source polygon, validates the location and both directed paths, and streams along both routes at the existing Smooth budget with high-speed forward prefetch. It exercises departure clearance and driving for a full-length bus. The prior atlas nodes and edges were independently compared against matching prefixes of the regenerated atlas. `tools/preview_v45_pataudi.gd` captures the actual offline search panel, route and road.

@@ -126,3 +126,9 @@
 
 - Calibrate Realistic road-speed braking so the Executive Sedan stops within the measured 16–28 m target from 60 km/h. Class-specific brake scales and reduced grip on wet asphalt affect stopping distance.
 - Blend in a 3° yaw-step limit at 120 km/h and above while retaining the existing low-speed steering, manual gears, automatic direction changes and Unlimited motion safeguards.
+
+## v0.45 Pataudi Road West
+
+- Extend the connected NCR map west of Sector 10A using the mapped Pataudi Road approaches, service streets and local building footprints.
+- Add the searchable Pataudi Road West destination and use the existing large-vehicle clearance rule when starting there.
+- Preserve the existing source nodes and edges, new directional restrictions and the twelve-chunk Smooth prefetch budget.
