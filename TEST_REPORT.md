@@ -114,3 +114,7 @@ Build 86, source dda1309, passed all 22 regression groups and GitHub Actions run
 ## v0.37 utility fleet
 
 `test_v37_utility_fleet.gd` checks both imported body meshes, Smooth and Balanced budgets, catalogue collider dimensions, animated wheel spin and steering, dashboard steering, the 500 km/h readout, working headlights and stop lamps, realistic speed caps, automatic reverse and the full manual gear sequence. The targeted test passed with Godot 4.4.1. Compatibility desktop renders confirm readable digital speed, RPM and gear during both day and night. Replay `tools/preview_v37_utility_fleet.gd` for the eight camera and lighting combinations.
+
+## v0.38 directed junction queues
+
+`scripts/test_v38_junction_flow.gd` exercised one mapped signal and one mapped merge, each for 300 seeded simulated seconds at 30 Hz. The signal cleared 63 vehicles with 28 successful stop-and-release events. The merge cleared 114 vehicles with 53 stop-and-release events. Each approach recorded over five queue releases. The replay reported no collider overlap or starvation over 44 seconds. The existing signal, traffic recovery, 300-second Smooth traffic, featured route and flyover tests also passed. Desktop Compatibility captures using `tools/preview_v38_junction_flow.gd` show a bus clearing the merge while the following queue waits. Road topology, traffic signal timing and terrain are unchanged.

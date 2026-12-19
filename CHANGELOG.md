@@ -87,3 +87,8 @@
 
 - Rebuilt City Auto and Ridge Pickup with original Blender shells and batched trim. Smooth keeps the new silhouettes with lighter wheels and omits optional trim.
 - Added City Auto's central handlebar, seating and instruments, and Ridge Pickup's dedicated right-hand-drive cabin, cargo tray and instrument panel. Both support the existing speed limits, gear readouts, lighting and wheel animation.
+
+## v0.38 traffic yielding
+
+- Give competing approaches at mapped signals and directed merges a shared reservation. Drivers wait outside the turning space and let the rear of the granted vehicle clear first.
+- Hold new traffic spawns outside controlled junctions and retain existing directional edges, lane placement and grade-aware collision tests.

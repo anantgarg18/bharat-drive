@@ -5,6 +5,12 @@ const Art=preload("res://scripts/vehicle_art.gd")
 const Catalog=preload("res://scripts/catalog.gd")
 const Atlas=preload("res://scripts/atlas_data.gd")
 const Proxy=preload("res://scripts/traffic_proxy.gd")
+# Reserve before reaching the line, then hold until the rear clears the junction.
+const JUNCTION_APPROACH:=27.0
+const JUNCTION_CLEARANCE:=5.0
+var junction_owners: Dictionary={}
+var junction_candidates: Dictionary={}
+var junction_distances: Dictionary={}
 var atlas: Atlas
 var player: Node3D
 var cars: Array[Node3D]=[]
@@ -102,6 +108,7 @@ func set_density(count: int) -> void:
 	density=clampi(count,0,cars.size())
 
 func reset_nearby() -> void:
+	junction_owners.clear()
 	for i in range(cars.size()):
 		records[i]["a"]=-1
 		cars[i].visible=false
@@ -126,6 +133,12 @@ func spawn(index: int) -> void:
 		var length:=start.distance_to(end)
 		if length<0.8:continue
 		var progress:=rng.randf_range(0.2,0.8)*length
+		var size: Vector3=records[index]["size"]
+		var signalised:=atlas.signal_nodes.has(b)
+		# Spawns must enter controlled junctions through the same yield line as
+		# moving traffic and leave enough room for a vehicle already crossing.
+		if (signalised or atlas.merge_nodes.has(b)) and junction_stop(b,end-start,progress,size.z)<=0.0:continue
+		if (atlas.signal_nodes.has(a) or atlas.merge_nodes.has(a)) and progress<JUNCTION_CLEARANCE+size.z*0.5:continue
 		var direction:=(end-start).normalized()
 		var offset:=lane_offset(start,end)
 		var q:=start+direction*progress+Vector2(direction.y,-direction.x)*offset
@@ -142,6 +155,7 @@ func spawn(index: int) -> void:
 		r["speed"]=float(r["target_speed"])
 		r["blocked_seconds"]=0.0
 		r["plan_a"]=-1
+		r["incarnation"]=int(r.get("incarnation",0))+1
 		cars[index].visible=true
 		cars[index].collision_layer=4
 		place(index)
@@ -194,6 +208,61 @@ static func turn_speed(approach: Vector2, exit: Vector2, vehicle_length: float) 
 	var speed:=lerpf(13.0,3.8,turn)
 	return speed if vehicle_length<6.0 else speed*0.78
 
+func signal_stop(approach: Vector2,remaining: float,speed: float) -> bool:
+	if remaining<0.0:return false
+	var lamp:=Signals.lamp(Signals.approach_axis(approach),signal_time)
+	return lamp==Signals.Lamp.RED or (lamp==Signals.Lamp.AMBER and remaining>=speed*speed/9.0)
+
+func junction_stop(node: int,approach: Vector2,progress: float,length: float) -> float:
+	if atlas.shared_signal_nodes.has(node):
+		# Give long vehicles room to swing through a crossing while the
+		# conflicting approaches hold outside the swept turning area.
+		return approach.length()-minf(8.5+length*0.5,approach.length()*0.6)-progress
+	if atlas.signal_nodes.has(node):return Signals.stop_remaining(approach.length(),progress,length)
+	return approach.length()-minf(JUNCTION_CLEARANCE+length*0.5,approach.length()*0.6)-progress
+
+func reserve_junctions(active_count: int,player_point: Vector3) -> void:
+	for node in junction_owners.keys():
+		var owner: Vector2i=junction_owners[node]
+		var r:=records[owner.x]
+		if owner.x>=active_count or not cars[owner.x].visible or int(r.get("incarnation",0))!=owner.y:
+			junction_owners.erase(node)
+			continue
+		var corner:=atlas.graph.get_point_position(node)
+		var size: Vector3=r["size"]
+		var pose:=cars[owner.x].position
+		if int(r["b"])==node:
+			var approach:=corner-atlas.graph.get_point_position(int(r["a"]))
+			var line:=junction_stop(node,approach,float(r["progress"]),size.z)
+			if pose.distance_squared_to(player_point)>90000.0 or (atlas.signal_nodes.has(node) and signal_stop(approach,line,float(r["speed"]))):
+				junction_owners.erase(node)
+		else:
+			var clearance:=JUNCTION_CLEARANCE+size.z*0.5
+			if Vector2(pose.x,pose.z).distance_squared_to(corner)>clearance*clearance or pose.distance_squared_to(player_point)>90000.0:
+				junction_owners.erase(node)
+
+	junction_candidates.clear()
+	junction_distances.clear()
+	for slot in range(active_count):
+		var r:=records[slot]
+		var node: int=r["b"]
+		var signalised:=atlas.signal_nodes.has(node)
+		if not signalised and not atlas.merge_nodes.has(node):continue
+		if junction_owners.has(node) or int(r["a"])<0 or not cars[slot].visible:continue
+		if cars[slot].position.distance_squared_to(player_point)>90000.0:continue
+		var approach:=atlas.graph.get_point_position(node)-atlas.graph.get_point_position(int(r["a"]))
+		var size: Vector3=r["size"]
+		var distance:=junction_stop(node,approach,float(r["progress"]),size.z)
+		if distance>JUNCTION_APPROACH or (signalised and signal_stop(approach,distance,float(r["speed"]))):continue
+		# Select before moving any traffic, so processing order cannot let
+		# two competing front bumpers enter on the same frame.
+		if distance<float(junction_distances.get(node,INF)):
+			junction_candidates[node]=slot
+			junction_distances[node]=distance
+	for node in junction_candidates:
+		var slot: int=junction_candidates[node]
+		junction_owners[node]=Vector2i(slot,int(records[slot].get("incarnation",0)))
+
 func tick(dt: float) -> void:
 	if not is_finite(dt) or dt<=0.0:return
 	if not is_instance_valid(player):return
@@ -206,6 +275,7 @@ func tick(dt: float) -> void:
 	var spawn_attempts:=0
 	var player_point:=player.global_position
 	var active_count:=mini(density,active_budget)
+	reserve_junctions(active_count,player_point)
 	for i in range(cars.size()):
 		var car:=cars[i]
 		var r:=records[i]
@@ -239,16 +309,17 @@ func tick(dt: float) -> void:
 			var room:=maxf(0.0,edge_length-old_progress-size.z*0.5)
 			desired=minf(desired,sqrt(corner_speed*corner_speed+7.0*room))
 		var stop_distance:=INF
-		if atlas.signal_nodes.has(old_b):
+		var signalised:=atlas.signal_nodes.has(old_b)
+		if signalised or atlas.merge_nodes.has(old_b):
 			var approach:=atlas.graph.get_point_position(old_b)-atlas.graph.get_point_position(old_a)
-			var phase:=Signals.lamp(Signals.approach_axis(approach),signal_time)
-			var remaining:=Signals.stop_remaining(approach.length(),old_progress,size.z)
-			# Traffic that already crossed the line clears the junction.
-			# Amber permits clearing when stopping would require harsh braking.
-			var stopping_distance:=float(r["speed"])*float(r["speed"])/9.0
-			if remaining>=0.0 and (phase==Signals.Lamp.RED or phase==Signals.Lamp.AMBER and remaining>=stopping_distance):
-				stop_distance=remaining
-				desired=minf(desired,sqrt(8.0*remaining))
+			var remaining:=junction_stop(old_b,approach,old_progress,size.z)
+			var owner: Vector2i=junction_owners.get(old_b,Vector2i(-1,-1))
+			var must_yield:=owner.x!=i
+			# A designated driver past the line finishes crossing even after
+			# the phase changes. Everyone else stays behind the line.
+			if must_yield or (signalised and signal_stop(approach,remaining,float(r["speed"]))):
+				stop_distance=maxf(0.0,remaining)
+				desired=minf(desired,sqrt(8.0*stop_distance))
 
 		# The spheres fully contain the previous oriented look-ahead boxes.
 		# Avoid transforming vehicles that cannot affect braking.

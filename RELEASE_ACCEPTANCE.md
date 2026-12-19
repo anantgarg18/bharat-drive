@@ -45,3 +45,7 @@ Build 88 passed the first v0.36 integration on development-v36 at 3169f50. The C
 ## v0.37 acceptance
 
 City Auto and Ridge Pickup have original Blender bodywork, animated wheels and dedicated readable day/night cockpits. Both preserve catalogue collision dimensions, automatic and manual transmission, and the 500 km/h cockpit readout. Body budgets pass at 784 and 984 Smooth triangles, with six surfaces each. Whole-vehicle counts are in PERFORMANCE_REPORT.md. Compatibility desktop captures were visually reviewed. Android candidate packaging and handset validation are tracked separately.
+
+## v0.38 acceptance
+
+The two required mapped scenarios each ran for five simulated minutes without overlap. The NCR signal recorded 28 queue releases after a complete stop, and the Gurugram merge recorded 53. The reproducible Compatibility renders and independent traffic and grade-separated regressions passed locally. Both Android APK exports, signatures and handset behavior are separate evidence.

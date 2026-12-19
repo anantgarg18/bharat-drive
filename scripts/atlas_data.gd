@@ -9,6 +9,8 @@ const NODE_CELL:=100.0
 var node_bins: Dictionary={}
 var indexed_count:=0
 var signal_nodes: Dictionary = {}
+var merge_nodes: Dictionary = {}
+var shared_signal_nodes: Dictionary = {}
 var grades = preload("res://scripts/road_grades.gd").new()
 
 func load_map() -> bool:
@@ -28,6 +30,8 @@ func load_map() -> bool:
 		var i := int(raw_id)
 		var p: Array = points[i]
 		graph.add_point(i,Vector2(float(p[0]),float(p[1])))
+	var inbound:=PackedByteArray()
+	inbound.resize(points.size())
 	for e in data["edges"]:
 		var a := int(e[0])
 		var b := int(e[1])
@@ -35,11 +39,19 @@ func load_map() -> bool:
 		if not graph.has_point(a) or not graph.has_point(b):continue
 		if direction==-1:
 			graph.connect_points(b,a,false)
+			inbound[a]=mini(inbound[a]+1,255)
 		else:
 			graph.connect_points(a,b,direction==0)
+			inbound[b]=mini(inbound[b]+1,255)
+			if direction==0:inbound[a]=mini(inbound[a]+1,255)
+	merge_nodes.clear()
+	for raw_id in usable:
+		var id:=int(raw_id)
+		if inbound[id]>=2 and graph.get_point_connections(id).size()==1:merge_nodes[id]=true
 	build_node_index()
 	grades.build(tiles,graph,nearest_node)
 	signal_nodes.clear()
+	shared_signal_nodes.clear()
 	for tile in tiles.values():
 		for record in tile.get("street_nodes",[]):
 			if record[2]!="traffic_signals" and record[3]!="traffic_signals":continue
@@ -47,6 +59,7 @@ func load_map() -> bool:
 			var id:=nearest_level_node(point,0.0)
 			if id>=0 and graph.get_point_position(id).distance_squared_to(point)<9.0 and absf(float(grades.heights.get(graph.get_point_position(id),0.0)))<0.5:
 				signal_nodes[id]=true
+				if inbound[id]>=2:shared_signal_nodes[id]=true
 	ready = graph.get_point_count()>1000
 	return ready
 

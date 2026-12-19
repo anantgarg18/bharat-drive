@@ -206,3 +206,7 @@ The independent v0.36 graphics checks are complete. Keep v0.35 handset checks on
 ## development-v37
 
 City Auto and Ridge Pickup use original Blender shells and new cockpit rigs. Targeted validation and matched Compatibility desktop geometry and cockpit renders passed. Build 89 for v0.36-rc.1 is tracked at https://github.com/anantgarg18/bharat-drive/actions/runs/50523465810. Await exact v0.37 regression, render, export and signature evidence before tagging the signed v0.37 source. The next implementation is v0.38 traffic junction yielding and 20 successful queue releases per scenario, as specified in DEVELOPMENT_PLAN.md. Replay `tools/preview_v37_utility_fleet.gd` and `scripts/test_v37_utility_fleet.gd` for matched images and the vehicle regression.
+
+## development-v38
+
+Mapped signal and directed-merge yielding is implemented. Each acceptance scenario ran for 300 seeded simulated seconds at 30 Hz with no collider overlap. The signal recorded 28 stop-and-release events and the merge recorded 53. Matched desktop evidence is in `/workspace/bd11/evidence/junction-*.jpg`. Start v0.39 with the existing traffic benchmark and verify any CPU changes against the same scenario. Await the exact signed v0.38 integration before tagging it. The v0.39 device gates are finite and remain pending on the two reference handsets.
