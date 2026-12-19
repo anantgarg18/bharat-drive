@@ -188,3 +188,7 @@ Next action: install Build 86 Compatibility on the low-end reference handset, th
 ## Version scope freeze and transition
 
 The v0.35 functional baseline is Build 86. The previous paragraph's broader art and fleet work belongs to later milestones. The primary v0.35 track now closes independently verifiable release gates and publishes signed candidate artifacts with handset approval outstanding. The version-specific acceptance sets and independent v0.36 work are defined in DEVELOPMENT_PLAN.md. Use the two frozen Build 86 links above until the labelled candidate completes both export checks.
+
+## development-v36
+
+Branched from the frozen v0.35 gameplay checkpoint and candidate packaging commit 7b0c6b1 while Build 87 validated. The first graphics checkpoint adds a batched Classic Market arcade and New Colony jali balcony module to the routes listed in DEVELOPMENT_PLAN.md. The new pieces follow existing facades without changing road, navigation or collision data. The targeted streetscape regression covers both scenes, material caps and Smooth exclusion. Replay tools/preview_v36_streetscape.gd for the paired rendered views.

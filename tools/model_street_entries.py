@@ -1,6 +1,7 @@
 """Build Bharat Drive's original sandstone and steel street-entry GLBs."""
 from math import cos, pi, sin
 from pathlib import Path
+import sys
 
 import bpy
 
@@ -129,6 +130,43 @@ def cyber_station():
               [(x,y-.34) for x,y in reversed(outer)], centre-.14, centre+.14, steel)
 
 
+def classic_arcade():
+    stone = material("Honey sandstone", (.69, .40, .22), .86)
+    timber = material("Deep indigo shutters", (.048, .115, .21), .75)
+    brass = material("Aged bronze fittings", (.38, .21, .075), .54, .32)
+    panel("Recessed paired doors", -1.53, 1.53, .34, 2.53, -.04, .10, timber)
+    for x in (-1.73, 1.73):
+        panel("Tall plinth pier", x-.21, x+.21, .16, 2.12, -.37, .09, stone)
+        panel("Layered base", x-.29, x+.29, .12, .43, -.48, .09, stone)
+        panel("Impost", x-.27, x+.27, 1.95, 2.18, -.46, .09, stone)
+    for step in range(9):
+        a = step * pi / 9
+        b = (step + 1) * pi / 9
+        points = [(r * cos(t), 1.98 + .51 * r * sin(t)) for r, t in (
+            (1.51, a), (1.93, a+.006), (1.93, b-.006), (1.51, b)
+        )]
+        prism("Segmented sandstone arch", points, -.38, .08, stone)
+    for x in (-.95, -.55, .55, .95):
+        panel("Shutter slat", x-.028, x+.028, .55, 2.06, -.086, -.041, brass)
+    panel("Central shutter seam", -.025, .025, .34, 2.30, -.079, -.040, brass)
+    panel("Stone sill", -1.83, 1.83, .05, .22, -.48, .12, stone)
+
+
+def colony_lattice():
+    terracotta = material("Oxide plaster", (.54, .18, .105), .87)
+    cream = material("Perforated limewash screen", (.77, .57, .35), .91)
+    timber = material("Petrol-green window frame", (.10, .25, .23), .61)
+    panel("Balcony base", -1.62, 1.62, 0.0, .16, -.91, .17, terracotta)
+    panel("Folded projecting chajja", -1.70, 1.70, 1.77, 1.95, -1.04, .15, terracotta)
+    for x in (-1.56, 1.56):
+        panel("Balcony pier", x-.07, x+.07, .12, 1.82, -.86, .12, terracotta)
+    for x in (-1.4, -.95, -.50, -.05, .40, .85, 1.30):
+        panel("Vertical screen mullion", x-.038, x+.038, .17, 1.72, -.83, -.71, cream)
+    for height in (.42, .73, 1.04, 1.35, 1.66):
+        panel("Horizontal lattice bar", -1.53, 1.53, height-.038, height+.038, -.87, -.70, cream)
+    panel("Recessed balcony glazing", -1.25, 1.25, .24, 1.62, -.12, -.06, timber)
+
+
 def build(output, builder):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     builder()
@@ -145,9 +183,16 @@ def build(output, builder):
 if __name__ == "__main__":
     folder = Path("assets/architecture").resolve()
     folder.mkdir(parents=True, exist_ok=True)
-    build(folder / "delhi_portal.glb", delhi)
-    build(folder / "gurugram_entry.glb", gurugram)
-    build(folder / "sector_four.glb", sector_four)
-    build(folder / "sector_seven.glb", sector_seven)
-    build(folder / "new_colony.glb", new_colony)
-    build(folder / "cyber_station.glb", cyber_station)
+    designs = {
+        "delhi_portal": delhi,
+        "gurugram_entry": gurugram,
+        "sector_four": sector_four,
+        "sector_seven": sector_seven,
+        "new_colony": new_colony,
+        "cyber_station": cyber_station,
+        "classic_arcade": classic_arcade,
+        "colony_lattice": colony_lattice,
+    }
+    requested = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else designs
+    for name in requested:
+        build(folder / f"{name}.glb", designs[name])

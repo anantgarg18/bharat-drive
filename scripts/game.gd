@@ -265,6 +265,7 @@ func _shift(direction: int) -> void:
 	hud.queue_redraw()
 
 func apply_quality() -> void:
+	world.set_streetscape_detail(quality)
 	car.set_smooth_exterior(quality==0)
 	# Native-resolution UI; scale the 3D buffer independently.
 	var vp := get_viewport()

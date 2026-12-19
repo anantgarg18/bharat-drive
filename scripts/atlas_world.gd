@@ -106,6 +106,7 @@ var delhi_entry_parts: Array=[]
 var gurugram_entry_parts: Array=[]
 var featured_front_parts: Array=[]
 var cyber_station_parts: Array=[]
+var colony_lattice_parts: Array=[]
 
 func _ready() -> void:
 	shutter_mesh=make_mesh(Color("777d79"),"","",1.0)
@@ -239,6 +240,7 @@ func _ready() -> void:
 		load_parts("res://assets/architecture/sector_seven.glb",2.74),
 		load_parts("res://assets/architecture/new_colony.glb",3.28)]
 	cyber_station_parts=load_parts("res://assets/architecture/cyber_station.glb",4.3)
+	colony_lattice_parts=load_parts("res://assets/architecture/colony_lattice.glb",1.95)
 	ground=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2(2600,2600)
@@ -763,6 +765,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var sector_seven: Array[Transform3D]=[]
 	var new_colony: Array[Transform3D]=[]
 	var featured_fronts: Array=[sector_four,sector_seven,new_colony]
+	var colony_lattices: Array[Transform3D]=[]
 	var office_entry_count:=0
 	var courtyard_props: Array[Vector2]=[]
 	var flyover_piers: Array[Transform3D]=[]
@@ -1071,6 +1074,9 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 					var front: Transform3D=placement["transform"]
 					frontages.append(front)
 					has_featured_front=true
+					if featured==3 and size.y>=5.2 and colony_lattices.size()<8:
+						var outward:=front.basis.z.normalized()
+						colony_lattices.append(Transform3D(front.basis,front.origin+outward*0.30+Vector3.UP*3.05))
 		if has_featured_front and featured>=2 and not cart_parts.is_empty() and courtyard_props.size()<4:
 			var frontage: Transform3D=featured_fronts[featured-1][-1]
 			var frontage_basis:=frontage.basis.orthonormalized()
@@ -1190,6 +1196,15 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	instance_parts(root,gurugram_entry_parts,office_entries)
 	for i in range(featured_fronts.size()):
 		instance_parts(root,featured_front_parts[i],featured_fronts[i])
+	if not colony_lattices.is_empty() and not colony_lattice_parts.is_empty():
+		var lattice_root:=Node3D.new()
+		lattice_root.name="ColonyLattice"
+		root.add_child(lattice_root)
+		lattice_root.set_meta("placements",colony_lattices)
+		for part in colony_lattice_parts:
+			var entries: Array[Transform3D]=[]
+			for placement in colony_lattices:entries.append(placement*part[1])
+			batch(lattice_root,part[0],entries,false,part[2])
 	root.set_meta("gurugram_fronts",Vector3i(sector_four.size(),sector_seven.size(),new_colony.size()))
 	root.set_meta("district_entries",Vector2i(colony_entries.size(),office_entries.size()))
 	build_transit(root,data,origin)

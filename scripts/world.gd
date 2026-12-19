@@ -9,6 +9,8 @@ var obstacles: StaticBody3D
 var wet_material: StandardMaterial3D
 var signal_materials: Array[StandardMaterial3D] = []
 var lamp_nodes: Array[OmniLight3D] = []
+var classic_arcades: Array[Transform3D] = []
+var arcade_detail: MultiMeshInstance3D
 const RING := 845.0
 
 func _ready() -> void:
@@ -90,6 +92,7 @@ func _ready() -> void:
 	bus_stops()
 	for key in batches:
 		flush(key)
+	build_market_arcades()
 	sign_at(Vector3(-19,4.0,780),"CAPITAL EXPRESSWAY  |  NCR",0.0)
 	sign_at(Vector3(18,3.8,-175),"CAPITAL BOULEVARD",PI)
 	sign_at(Vector3(-188,3.8,13),"OLD CITY MARKET",PI/2)
@@ -296,6 +299,10 @@ func courtyard_building(p: Vector2,size: Vector3,variant: int) -> void:
 		item("roof",Vector3(wing.x,wing_height+0.20,wing.z),Vector3(wing_width,0.36,rear_depth))
 		item("dark",Vector3(wing.x,wing_height+0.52,wing.z),Vector3(1.4,0.95,1.4))
 	var bay_width:=size.x/3.0
+	if p.x>=-580.0 and p.x<=-420.0 and absf(p.y)<=180.0:
+		var facing:=Basis(Vector3.UP,PI)*Basis.from_scale(Vector3(minf(1.55,bay_width/4.4),1.0,1.0))
+		for bay in range(3):
+			classic_arcades.append(Transform3D(facing,Vector3(p.x+float(bay-1)*bay_width,0.0,front-0.18)))
 	for bay in range(3):
 		var x:=p.x+float(bay-1)*bay_width
 		item("shop",Vector3(x,1.58,front-0.08),Vector3(bay_width*0.88,2.65,0.13))
@@ -482,6 +489,27 @@ func market_vault(source: StandardMaterial3D) -> ArrayMesh:
 		for vertex in [a,c,b,a,d,c]:surface.add_vertex(vertex)
 	surface.generate_normals()
 	return surface.commit()
+
+func build_market_arcades() -> void:
+	var scene := load("res://assets/architecture/classic_arcade.glb") as PackedScene
+	if scene==null or classic_arcades.is_empty():return
+	var model:=scene.instantiate()
+	var mesh_node:=model.get_child(0) as MeshInstance3D
+	var multimesh:=MultiMesh.new()
+	multimesh.transform_format=MultiMesh.TRANSFORM_3D
+	multimesh.mesh=mesh_node.mesh
+	multimesh.instance_count=classic_arcades.size()
+	for i in range(classic_arcades.size()):
+		multimesh.set_instance_transform(i,classic_arcades[i]*mesh_node.transform)
+	model.free()
+	arcade_detail=MultiMeshInstance3D.new()
+	arcade_detail.name="MarketArcades"
+	arcade_detail.multimesh=multimesh
+	arcade_detail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(arcade_detail)
+
+func set_streetscape_detail(quality_level: int) -> void:
+	if is_instance_valid(arcade_detail):arcade_detail.visible=quality_level>0
 
 func set_wet(on: bool) -> void:
 	if wet_material!=null:

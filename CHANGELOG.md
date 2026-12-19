@@ -77,3 +77,8 @@
 - Freeze the verified Build 86 gameplay feature set. Keep the handset checklist as a stable release gate and move non-blocking expansion to v0.36 through v0.50.
 - Build a labelled Android candidate from the frozen source and check both packages and all three APK signature schemes.
 - Open v0.36 development from the frozen checkpoint, beginning with distinct streetscape architecture for Classic and NCR.
+
+### v0.36 early development
+
+- Give the Classic Market sandstone bays and indigo shutters, and give road-facing New Colony terraces projecting jali screens.
+- Retain existing architecture and collision on Smooth and batch the optional Balanced and High details without extra shadow passes.

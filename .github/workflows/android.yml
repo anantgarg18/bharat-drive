@@ -307,12 +307,23 @@ jobs:
           timeout 110s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/benchmark_featured_expressway.gd -- --capture-500 2>&1 | tee expressway-preview.log
           test -s atlas-featured-speed-chase.png && test -s atlas-featured-speed-cockpit.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' expressway-preview.log; then exit 1; fi
+      - name: Render v0.36 Classic Market and New Colony
+        if: github.ref_name == 'development-v36'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/v36-streetscape-preview"
+          timeout 125s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v36_streetscape.gd 2>&1 | tee v36-streetscape-preview.log
+          test -s classic-v36-market.png && test -s atlas-v36-new-colony.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v36-streetscape-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
           path: |
             classic-market.png
             classic-office.png
+            classic-v36-market.png
             shop-sign-preview.png
             menu-preview.png
             drive-preview.png
@@ -373,6 +384,7 @@ jobs:
             junction-preview.log
             flyover-preview.log
             classic-preview.log
+            v36-streetscape-preview.log
             sprint5-preview.log
             sprint6-preview.log
             realism-test.log
