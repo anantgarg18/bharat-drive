@@ -210,3 +210,5 @@ City Auto and Ridge Pickup use original Blender shells and new cockpit rigs. Tar
 ## development-v38
 
 Mapped signal and directed-merge yielding is implemented. Each acceptance scenario ran for 300 seeded simulated seconds at 30 Hz with no collider overlap. The signal recorded 28 stop-and-release events and the merge recorded 53. Matched desktop evidence is in `/workspace/bd11/evidence/junction-*.jpg`. Start v0.39 with the existing traffic benchmark and verify any CPU changes against the same scenario. Await the exact signed v0.38 integration before tagging it. The v0.39 device gates are finite and remain pending on the two reference handsets.
+
+Build 91 was verified and tagged at fff931b as v0.38-rc.1. All 25 groups passed, along with both exported APK metadata and v1/v2/v3 signatures. See RELEASE_ACCEPTANCE.md for the exact archives and expiration. Continue performance and handset telemetry on development-v39.

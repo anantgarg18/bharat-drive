@@ -49,3 +49,12 @@ City Auto and Ridge Pickup have original Blender bodywork, animated wheels and d
 ## v0.38 acceptance
 
 The two required mapped scenarios each ran for five simulated minutes without overlap. The NCR signal recorded 28 queue releases after a complete stop, and the Gurugram merge recorded 53. The reproducible Compatibility renders and independent traffic and grade-separated regressions passed locally. Both Android APK exports, signatures and handset behavior are separate evidence.
+
+### v0.38-rc.1 signed checkpoint
+
+Build 91 packages `fff931b`, tagged `v0.38-rc.1`. All 25 CI validation groups, the junction render replay and the 500.002 km/h expressway simulation passed. Both arm64 APKs have version `0.38.0-rc.1` (1091) and verified v1/v2/v3 signatures. Archive retention ends on 19 March 2027 at 18:40 UTC. Physical Android acceptance is pending.
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50524978842/artifacts/17323869703)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50524978842/artifacts/17325105796)
+- [Rendered gameplay](https://github.com/anantgarg18/bharat-drive/actions/runs/50524978842/artifacts/17324408841)
+- [Validation and Android packaging logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50524978842/artifacts/17325060902)
