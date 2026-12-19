@@ -29,13 +29,20 @@ def carriageway_clearance(a, b):
     return min(abs(l0),abs(l1))
 
 
-def reviewed_pataudi_pair(road):
-    """Local, visually confirmed dual carriageway whose names differ by direction."""
+def reviewed_divided_corridor(road):
+    """Identify local opposing-road pairs confirmed in rendered reviews."""
     x = (road[0] + road[2]) * 0.5
     z = (road[1] + road[3]) * 0.5
-    return (road[7] in ("Pataudi Road", "Gurgaon Rewari Narnaul Singhana Road")
-            and road[6] == "primary" and road[14] == 0
-            and -10300.0 <= x <= -9850.0 and 3900.0 <= z <= 4180.0)
+    if road[14] != 0:
+        return None
+    if (road[7] in ("Pataudi Road", "Gurgaon Rewari Narnaul Singhana Road")
+            and road[6] == "primary" and -10300.0 <= x <= -9850.0 and 3900.0 <= z <= 4180.0):
+        return "Pataudi Road"
+    if (not road[7] and road[6] == "trunk" and road[8] == 2
+            and -11070.0 <= x <= -10835.0 and 5410.0 <= z <= 5630.0):
+        return "Reviewed western trunk"
+    return None
+
 
 
 def trim_inferred_carriageways(tiles):
@@ -47,9 +54,9 @@ def trim_inferred_carriageways(tiles):
         for road in tile["r"]:
             if road[5]==0 or road[15]:
                 continue
-            reviewed = reviewed_pataudi_pair(road)
+            reviewed = reviewed_divided_corridor(road)
             if reviewed:
-                identity = ("Pataudi Road", "reviewed opposing approaches")
+                identity = (reviewed, "reviewed opposing approaches")
             elif road[7]:
                 identity = (road[7],)
             elif road[6] in ("primary", "trunk", "motorway") and road[9] and road[11]:

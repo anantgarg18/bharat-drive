@@ -39,6 +39,43 @@ func run_test() -> void:
 					quit(1)
 					return
 				cases += 1
+	var grade_cases:=0
+	for level in [-6.0,6.0]:
+		wall.position.y=level+2.0
+		car.road_support=func(point: Vector2,reference: float,tolerance: float) -> float:
+			var height:float=level+(8.0-point.y)*0.08
+			return height if absf(height-reference)<=tolerance else NAN
+		for model in [1,4,5]:
+			for yaw in [-0.33,0.33]:
+				car.select_vehicle(model,0)
+				car.position=Vector3(0,car.ROAD_Y+level,8.0)
+				car.rotation.y=yaw
+				car.speed=20.0
+				car.collision_events=0
+				await physics_frame
+				for tick in range(90):
+					car.drive(1.0/60.0,false,false,false,false)
+					await physics_frame
+					var expected: float=car.ROAD_Y+level+(8.0-car.position.z)*0.08
+					if absf(car.position.y-expected)>0.025:
+						push_error("Grade collision moved a vehicle away from its support level")
+						quit(1)
+						return
+					if car.collision_events>0:break
+				if car.collision_events==0 or car.speed!=0.0:
+					push_error("Expected a swept guard-wall impact on the grade")
+					quit(1)
+					return
+				var impact: Vector3=car.position
+				for tick in range(55):
+					car.drive(1.0/60.0,false,true,false,false)
+					await physics_frame
+				if car.speed>=0.0 or car.position.z<=impact.z+0.1 or absf(car.position.y-(car.ROAD_Y+level+(8.0-car.position.z)*0.08))>0.025:
+					push_error("Reverse recovery failed: level %s model %s yaw %s impact %s current %s speed %.2f hold %.2f" % [level,model,yaw,impact,car.position,car.speed,car.transmission.reverse_hold])
+					quit(1)
+					return
+				grade_cases+=1
+	print("PASS: ",grade_cases," angled ramp impacts and automatic reverse recoveries above and below ground")
 	car.stop_audio()
 	await create_timer(0.15).timeout
 	car.queue_free()

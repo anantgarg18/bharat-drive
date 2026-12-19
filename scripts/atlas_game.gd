@@ -55,6 +55,10 @@ var benchmark_peak_memory:=0
 var benchmark_peak_traffic:=0
 var benchmark_peak_chunks:=0
 var benchmark_last_usec:=0
+var benchmark_app_paused:=false
+var benchmark_initial_quality:=1
+var benchmark_initial_target_fps:=30
+var benchmark_initial_scale:=0.72
 var pedestrian_budget:=12
 var mirror_elapsed:=0.0
 var benchmark_elapsed:=0.0
@@ -205,10 +209,14 @@ func start_benchmark(duration: float=15.0) -> void:
 	benchmark_start_chunks=world.stream_count
 	benchmark_start_total_ms=world.stream_total_ms
 	benchmark_start_prefetch=world.prefetch_count
-	screen.notice="Performance recording: drive normally for 15 seconds"
+	world.sample_stream_peak_ms=0.0
+	benchmark_initial_quality=quality
+	benchmark_initial_target_fps=target_fps
+	benchmark_initial_scale=live_scale
+	screen.notice="Performance recording: drive normally for %d seconds"%int(benchmark_duration)
 
 func _process(_delta: float) -> void:
-	if not benchmark_active or not loaded or not is_instance_valid(screen) or screen.panel_open:
+	if not benchmark_active or benchmark_app_paused or not loaded or not is_instance_valid(screen) or screen.panel_open:
 		benchmark_last_usec=0
 		return
 	var now:=Time.get_ticks_usec()
@@ -234,6 +242,9 @@ func _process(_delta: float) -> void:
 		benchmark_active=false
 		benchmark_result=summarize_frames(benchmark_frames)
 		benchmark_result["profile"]=["Smooth","Balanced","High"][quality]
+		benchmark_result["initial_profile"]=["Smooth","Balanced","High"][benchmark_initial_quality]
+		benchmark_result["initial_target_fps"]=benchmark_initial_target_fps
+		benchmark_result["initial_scale"]=benchmark_initial_scale
 		benchmark_result["renderer"]=RenderingServer.get_current_rendering_method()
 		benchmark_result["target_fps"]=target_fps
 		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
@@ -243,7 +254,7 @@ func _process(_delta: float) -> void:
 		benchmark_result["peak_godot_static_bytes"]=benchmark_peak_memory
 		benchmark_result["peak_active_traffic"]=benchmark_peak_traffic
 		benchmark_result["peak_resident_chunks"]=benchmark_peak_chunks
-		benchmark_result["stream_peak_ms"]=world.stream_peak_ms
+		benchmark_result["stream_peak_ms"]=world.sample_stream_peak_ms
 		benchmark_result["stream_mean_ms"]=(world.stream_total_ms-benchmark_start_total_ms)/maxi(1,world.stream_count-benchmark_start_chunks)
 		benchmark_result["stream_chunks"]=world.stream_count-benchmark_start_chunks
 		benchmark_result["prefetch_events"]=world.prefetch_count-benchmark_start_prefetch
@@ -599,6 +610,8 @@ func update_performance(dt: float) -> void:
 		traffic.detail_budget=mini([0,2,4][quality],traffic.detail_budget+1)
 		pedestrian_budget=mini([6,12,22][quality],pedestrian_budget+1)
 		if live_scale>=0.68 and quality>0:light.shadow_enabled=true
+		if live_scale>=0.90 and quality==2:
+			get_viewport().msaa_3d=Viewport.MSAA_2X
 
 
 func apply_renderer_features() -> void:
@@ -644,6 +657,12 @@ func save_profile() -> void:
 	if status!=OK:push_warning("Could not save NCR profile: "+error_string(status))
 
 func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_PAUSED:
+		benchmark_app_paused=true
+		benchmark_last_usec=0
+	elif what==NOTIFICATION_APPLICATION_RESUMED:
+		benchmark_app_paused=false
+		benchmark_last_usec=0
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if profile_ready:save_profile()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:

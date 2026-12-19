@@ -456,6 +456,21 @@ func run_test() -> void:
 		push_error("Streaming statistics missing")
 		quit(1)
 		return
+	var stream_lifetime: float=game.world.stream_peak_ms
+	game.start_benchmark(1200.0)
+	if game.world.sample_stream_peak_ms!=0.0 or game.world.stream_peak_ms!=stream_lifetime or not "1200" in game.screen.notice:
+		push_error("Device benchmark mixed earlier streaming work into a new measurement")
+		quit(1)
+		return
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game._process(1.0)
+	if game.benchmark_last_usec!=0 or game.benchmark_elapsed!=0.0:
+		push_error("Device benchmark counted an Android suspension as a slow frame")
+		quit(1)
+		return
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	game.benchmark_active=false
+	print("PASS: 20-minute telemetry starts with fresh streaming stats and pauses clock on suspension")
 	if not game.world.tree_low_parts.is_empty():
 		if game.world.tree_lod_groups.is_empty():
 			push_error("Tree LOD asset loaded but no spatial groups")

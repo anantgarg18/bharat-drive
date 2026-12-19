@@ -30,6 +30,7 @@ var tree_low_parts: Array=[]
 var tree_lod_groups: Array[Node3D]=[]
 var lod_elapsed:=0.0
 var stream_peak_ms:=0.0
+var sample_stream_peak_ms:=0.0
 var stream_total_ms:=0.0
 var stream_count:=0
 var stream_interval:=0.12
@@ -374,6 +375,7 @@ func load_next_chunk(pos: Vector3) -> void:
 		chunks[key]=create_chunk(atlas.tiles[key],pos)
 		var elapsed:=float(Time.get_ticks_usec()-started)/1000.0
 		stream_peak_ms=maxf(stream_peak_ms,elapsed)
+		sample_stream_peak_ms=maxf(sample_stream_peak_ms,elapsed)
 		stream_total_ms+=elapsed
 		stream_count+=1
 		stream_interval=clampf(elapsed/1000.0*3.0,0.12,0.35)

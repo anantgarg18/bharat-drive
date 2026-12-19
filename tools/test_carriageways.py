@@ -17,6 +17,15 @@ class CarriagewayTests(unittest.TestCase):
             self.assertGreater(road[4]-sum(road[16:]), 4.9)
         self.assertTrue(all(len(road) == 16 for road in displaced))
 
+    def test_unnamed_western_trunk_is_local_and_excludes_other_levels(self):
+        east = [-10973.17, 5490.18, -10932.82, 5523.57, 12.0, 1, "trunk", "", 2, "", -1, "", "", "", 0, False]
+        west = [-10933.51, 5532.24, -10971.36, 5500.99, 12.0, 1, "trunk", "", 2, "", -1, "50", "", "", 0, False]
+        flyover = west.copy()
+        flyover[14] = 1
+        self.assertEqual(trim_inferred_carriageways({"r": {"r": [east, west, flyover]}}), 2)
+        self.assertTrue(all(road[4] == 12.0 and sum(n > 0 for n in road[16:]) == 1 for road in (east,west)))
+        self.assertEqual(len(flyover), 16)
+
     def test_opposing_named_inferred_widths_trim_both_sides(self):
         a=[0,0,50,0,12,1,"primary","A",2,"",-1,"","","",0,False]
         b=[50,6,0,6,12,1,"primary","A",2,"",-1,"","","",0,False]

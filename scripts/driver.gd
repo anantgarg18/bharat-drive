@@ -261,22 +261,28 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 			support=ROAD_Y+height
 	travel.y=support-before.y
 	velocity=travel/delta
-	var collision:=move_and_collide(travel,false,0.002,true)
+	# Recovery from a shallow initial contact must allow a separating sweep.
+	# Counting that recovery as another impact can pin a long vehicle on a ramp.
+	var collision:=move_and_collide(travel,false,0.002,false)
+	var invalid_motion:=not position.is_finite() or absf(position.y-before.y)>absf(travel.y)+0.025 or position.distance_to(before)>travel.length()+0.25
+	if invalid_motion:
+		position=before
+		rotation.y=prior_yaw
 	if collision!=null:
 		collision_events+=1
 		if impact_cooldown<=0.0 and previous_speed>2.0:
 			last_impact=maxf(0.0,previous_speed-2.0)*0.45
 			impact_cooldown=0.30
-		if not position.is_finite() or absf(position.y-before.y)>absf(travel.y)+0.025 or position.distance_to(before)>travel.length()+0.25:
-			position=before
-			rotation.y=prior_yaw
+	if collision!=null or invalid_motion:
 		speed=0.0
 		velocity=Vector3.ZERO
-	if collision!=null and road_support.is_valid():
+	var corrected:=position.distance_squared_to(before+travel)>0.000004
+	if corrected and road_support.is_valid():
 		var height: float=road_support.call(Vector2(position.x,position.z),before.y-ROAD_Y,0.25+absf(travel.y))
 		position.y=ROAD_Y+height if is_finite(height) else before.y
 	else:
-		position.y=support
+		position.y=ROAD_Y if not road_support.is_valid() else (before.y if invalid_motion else support)
+
 	var horizontal_motion:=Vector2(position.x-before.x,position.z-before.z).length()
 	var desired_pitch:=0.0
 	if horizontal_motion>0.01:
