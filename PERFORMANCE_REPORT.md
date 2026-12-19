@@ -48,3 +48,7 @@ With Smooth live traffic enabled on the same expressway route, the fixed-step ru
 ### Matched Cyber City desktop renderer counts
 
 At one fixed 1280×720 Compatibility view, the baseline and final commits each measured 177 draw calls and 100,435 primitives on Smooth. Balanced moved from 945,973 to 946,225 primitives at 378 draw calls. High moved from 1,366,860 to 1,367,116 primitives at 541 draw calls. The Smooth and Balanced views held nine chunks, and High held 25. These are eight-frame median renderer counts from a stationary Linux scene. They cover one matched viewpoint and leave handset FPS and sustained frame pacing for device acceptance.
+
+## v0.37 utility fleet geometry
+
+Godot 4.4.1 imported mesh counts, including wheels and excluding the driver's separate dynamic lamp overlays. City Auto went from 2,644 triangles and 25 material surfaces to 1,144 and 15 on Smooth. Ridge Pickup went from 3,340 triangles and 21 surfaces to 1,464 and 18 on Smooth. Their six-surface Smooth body batches use 784 and 984 triangles respectively. Balanced and High retain detailed wheels and trim. These are geometry counts. The handset frame-time and thermal gates remain open.

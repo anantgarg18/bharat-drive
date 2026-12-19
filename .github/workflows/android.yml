@@ -193,6 +193,7 @@ jobs:
           releases = {
               "autonomous-v35": ("0.35.0-rc.1", "org.bharatdrive.candidate", "Bharat Drive v0.35 RC"),
               "development-v36": ("0.36.0-rc.1", "org.bharatdrive.development", "Bharat Drive v0.36 RC"),
+              "development-v37": ("0.37.0-rc.1", "org.bharatdrive.development.v37", "Bharat Drive v0.37 RC"),
               "chatgpt-v35": (f"0.27-dev.{run}", "org.bharatdrive.candidate", "Bharat Drive Dev"),
           }
           if branch in releases:
@@ -324,6 +325,22 @@ jobs:
           timeout 125s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v36_streetscape.gd 2>&1 | tee v36-streetscape-preview.log
           test -s classic-v36-market.png && test -s atlas-v36-new-colony.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v36-streetscape-preview.log; then exit 1; fi
+      - name: Render City Auto and Ridge Pickup day and night
+        if: github.ref_name == 'development-v37'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/v37-fleet-preview"
+          timeout 135s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v37_utility_fleet.gd 2>&1 | tee v37-fleet-preview.log
+          for vehicle in city-auto ridge-pickup; do
+            for weather in day night; do
+              for view in exterior cockpit; do
+                test -s "atlas-v37-$vehicle-$weather-$view.png"
+              done
+            done
+          done
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v37-fleet-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -392,6 +409,7 @@ jobs:
             flyover-preview.log
             classic-preview.log
             v36-streetscape-preview.log
+            v37-fleet-preview.log
             sprint5-preview.log
             sprint6-preview.log
             realism-test.log

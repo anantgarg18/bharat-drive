@@ -4,7 +4,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
 const Interior = preload("res://scripts/vehicle_interior.gd")
-const INTERIOR_MODELS := [0,1,2,3,8,10,11,22]
+const INTERIOR_MODELS := [0,1,2,3,6,7,8,10,11,22]
 const Catalog = preload("res://scripts/catalog.gd")
 var transmission := Gearbox.new()
 var collision_shape: BoxShape3D
@@ -112,10 +112,11 @@ func select_vehicle(index: int, paint: int) -> void:
 			headlight_mount.remove_child(old_light)
 			old_light.queue_free()
 	lights.clear()
-	for side in [-1.0,1.0]:
+	for side in ([0.0] if model==6 else [-1.0,1.0]):
 		var light := SpotLight3D.new()
 		var dimensions:=Catalog.SIZES[model]
 		light.position = Vector3(side*dimensions.x*0.31,clampf(dimensions.y*0.53,0.62,1.35),-dimensions.z*0.50)
+		if model==6:light.position.y=0.77
 		light.rotation_degrees.x = -6.0
 		light.light_color = Color("e3efff")
 		light.light_energy = 2.5
@@ -141,13 +142,13 @@ func select_vehicle(index: int, paint: int) -> void:
 func set_smooth_exterior(enabled: bool) -> void:
 	if smooth_exterior==enabled:return
 	smooth_exterior=enabled
-	if model in [0,2,11]:rebuild_shell()
+	if model in [0,2,6,7,11]:rebuild_shell()
 
 func rebuild_shell() -> void:
 	for child in shell.get_children():
 		shell.remove_child(child)
 		child.queue_free()
-	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model in [0,2,11] and smooth_exterior))
+	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model in [0,2,6,7,11] and smooth_exterior))
 	build_signal_lamps()
 
 func set_driving_experience(unlimited: bool, limit: int, assist: bool=true) -> void:
@@ -178,12 +179,12 @@ func build_signal_lamps() -> void:
 	stop_lamps.clear()
 	reverse_lamps.clear()
 	var dims:=Catalog.SIZES[model]
-	var y:=dims.y*0.46
+	var y:=1.20 if model==7 else dims.y*0.46
 	var width:=minf(0.22,dims.x*0.15)
 	for side in [-1.0,1.0]:
 		for z in [-1.0,1.0]:
 			signal_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.38,y,float(z)*(dims.z*0.5+0.035)),Vector3(width,0.065,0.045),Color("ffae22")))
-		stop_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.23,y+0.085,dims.z*0.5+0.041),Vector3(width,0.055,0.045),Color("ff2535")))
+		stop_lamps.append(lamp_at(Vector3(float(side)*(0.48 if model==6 else (0.86 if model==7 else dims.x*0.23)),y+(0.01 if model in [6,7] else 0.085),dims.z*0.5+0.041),Vector3(width,0.055,0.045),Color("ff2535")))
 		reverse_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.16,y-0.018,dims.z*0.5+0.042),Vector3(width*0.56,0.045,0.038),Color("dcecff")))
 
 func set_indicator(mode: int) -> void:

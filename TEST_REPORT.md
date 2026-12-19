@@ -110,3 +110,7 @@ For the high-speed handset gate, start with Compatibility, set Unlimited Free Dr
 Additional Linux checks on the final driving code exercised the opposite expressway carriageway with live traffic, where a swept impact near 500 km/h stopped the car on its resident surface chunk. A 20 Hz collision-step stress variant also stopped at all five tested speeds. One initial ad hoc invocation reported an audio resource remaining at process exit. The verbose rerun and the official 22-group suite completed without it.
 
 Build 86, source dda1309, passed all 22 regression groups and GitHub Actions run 50477542255. Automated signed Compatibility and Vulkan packaging, the headless expressway check, and the separate genuine 500 km/h renderer capture passed. Android installation and physical-device performance are awaiting handset access.
+
+## v0.37 utility fleet
+
+`test_v37_utility_fleet.gd` checks both imported body meshes, Smooth and Balanced budgets, catalogue collider dimensions, animated wheel spin and steering, dashboard steering, the 500 km/h readout, working headlights and stop lamps, realistic speed caps, automatic reverse and the full manual gear sequence. The targeted test passed with Godot 4.4.1. Compatibility desktop renders confirm readable digital speed, RPM and gear during both day and night. Replay `tools/preview_v37_utility_fleet.gd` for the eight camera and lighting combinations.

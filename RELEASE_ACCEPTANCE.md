@@ -41,3 +41,7 @@ Build 88 passed the first v0.36 integration on development-v36 at 3169f50. The C
 - [v0.36 Compatibility archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50480363110/artifacts/17307071329)
 - [v0.36 Vulkan Mobile archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50480363110/artifacts/17307201390)
 - [Build 88 validation and package logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50480363110/artifacts/17307291227)
+
+## v0.37 acceptance
+
+City Auto and Ridge Pickup have original Blender bodywork, animated wheels and dedicated readable day/night cockpits. Both preserve catalogue collision dimensions, automatic and manual transmission, and the 500 km/h cockpit readout. Body budgets pass at 784 and 984 Smooth triangles, with six surfaces each. Whole-vehicle counts are in PERFORMANCE_REPORT.md. Compatibility desktop captures were visually reviewed. Android candidate packaging and handset validation are tracked separately.

@@ -82,3 +82,8 @@
 
 - Give the Classic Market sandstone bays and indigo shutters, and give road-facing New Colony terraces projecting jali screens.
 - Retain existing architecture and collision on Smooth and batch the optional Balanced and High details without extra shadow passes.
+
+## v0.37 utility fleet
+
+- Rebuilt City Auto and Ridge Pickup with original Blender shells and batched trim. Smooth keeps the new silhouettes with lighter wheels and omits optional trim.
+- Added City Auto's central handlebar, seating and instruments, and Ridge Pickup's dedicated right-hand-drive cabin, cargo tray and instrument panel. Both support the existing speed limits, gear readouts, lighting and wheel animation.

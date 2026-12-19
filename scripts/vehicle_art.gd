@@ -4,6 +4,8 @@ const CITY_SHELLS := {
 	0: preload("res://assets/garage/apex.glb"),
 	1: preload("res://assets/garage/compact.glb"),
 	2: preload("res://assets/garage/sedan.glb"),
+	6: preload("res://assets/garage/city_auto.glb"),
+	7: preload("res://assets/garage/ridge_pickup.glb"),
 	8: preload("res://assets/garage/van.glb"),
 	3: preload("res://assets/garage/terrain.glb"),
 	10: preload("res://assets/garage/metro.glb"),
@@ -164,7 +166,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	if index == 0 and high_detail:
 		return build(parent,paint)
 	if index==6:
-		return city_auto(parent,paint)
+		return city_auto(parent,paint,high_detail)
 	if index==9:
 		return motorcycle(parent,paint)
 	if high_detail and index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
@@ -196,20 +198,12 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	elif index==5:
 		cargo_truck(parent,body,glass,trim,rim,paint)
 	elif index==7:
-		# Open cargo bed, distinct double cab and side rails.
-		loft(parent,[[-l,w*0.82,0.38,0.84],[-l+0.25,w,0.30,1.12],[-0.75,w,0.30,1.13],[l-0.12,w,0.30,1.03],[l,w*0.92,0.38,1.03]],body)
-		loft(parent,[[-1.65,w*0.82,1.09,1.18],[-0.90,w*0.79,1.09,1.82],[0.50,w*0.79,1.09,1.82],[0.72,w*0.81,1.09,1.18]],glass)
-		box(parent,Vector3(0,1.86,-0.15),Vector3(width*0.81,0.12,1.55),body)
-		box(parent,Vector3(0,1.10,1.55),Vector3(width*0.80,0.08,1.8),trim)
-		for side in [-1.0,1.0]:
-			box(parent,Vector3(side*w*0.92,1.31,1.54),Vector3(0.15,0.42,1.95),body)
-			box(parent,Vector3(side*w,1.51,-1.04),Vector3(0.28,0.15,0.24),body)
-		box(parent,Vector3(0,1.29,l-0.15),Vector3(width*0.94,0.42,0.13),body)
+		ridge_pickup(parent,body,glass,trim,rim,lamp,tail,high_detail)
 	elif index==8:
 		delivery_van(parent,body,glass,trim,rim,lamp,tail)
 	var wheels: Array[Node3D] = []
 	for side in [-1.0,1.0]:
-		if not compact and index not in [0,8]:
+		if not compact and index not in [0,7,8]:
 			box(parent,Vector3(side*w*0.62,0.81,-l-0.025),Vector3(width*0.19,0.14,0.08),lamp)
 			box(parent,Vector3(side*w*0.68,0.73,l+0.02),Vector3(width*0.19,0.13,0.08),tail)
 		var zs: Array[float] = [-l*0.64,l*0.64]
@@ -223,7 +217,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 				p.add_child(spin)
 				spin.set_meta("front",z<0.0)
 				spin.set_meta("radius",r)
-				styled_wheel(spin,r,float(side),tire,rim,trim)
+				styled_wheel(spin,r,float(side),tire,rim,trim,high_detail or index!=7)
 				wheels.append(spin)
 			else:
 				disk(p,r,r*0.72,tire)
@@ -290,7 +284,7 @@ static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Ma
 	staging.free()
 	parent.add_child(exterior)
 
-static func add_imported_shell(staging: Node3D,index: int,body: Material,glass: Material) -> void:
+static func add_imported_shell(staging: Node3D,index: int,body: Material,glass: Material,roof: Material=null) -> void:
 	var source: Node3D=CITY_SHELLS[index].instantiate()
 	for part in source.get_children():
 		if part is MeshInstance3D:
@@ -298,6 +292,7 @@ static func add_imported_shell(staging: Node3D,index: int,body: Material,glass: 
 			piece.mesh=part.mesh
 			piece.transform=part.transform
 			piece.material_override=glass if part.name=="Glazing" else body
+			if roof!=null and part.name=="RoofSkin":piece.material_override=roof
 			staging.add_child(piece)
 	source.free()
 
@@ -345,9 +340,9 @@ static func delivery_van(parent: Node3D,body: Material,glass: Material,trim: Mat
 	staging.free()
 	parent.add_child(exterior)
 
-static func styled_wheel(parent: Node3D,r: float,side: float,tire: Material,rim: Material,trim: Material) -> void:
+static func styled_wheel(parent: Node3D,r: float,side: float,tire: Material,rim: Material,trim: Material,high_detail: bool=true) -> void:
 	var tread:=CylinderMesh.new()
-	tread.radial_segments=20
+	tread.radial_segments=20 if high_detail else 12
 	tread.rings=0
 	tread.top_radius=r
 	tread.bottom_radius=r
@@ -436,45 +431,76 @@ static func cargo_truck(parent: Node3D,body: Material,glass: Material,trim: Mate
 
 # Original open-sided three-wheeler. Keep the existing catalog dimensions,
 # traffic proxy and vehicle ID so saved vehicles retain their selection.
-static func city_auto(parent: Node3D,paint: Color) -> Array[Node3D]:
-	var lower:=mat(paint.lerp(Color("247149"),0.55),0.45,0.12)
-	var roof:=mat(Color("e0ad32"),0.82)
-	var rubber:=mat(Color("202423"),0.86)
-	var steel:=mat(Color("aeb5ad"),0.39,0.5)
-	var glass:=mat(Color("41626d"),0.22,0.24)
-	var lamps:=mat(Color("f5e9c5"),0.27,0.0,0.7)
-	var tail:=mat(Color("ac2921"),0.31,0.0,0.55)
-	loft(parent,[[-1.37,0.23,0.31,0.72],[-1.13,0.39,0.32,1.06],[-0.40,0.62,0.29,1.07],[0.58,0.70,0.25,1.11],[1.38,0.66,0.31,1.12]],lower)
-	loft(parent,[[-0.96,0.44,1.69,1.72],[-0.43,0.61,1.74,1.83],[1.02,0.69,1.72,1.85],[1.32,0.58,1.66,1.77]],roof)
-	var windshield:=box(parent,Vector3(0,1.35,-0.93),Vector3(0.85,0.59,0.055),glass)
-	windshield.rotation.x=-0.22
-	box(parent,Vector3(0,1.41,1.31),Vector3(1.08,0.48,0.08),roof)
-	box(parent,Vector3(0,1.43,1.36),Vector3(0.59,0.24,0.025),glass)
-	box(parent,Vector3(0,1.05,0.79),Vector3(1.12,0.13,0.50),rubber)
-	box(parent,Vector3(0,1.20,1.00),Vector3(1.13,0.34,0.10),rubber)
-	box(parent,Vector3(0,0.98,-0.29),Vector3(0.53,0.14,0.39),rubber)
-	box(parent,Vector3(0,1.10,-0.52),Vector3(0.56,0.057,0.09),steel)
-	box(parent,Vector3(0,0.76,-1.34),Vector3(0.26,0.20,0.08),lamps)
-	box(parent,Vector3(0,0.48,1.37),Vector3(0.95,0.11,0.08),rubber)
+static func ridge_pickup(parent: Node3D,body: Material,glass: Material,trim: Material,metal: Material,lamp: Material,tail: Material,high_detail: bool) -> void:
+	var details:=Node3D.new()
+	add_imported_shell(details,7,body,glass)
+	box(details,Vector3(0,0.52,-2.59),Vector3(1.78,0.24,0.15),trim)
+	box(details,Vector3(0,0.85,-2.55),Vector3(0.96,0.25,0.13),trim)
+	box(details,Vector3(0,0.54,2.60),Vector3(1.74,0.22,0.13),trim)
+	box(details,Vector3(0,1.04,1.62),Vector3(1.70,0.045,1.91),trim)
+	box(details,Vector3(0,1.25,2.48),Vector3(1.76,0.43,0.16),body)
+	box(details,Vector3(0,1.35,2.57),Vector3(0.20,0.045,0.025),metal)
 	for side in [-1.0,1.0]:
-		var post:=box(parent,Vector3(side*0.48,1.40,-0.88),Vector3(0.055,0.66,0.06),roof)
-		post.rotation.x=-0.22
-		box(parent,Vector3(side*0.65,1.44,1.27),Vector3(0.075,0.52,0.09),roof)
-		box(parent,Vector3(side*0.60,0.54,0.22),Vector3(0.20,0.10,1.00),rubber)
-		box(parent,Vector3(side*0.47,0.83,1.39),Vector3(0.16,0.12,0.037),tail)
+		box(details,Vector3(side*0.96,1.23,1.55),Vector3(0.13,0.43,1.99),body)
+		box(details,Vector3(side*0.96,1.46,1.55),Vector3(0.14,0.044,1.99),trim)
+		box(details,Vector3(side*1.04,1.35,-1.16),Vector3(0.18,0.13,0.16),trim)
+		box(details,Vector3(side*1.020,1.01,0.28),Vector3(0.034,0.038,0.14),metal)
+		box(details,Vector3(side*0.72,0.98,-2.52),Vector3(0.37,0.10,0.13),lamp)
+		box(details,Vector3(side*0.86,1.21,2.58),Vector3(0.10,0.29,0.065),tail)
+		if high_detail:
+			box(details,Vector3(side*0.99,0.44,-0.19),Vector3(0.15,0.09,1.32),trim)
+			box(details,Vector3(side*1.008,0.83,-0.28),Vector3(0.023,0.43,0.023),trim)
+	for y in [0.90,0.82] if high_detail else [0.87]:
+		box(details,Vector3(0,y,-2.621),Vector3(0.87,0.028,0.022),metal)
+	finish_utility_body(parent,details,"RidgePickupBody",[body,glass,trim,metal,lamp,tail])
+
+static func city_auto(parent: Node3D,paint: Color,high_detail: bool) -> Array[Node3D]:
+	var lower:=mat(paint.lerp(Color("247149"),0.65),0.48,0.10)
+	var roof:=mat(Color("e0ad32"),0.88)
+	var rubber:=mat(Color("202423"),0.88)
+	var glass:=mat(Color("41626d"),0.22,0.24)
+	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var lamp:=mat(Color("f5e9c5"),0.27)
+	var tail:=mat(Color("ac2921"),0.31)
+	var details:=Node3D.new()
+	add_imported_shell(details,6,lower,glass,roof)
+	box(details,Vector3(0,1.47,1.31),Vector3(1.06,0.42,0.08),roof)
+	box(details,Vector3(0,1.48,1.36),Vector3(0.59,0.19,0.03),glass)
+	box(details,Vector3(0,1.03,0.79),Vector3(1.10,0.11,0.49),rubber)
+	box(details,Vector3(0,1.19,0.99),Vector3(1.11,0.33,0.085),rubber)
+	box(details,Vector3(0,1.00,-0.31),Vector3(0.49,0.11,0.35),rubber)
+	box(details,Vector3(0,0.77,-1.39),Vector3(0.25,0.16,0.06),lamp)
+	box(details,Vector3(0,0.46,1.37),Vector3(0.96,0.10,0.09),rubber)
+	for side in [-1.0,1.0]:
+		var post:=box(details,Vector3(side*0.438,1.34,-0.97),Vector3(0.044,0.67,0.067),roof)
+		post.rotation.x=-0.31
+		box(details,Vector3(side*0.65,1.35,1.26),Vector3(0.064,0.64,0.078),roof)
+		box(details,Vector3(side*0.54,1.38,-0.91),Vector3(0.14,0.065,0.078),rubber)
+		box(details,Vector3(side*0.63,0.48,0.13),Vector3(0.15,0.074,0.85),rubber)
+		box(details,Vector3(side*0.48,0.86,1.38),Vector3(0.16,0.11,0.06),tail)
+		if high_detail:
+			box(details,Vector3(side*0.63,1.62,0.29),Vector3(0.042,0.041,1.53),rubber)
+	finish_utility_body(parent,details,"CityAutoBody",[lower,roof,rubber,glass,lamp,tail])
+	var rim:=mat(Color("aeb5ad"),0.40,0.46)
 	var wheels: Array[Node3D]=[]
 	for point in [Vector3(0,0.25,-1.03),Vector3(-0.60,0.25,0.86),Vector3(0.60,0.25,0.86)]:
-		var steering:=Node3D.new()
-		steering.position=point
-		parent.add_child(steering)
-		var wheel:=Node3D.new()
-		wheel.set_meta("radius",0.25)
-		wheel.set_meta("front",is_zero_approx(point.x))
-		steering.add_child(wheel)
-		disk(wheel,0.25,0.16,rubber)
-		disk(wheel,0.144,0.174,steel)
-		wheels.append(wheel)
+		var pivot:=Node3D.new()
+		pivot.position=point
+		parent.add_child(pivot)
+		var spin:=Node3D.new()
+		spin.set_meta("radius",0.25)
+		spin.set_meta("front",is_zero_approx(point.x))
+		pivot.add_child(spin)
+		styled_wheel(spin,0.25,-1.0 if point.x<0.0 else 1.0,rubber,rim,rubber,high_detail)
+		wheels.append(spin)
 	return wheels
+
+static func finish_utility_body(parent: Node3D,details: Node3D,label: String,materials: Array[Material]) -> void:
+	var exterior:=MeshInstance3D.new()
+	exterior.name=label
+	exterior.mesh=batch_meshes(details,materials)
+	details.free()
+	parent.add_child(exterior)
 
 static func motorcycle(parent: Node3D,paint: Color) -> Array[Node3D]:
 	var black := mat(Color("171d22"),0.76)

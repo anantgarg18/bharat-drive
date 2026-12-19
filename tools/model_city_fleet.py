@@ -116,16 +116,69 @@ def model_apex():
     ], .39)
 
 
+def model_auto():
+    sculpt("PaintedBody", [
+        (-1.40,.19,.52,.73), (-1.33,.28,.46,.86),
+        (-1.19,.37,.38,1.00), (-.96,.48,.32,1.06),
+        (-.58,.59,.28,.97), (-.23,.67,.27,.85),
+        (.22,.69,.27,.88), (.67,.72,.25,.96),
+        (1.20,.71,.27,1.02), (1.37,.64,.32,.95), (1.40,.59,.39,.88),
+    ], .43)
+    sculpt("RoofSkin", [
+        (-1.00,.40,1.60,1.65), (-.83,.49,1.66,1.72),
+        (-.57,.57,1.69,1.79), (-.14,.64,1.72,1.83),
+        (.65,.69,1.73,1.85), (1.14,.68,1.68,1.81),
+        (1.36,.60,1.61,1.72),
+    ], .52)
+    # Swept laminated screen with an open passenger compartment behind it.
+    vertices = []
+    for x in (-1, -.67, -.33, 0, .33, .67, 1):
+        vertices.extend([
+            (.435*x, 1.135-.083*x*x, 1.022+.04*x*x),
+            (.432*x, .875-.053*x*x, 1.64-.042*x*x),
+        ])
+    faces = [(i, i+1, i+3, i+2) for i in range(0, 12, 2)]
+    mesh = bpy.data.meshes.new("Glazing")
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    screen = bpy.data.objects.new("Glazing", mesh)
+    bpy.context.collection.objects.link(screen)
+
+
+def model_pickup():
+    sculpt("PaintedBody", [
+        (-2.625,.72,.51,.91), (-2.56,.88,.37,1.07),
+        (-2.40,.98,.34,1.15), (-2.06,1.023,.34,1.18),
+        (-1.64,1.01,.33,1.17), (-1.13,.96,.32,1.18),
+        (-.37,.97,.31,1.13), (.62,1.018,.32,1.06),
+        (1.13,1.025,.34,1.08), (2.29,1.014,.34,1.08),
+        (2.57,.91,.40,1.03), (2.625,.82,.46,.98),
+    ], .21)
+    sculpt("Glazing", [
+        (-1.69,.78,1.125,1.16), (-1.42,.85,1.12,1.49),
+        (-1.04,.86,1.10,1.78), (-.74,.87,1.10,1.82),
+        (.23,.88,1.10,1.82), (.56,.87,1.10,1.76), (.68,.90,1.10,1.25),
+    ], .23)
+    sculpt("RoofSkin", [
+        (-1.16,.79,1.68,1.73), (-.94,.85,1.74,1.85),
+        (-.58,.87,1.76,1.90), (.28,.88,1.75,1.90), (.59,.80,1.69,1.80),
+    ], .30)
+
+
 def main():
     out = Path("assets/garage").resolve()
     out.mkdir(parents=True, exist_ok=True)
-    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*FLEET, "van", "apex"]
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*FLEET, "van", "apex", "city_auto", "ridge_pickup"]
     for name in names:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         if name == "van":
             model_van()
         elif name == "apex":
             model_apex()
+        elif name == "city_auto":
+            model_auto()
+        elif name == "ridge_pickup":
+            model_pickup()
         else:
             model(name, FLEET[name])
         bpy.ops.export_scene.gltf(filepath=str(out / f"{name}.glb"),
