@@ -38,8 +38,8 @@ func capture() -> void:
 	var road:=Vector3(-9919.385,0.05,2638.054)
 	ncr.car.position=road
 	ncr.world.update_around(road,true)
-	ncr.camera.position=Vector3(-9927.2,4.0,2672.0)
-	ncr.camera.look_at(Vector3(-9933.75,4.03,2666.81))
+	ncr.camera.position=Vector3(-9914.52,1.95,2629.68)
+	ncr.camera.look_at(Vector3(-9904.57,4.05,2633.86))
 	if not await save_view("atlas-v36-new-colony.png"):
 		quit(1)
 		return
