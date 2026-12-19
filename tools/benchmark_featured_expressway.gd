@@ -19,7 +19,8 @@ func run() -> void:
 	game.set_physics_process(false)
 	game.quality=0
 	game.apply_quality()
-	game.traffic.set_density(0)
+	var live: bool="--live-traffic" in OS.get_cmdline_user_args()
+	game.traffic.set_density(12 if live else 0)
 	game.traffic.reset_nearby()
 	game.car.select_vehicle(0,3)
 	game.car.set_driving_experience(true,500)
@@ -33,10 +34,15 @@ func run() -> void:
 	var guarded_frames:=0
 	var fastest_distance:=0.0
 	var total:=0.0
+	var traffic_samples:=0
 	for frame in range(1300):
 		var before: Vector3=game.car.position
 		game.car.drive(DT,true,false,false,false)
 		game.world.update_around(game.car.position,false,game.car.velocity)
+		if live:
+			game.traffic.tick(DT)
+			for npc in game.traffic.cars:
+				if npc.visible:traffic_samples+=1
 		await physics_frame
 		var point:=Vector2(game.car.position.x,game.car.position.z)
 		var travelled:=before.distance_to(game.car.position)
@@ -53,10 +59,11 @@ func run() -> void:
 			return
 		peak_chunks=maxi(peak_chunks,game.world.chunks.size())
 		if total>=1450.0:break
+	if live:print("EXPRESSWAY live traffic pose samples ",traffic_samples)
 	print("EXPRESSWAY peak %.3f km/h at %.1f m | traversed %.1f m | peak resident %d | new chunks %d | prefetch %d | peak chunk %.3f ms | governed frames %d"%
 		[speed,fastest_distance,total,peak_chunks,game.world.stream_count-chunks_before,
 		game.world.prefetch_count-prefetch_before,game.world.sample_stream_peak_ms,guarded_frames])
-	if speed<499.90 or total<1450.0 or peak_chunks>12:
+	if speed<499.90 or total<1450.0 or peak_chunks>12 or (live and traffic_samples==0):
 		await finish(game,"Expressway did not complete the test within its speed and chunk budget")
 		return
 	await finish(game,"")
