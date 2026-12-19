@@ -65,3 +65,12 @@ The two different offline job types passed start, failure, restart, completion a
 ## v0.42 acceptance
 
 The NCR garage previews two new cosmetic categories. Each can be applied and reverted independently. The Executive Sedan and Ridge Pickup were saved with different finishes and plates, loaded after scene restart, and reverted without affecting the other vehicle. Genuine desktop showroom renders at 16:9 and 20:9 showed the changed plates and body finishes. Android packaging and handset use remain separate evidence.
+
+### v0.42-rc.1 signed checkpoint
+
+Build 95 packages `3d2808c`, tagged `v0.42-rc.1`. All 29 validation groups and the three real garage renders passed. Both arm64 APKs have version `0.42.0-rc.1` (1095) and verified v1/v2/v3 signatures. Archive expiry is 19 March 2027 at 19:02 UTC. Handset verification remains pending.
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50527252331/artifacts/17325971167)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50527252331/artifacts/17325014144)
+- [Rendered gameplay](https://github.com/anantgarg18/bharat-drive/actions/runs/50527252331/artifacts/17325866652)
+- [Validation and Android packaging logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50527252331/artifacts/17324704964)

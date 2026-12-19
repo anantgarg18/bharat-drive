@@ -226,3 +226,5 @@ Two distinct NCR jobs are implemented and pass the targeted gameplay and persist
 ## development-v42
 
 The NCR garage supports independently previewed, applied and reverted body finishes and number plates, saved per vehicle. The targeted garage checks and 16:9 and 20:9 renders passed locally. Replay `tools/preview_v42_garage.gd`. Keep the candidate tag tied to the verified dual APK checkpoint. The next finite milestone is v0.43's day/night monsoon scenario, with no new Smooth lights or streaming residency changes. The unresolved v0.39 handset performance gate remains independent.
+
+Build 95 passed all 29 groups and both signed v0.42 APKs at 3d2808c. The exact v0.42-rc.1 tag and artifacts are preserved in RELEASE_ACCEPTANCE.md. Physical landscape touches and installation are pending. Continue on development-v43.
