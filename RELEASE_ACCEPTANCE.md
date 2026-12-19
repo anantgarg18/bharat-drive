@@ -61,3 +61,12 @@ Five destinations were checked against the local OSM extract. Confirmed discrepa
 ## v0.41 acceptance
 
 The two different offline job types passed start, failure, restart, completion and profile reload through the regular NCR game scene and menus. The shuttle fails on elapsed ride time. Cargo fails when collisions reduce its condition to zero. A moving car and a car on the wrong elevation cannot complete a pickup. Each completed job is counted once. Actual desktop Compatibility captures show the jobs menu and each active trip. Android export and handset acceptance are tracked separately.
+
+### v0.41-rc.1 signed checkpoint
+
+Build 94 packages `2f702c9`, tagged `v0.41-rc.1`. All 28 CI regression groups and both rendered trip views passed. Both arm64 APKs have version `0.41.0-rc.1` (1094) and verified v1/v2/v3 signatures. The archives expire on 19 March 2027 at 18:58 UTC. Handset use remains pending.
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50526798315/artifacts/17325522961)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50526798315/artifacts/17325881126)
+- [Rendered gameplay](https://github.com/anantgarg18/bharat-drive/actions/runs/50526798315/artifacts/17325827065)
+- [Validation and Android packaging logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50526798315/artifacts/17325058974)

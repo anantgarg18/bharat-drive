@@ -222,3 +222,5 @@ Audited DLF Cyber City, Sector 4, Sector 7, New Colony and Malviya Nagar using t
 ## development-v41
 
 Two distinct NCR jobs are implemented and pass the targeted gameplay and persistence regression. In NCR, open Driving Jobs from Find Place or the pause menu. Use `tools/preview_v41_jobs.gd` to replay the menu and both active-trip views. Await exact Android integration before tagging v0.41. Continue v0.42's two previewable, per-vehicle cosmetics in a separate branch. v0.39 handset performance acceptance remains pending.
+
+Build 94 passed all 28 validation groups and both Android exports under v0.41-rc.1 at 2f702c9, with v1/v2/v3 signatures. The APKs and exact evidence are linked in RELEASE_ACCEPTANCE.md. Continue cosmetic previews and per-vehicle saving on development-v42.
