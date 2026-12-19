@@ -65,3 +65,7 @@ The two different offline job types passed start, failure, restart, completion a
 ## v0.42 acceptance
 
 The NCR garage previews two new cosmetic categories. Each can be applied and reverted independently. The Executive Sedan and Ridge Pickup were saved with different finishes and plates, loaded after scene restart, and reverted without affecting the other vehicle. Genuine desktop showroom renders at 16:9 and 20:9 showed the changed plates and body finishes. Android packaging and handset use remain separate evidence.
+
+## v0.43 acceptance
+
+The timed shower can be started during each lighting condition. Daytime and nighttime transitions were tested in all three graphics presets. The sky, wet surfaces, visibility and batched rain were visually reviewed in matched Compatibility views. All tested cases retained the exact streaming budget and added zero real-time lights. Both APK exports and physical-device use remain separately tracked.

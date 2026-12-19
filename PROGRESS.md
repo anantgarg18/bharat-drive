@@ -226,3 +226,7 @@ Two distinct NCR jobs are implemented and pass the targeted gameplay and persist
 ## development-v42
 
 The NCR garage supports independently previewed, applied and reverted body finishes and number plates, saved per vehicle. The targeted garage checks and 16:9 and 20:9 renders passed locally. Replay `tools/preview_v42_garage.gd`. Keep the candidate tag tied to the verified dual APK checkpoint. The next finite milestone is v0.43's day/night monsoon scenario, with no new Smooth lights or streaming residency changes. The unresolved v0.39 handset performance gate remains independent.
+
+## development-v43
+
+The repeatable NCR monsoon passed its day/night regression across all three graphics presets. It reuses the existing lighting and resident chunks. Open Driving Settings and select Start monsoon shower. The visual reproduction is `tools/preview_v43_monsoon.gd`. The next work is the v0.44 measured 60 km/h stop and 120 km/h yaw limit, with a three-vehicle, two-surface collision regression. Await the v0.43 signed integration before assigning its exact candidate tag.

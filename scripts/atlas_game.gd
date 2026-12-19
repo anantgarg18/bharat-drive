@@ -15,6 +15,11 @@ const StreetPeople=preload("res://scripts/atlas_people.gd")
 var pedestrians: StreetPeople
 var environment: Environment
 var weather:=0
+var monsoon:=preload("res://scripts/monsoon.gd").new()
+var base_fog_density:=0.00052
+var base_sun_energy:=1.05
+var base_ambient_energy:=0.41
+var monsoon_clouds:=false
 var traffic_level:=1
 var route_target:=Vector2.ZERO
 var route_target_height:=0.0
@@ -357,6 +362,7 @@ func _physics_process(delta: float) -> void:
 		update_route_progress(Vector2(car.position.x,car.position.z),delta)
 	if jobs.active():
 		update_job(delta)
+	update_monsoon(delta)
 	nav_elapsed+=delta
 	if nav_elapsed>=0.25:
 		nav_elapsed=0.0
@@ -673,18 +679,48 @@ func cycle_weather() -> void:
 	sky.set_shader_parameter("cloud_cover",[0.42,0.48,0.28,0.85][weather])
 	sky.set_shader_parameter("sun_strength",[0.75,0.9,0.0,0.10][weather])
 	environment.fog_light_color=horizon[weather]
-	environment.fog_density=[0.00085,0.001,0.0015,0.003][weather]
-	environment.ambient_light_energy=[0.48,0.42,0.24,0.55][weather]
-	light.light_energy=[1.05,0.78,0.16,0.52][weather]
+	base_fog_density=[0.00085,0.001,0.0015,0.003][weather]
+	base_ambient_energy=[0.48,0.42,0.24,0.55][weather]
+	base_sun_energy=[1.05,0.78,0.16,0.52][weather]
 	light.light_color=Color("ffc28f") if weather==1 else (Color("a3b8e4") if weather==2 else Color("fff0d4"))
 	light.rotation_degrees.x=-13.0 if weather==1 else -36.0
 	car.set_headlights(weather>=2)
 	world.apply_weather(weather)
+	monsoon_clouds=false
+	update_monsoon_look()
+
+func toggle_monsoon() -> void:
+	if monsoon.remaining>0.0:
+		monsoon.stop()
+	else:
+		monsoon.start()
+
+func update_monsoon(delta: float) -> void:
+	if monsoon.active() and monsoon.advance(delta):update_monsoon_look()
+
+func update_monsoon_look() -> void:
+	var amount: float=monsoon.visual_step
+	environment.fog_density=lerpf(base_fog_density,0.0056 if weather==2 else 0.0045,amount)
+	environment.ambient_light_energy=base_ambient_energy*lerpf(1.0,0.66,amount)
+	light.light_energy=base_sun_energy*lerpf(1.0,0.44,amount)
+	var heavy:=amount>=0.33
+	if heavy!=monsoon_clouds:
+		monsoon_clouds=heavy
+		# Change the sky once per phase. Updating it on every step would
+		# repeatedly invalidate the sky's radiance map.
+		var sky:=environment.sky.sky_material as ShaderMaterial
+		var cover: float=[0.42,0.48,0.28,0.85][weather]
+		var tint: Color=[Color("e0e6ee"),Color("f7bc8c"),Color("273447"),Color("a1abb3")][weather]
+		sky.set_shader_parameter("cloud_cover",0.93 if heavy else cover)
+		sky.set_shader_parameter("cloud_tint",(Color("222c38") if weather==2 else Color("647681")) if heavy else tint)
 	var road:=world.road_mesh.material as StandardMaterial3D
-	road.roughness=0.42 if weather==3 else 0.86
-	road.albedo_color=Color("737b80") if weather==3 else Color("969897")
-	(world.concrete_road_mesh.material as StandardMaterial3D).roughness=0.57 if weather==3 else 0.86
-	(world.earth_road_mesh.material as StandardMaterial3D).albedo_color=Color("86755d") if weather==3 else Color("ab9477")
+	var concrete:=world.concrete_road_mesh.material as StandardMaterial3D
+	var earth:=world.earth_road_mesh.material as StandardMaterial3D
+	road.roughness=lerpf(0.42 if weather==3 else 0.86,0.50 if weather==2 else 0.38,amount)
+	road.metallic_specular=lerpf(0.50,0.20 if weather==2 else 0.37,amount)
+	road.albedo_color=(Color("737b80") if weather==3 else Color("969897")).lerp(Color("53616a"),amount)
+	concrete.roughness=lerpf(0.57 if weather==3 else 0.86,0.42,amount)
+	earth.albedo_color=(Color("86755d") if weather==3 else Color("ab9477")).lerp(Color("675844"),amount)
 
 func featured_spawn(p: Array) -> Dictionary:
 	return atlas.road_spawn(Vector2(float(p[1]),float(p[2])),230.0,false,0.0,maxf(9.0,Catalog.SIZES[car.model].z))

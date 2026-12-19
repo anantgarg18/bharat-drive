@@ -20,6 +20,7 @@ var font: Font = ThemeDB.fallback_font
 var selected := 0
 var paint := 0
 var cosmetic_preview:=Vector2i.ZERO
+var rain_streaks:=PackedVector2Array()
 var wheel_finger := -100
 var wheel_last := 0.0
 var analog_steer := 0.0
@@ -263,12 +264,8 @@ func _draw() -> void:
 	if game.photo_mode:
 		label_at(Vector2(24,32),"PHOTO  /  Tap sides to orbit, centre to exit",17,Color(1,1,1,0.8))
 		return
-	if game.weather==3:
-		for i in range(70):
-			var phase:=float(Time.get_ticks_msec())*0.001
-			var x:=fposmod(float(i)*193.0+phase*145.0,size.x+40.0)
-			var y:=fposmod(float(i)*79.0+phase*620.0,size.y+40.0)
-			draw_line(Vector2(x,y),Vector2(x-8,y+22),Color(0.72,0.81,0.89,0.26),1.1,true)
+	var rain: float=maxf(0.52 if game.weather==3 else 0.0,game.monsoon.visual_step)
+	if rain>0.0:draw_rain(rain)
 	if game.camera_mode==1:draw_cockpit()
 	var bg := Color(0.045,0.055,0.065,0.73)
 	var accent := Color("80d6fa")
@@ -333,6 +330,19 @@ func _draw() -> void:
 		center_text(Vector2(size.x*0.5,155 if game.jobs.active() else 124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
 	if notice!="" and game.dest_name=="":
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
+
+func draw_rain(strength: float) -> void:
+	var limit: int=[36,72,96][game.quality]
+	var count:=maxi(1,ceili(limit*strength))
+	rain_streaks.resize(count*2)
+	var phase:=float(Time.get_ticks_msec())*0.001
+	for i in range(count):
+		var x:=fposmod(float(i)*193.0+phase*170.0,size.x+44.0)
+		var y:=fposmod(float(i)*79.0+phase*(620.0+120.0*strength),size.y+44.0)
+		rain_streaks[i*2]=Vector2(x,y)
+		rain_streaks[i*2+1]=Vector2(x-8.0,y+16.0+18.0*strength)
+	var tint:=Color(0.69,0.82,0.92,0.41*strength)
+	draw_multiline(rain_streaks,tint,1.2,true)
 
 func center_text(p: Vector2,value: String,px: int,tint: Color) -> void:
 	var width:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
@@ -770,6 +780,9 @@ func open_settings() -> void:
 	add_button(grid,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
 		game.cycle_weather()
 		open_settings())
+	add_button(grid,"End monsoon shower" if game.monsoon.remaining>0.0 else "Start monsoon shower",func():
+		game.toggle_monsoon()
+		close_panel())
 	add_button(grid,"Rear-view mirror / "+("ON" if game.mirror_enabled else "OFF"),func():
 		game.mirror_enabled=not game.mirror_enabled
 		save_controls()

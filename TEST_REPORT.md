@@ -136,3 +136,7 @@ The offline BBBike NCR extract supplies DLF Cyber City locality node 2727388994,
 ## v0.42 garage styles
 
 `test_v42_garage_styles.gd` uses the actual garage buttons, verifies the changed material and number plates in the 3D viewport before applying, checks that the driving vehicle and colliders keep their expected dimensions, verifies separate saved choices for two vehicles, and clears each cosmetic independently through the normal controls. It reopens the NCR scene after saving both variants and after reverting. `tools/preview_v42_garage.gd` reproduces factory, ivory/matte and charcoal/gloss showroom renders.
+
+## v0.43 weather
+
+`test_v43_monsoon.gd` starts the shower from the actual settings UI at midday and at night in Smooth, Balanced and High. It checks buildup, hold, gradual fade and exact baseline restoration. Existing streaming residency, high-speed distance safeguards and live light counts are checked before and during the shower. Replay `tools/preview_v43_monsoon.gd` for the matched dry and monsoon comparisons.

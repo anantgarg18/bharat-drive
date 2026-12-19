@@ -116,3 +116,8 @@
 - Preview and apply factory, matte or gloss body finishes and stock, ivory or charcoal number plates. Save choices for each vehicle independently.
 - Apply a finish to local materials on the painted panels. Keep the existing vehicle proportions, colliders, wheels and renderer presets.
 - Open one static showroom frame per preview change, with wider vehicle navigation buttons and separate cosmetic reset.
+
+## v0.43 repeatable NCR monsoon
+
+- Start a short monsoon shower from Driving Settings during day, sunset, night or existing rain. The shower builds for six seconds, holds for thirty and fades for nine, with early ending available.
+- Fade wet road materials, reduce daylight and visibility, and reuse a batched rain overlay. No new real-time lights or streamed map content are required.
