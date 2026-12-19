@@ -54,6 +54,20 @@ func verify() -> void:
 		var total:=0
 		for chunk in game.world.chunks.values():
 			total+=int(chunk.get_meta("district_entries",Vector2i.ZERO).y) if i==0 else int(chunk.get_meta("gurugram_fronts",Vector3i.ZERO)[i-1])
+		if i==0:
+			var station_count:=0
+			for chunk in game.world.chunks.values():
+				if not chunk.has_meta("cyber_station"):continue
+				var origin: Vector3=chunk.get_meta("cyber_station")
+				if origin.y<8.5 or origin.y>10.0 or Vector2(origin.x,origin.z).distance_to(Vector2(-2518.7,-898.39))>25.0:
+					push_error("Cyber City canopy was not aligned to the mapped elevated station approach")
+					quit(1)
+					return
+				station_count+=1
+			if station_count!=1:
+				push_error("Cyber City station canopy was absent or duplicated")
+				quit(1)
+				return
 		if total<1:
 			push_error("No characteristic architecture streamed around "+str(place[0]))
 			quit(1)

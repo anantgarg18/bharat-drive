@@ -100,7 +100,14 @@ func step(speed: float, dt: float, gas: bool, brake: bool) -> float:
 		else:
 			var drag := 0.35 if gear == 0 else 0.8 + absf(v) * 0.014 + 1.0 / maxf(1.0, absf(gear))
 			v = move_toward(v, 0.0, drag * dt)
-	v = clampf(v, -9.0, TOP_SPEED*ratio)
+	var top:=TOP_SPEED*ratio
+	# A saved cap can be lowered while paused. Rejoin it with bounded braking
+	# on resume, even when the new ratio is much shorter.
+	if speed>top:
+		v=minf(v,move_toward(speed,top,20.0*dt))
+	else:
+		v=minf(v,top)
+	v=maxf(v,-9.0)
 	var target_rpm := 900.0
 	if gear > 0:
 		target_rpm = 900.0 + 6900.0 * clampf(absf(v) * 3.6 / (LIMITS[gear - 1]*ratio), 0.0, 1.0)

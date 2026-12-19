@@ -7,6 +7,7 @@ const CITY_SHELLS := {
 	8: preload("res://assets/garage/van.glb"),
 	3: preload("res://assets/garage/terrain.glb"),
 	10: preload("res://assets/garage/metro.glb"),
+	11: preload("res://assets/garage/swiftback.glb"),
 }
 
 static func mat(color: Color, roughness: float, metal: float = 0.0, glow: float = 0.0) -> StandardMaterial3D:
@@ -185,7 +186,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	var l:=length*0.5
 	var w:=width*0.5
 	var r:=0.48 if index in [4,5] else (0.32 if index==10 else 0.35)
-	var compact:=index in [1,2,3,10]
+	var compact:=index in [1,2,3,10,11]
 	if index==0:
 		apex_exterior(parent,body,glass,trim,rim,lamp,tail)
 	elif compact:
@@ -238,12 +239,12 @@ static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Ma
 	var h:=size.y
 	var l:=size.z
 	var utility:=index==3
-	var hatch:=index==1 or index==10
+	var hatch:=index in [1,10,11]
 	var sill:=0.32 if utility else 0.26
-	var belt:=h*float({1:0.60,2:0.59,3:0.66,10:0.57}.get(index,0.62))
+	var belt:=h*float({1:0.60,2:0.59,3:0.66,10:0.57,11:0.61}.get(index,0.62))
 	var front_roof:=-l*(0.28 if utility else 0.16)
 	var rear_roof:=l*(0.66 if utility else (0.53 if hatch else 0.30))
-	var rear_glass:=l*(0.87 if utility or hatch else 0.60)
+	var rear_glass:=l*(0.76 if index==11 else (0.87 if utility or hatch else 0.60))
 	if CITY_SHELLS.has(index):
 		add_imported_shell(staging,index,body,glass)
 	else:
@@ -277,6 +278,12 @@ static func compact_fleet_shell(parent: Node3D,index: int,size: Vector3,body: Ma
 		if utility:
 			box(staging,Vector3(side*w*0.94,sill+0.05,0),Vector3(0.19,0.15,l*1.24),trim)
 			box(staging,Vector3(side*w*0.49,h-0.024,rear_roof*0.32),Vector3(0.09,0.12,l*0.86),metal)
+	if index==11:
+		box(staging,Vector3(0,h*0.90,l*0.56),Vector3(w*1.51,0.053,l*0.18),trim)
+		box(staging,Vector3(0,belt*0.34,-l-0.042),Vector3(w*1.56,0.048,0.079),metal)
+		for side in [-1.0,1.0]:
+			var scoop:=box(staging,Vector3(side*w*0.56,belt*0.51,-l-0.044),Vector3(w*0.25,0.13,0.06),trim)
+			scoop.rotation.y=side*0.17
 	var exterior:=MeshInstance3D.new()
 	exterior.name="CompactFleetExterior"
 	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,lamp,tail])

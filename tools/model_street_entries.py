@@ -110,6 +110,25 @@ def new_colony():
         panel("Terrace railing", x-.035, x+.035, 2.51, 3.23, -.68, -.60, timber)
 
 
+def cyber_station():
+    roof = material("Pale standing-seam roof", (.58, .63, .63), .48, .38)
+    steel = material("Dark coated station steel", (.12, .22, .26), .66)
+    glass = material("Blue platform screens", (.12, .26, .31), .42, .22)
+    outer = [(x, 2.65 + 1.65 * sin(pi * (x + 5.0) / 10.0)) for x in
+             (-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5)]
+    inner = [(x, height - .17) for x, height in reversed(outer)]
+    prism("Curved station canopy", outer + inner, -18.0, 18.0, roof)
+    for x in (-4.55, 4.55):
+        for centre in (-14.5, -7.25, 0.0, 7.25, 14.5):
+            panel("Platform column", x-.105, x+.105, .0, 3.04, centre-.11, centre+.11, steel)
+        for span in (-10.6, -.5, 9.6):
+            panel("Platform safety screen", x-.065, x+.065, .18, 1.40, span-4.1, span+4.1, glass)
+        panel("Platform edge beam", x-.14, x+.14, .0, .20, -17.7, 17.7, steel)
+    for centre in (-14.5, -7.25, 0.0, 7.25, 14.5):
+        prism("Station transverse truss", [(x, y-.19) for x,y in outer] +
+              [(x,y-.34) for x,y in reversed(outer)], centre-.14, centre+.14, steel)
+
+
 def build(output, builder):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     builder()
@@ -131,3 +150,4 @@ if __name__ == "__main__":
     build(folder / "sector_four.glb", sector_four)
     build(folder / "sector_seven.glb", sector_seven)
     build(folder / "new_colony.glb", new_colony)
+    build(folder / "cyber_station.glb", cyber_station)

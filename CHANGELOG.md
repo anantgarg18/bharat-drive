@@ -67,3 +67,6 @@
 - Add footprint-aligned Gurugram district architecture, including Cyber City chamfered office profiles, Sector 4 gates, Sector 7 storefronts and New Colony shuttered terrace bays.
 - Add an original Apex GT Smooth exterior, eight physical right-hand cockpits and live speed, RPM and gear instrumentation.
 - Add the Realistic and Unlimited Free Drive experiences with six configurable speed limits up to 500 km/h, high-speed steering assistance and a predictive NCR streaming guard.
+- Add a curved Cyber City Rapid Metro station canopy aligned to the mapped rail and measured station podium, with courtyard planting and clear-setback market carts.
+- Add an original low-cost Urban Swiftback hatchback exterior and real-expressway validation at 500 km/h.
+- Record HUD speed, independently measured displacement speed and time spent under the streaming limit in optional NCR telemetry.

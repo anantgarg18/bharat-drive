@@ -33,6 +33,12 @@ func verify() -> void:
 		if absf(speed*3.6-limit)>0.02:
 			await finish(car,"Configured speed limit was not reached")
 			return
+	car.set_driving_experience(true,120)
+	var before_limit:=500.0/3.6
+	var reduced:=car.transmission.step(before_limit,1.0/60.0,true,false)
+	if reduced>=before_limit or before_limit-reduced>1.0:
+		await finish(car,"Lowering the preset at speed caused an abrupt speed change")
+		return
 	var barrier:=StaticBody3D.new()
 	barrier.collision_layer=4
 	var shape:=CollisionShape3D.new()

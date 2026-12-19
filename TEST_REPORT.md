@@ -100,3 +100,5 @@ Build 81 (2ba220f) passed all 20 Godot 4.4.1 local validation groups. GitHub Act
 ## Special Gurugram sprint
 
 Godot 4.4.1 automated checks cover all six Unlimited presets, the Classic boulevard displacement and save/reload, 100–500 km/h swept impacts, graded corner/braking, new district geometry, bus-safe featured location starts and 12 directed routes. Matched Compatibility software-rendered screenshots include day street, cockpit, chase, overview and night for each location, plus two Apex exterior angles. Capture prerequisites and remaining Android testing are recorded in PROGRESS.md.
+
+The 22-group full local regression passed for the Build 84 source. The station and Swiftback follow-up adds a geometry check against the mapped Cyber City rail, an independent speed-telemetry check and the real NCR expressway gate. The separate Linux Smooth expressway test reached 500.002 km/h and drove 1,451.2 m without a collision or entering an unloaded chunk; traffic was disabled in this controlled run. Controlled obstacle sweeps cover 100, 200, 300, 400 and 500 km/h. Run the handset checklist with traffic on as a separate validation.

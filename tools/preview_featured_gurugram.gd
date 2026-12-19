@@ -66,6 +66,18 @@ func capture() -> void:
 		game.camera.look_at(game.car.position+Vector3.UP*0.55)
 		game.screen.queue_redraw()
 		if not await save_frame("fleet",view[0]):return
+	game.car.select_vehicle(11,2)
+	for view in [["swiftback-front",Vector3(4,2.8,-5.3)],["swiftback-rear",Vector3(-4,2.7,5.4)]]:
+		game.camera.position=game.car.position+view[1]
+		game.camera.look_at(game.car.position+Vector3.UP*0.60)
+		game.screen.queue_redraw()
+		if not await save_frame("fleet",view[0]):return
+	var landmark:=Vector3(-2525,10,-899)
+	game.car.teleport(Vector2(landmark.x,landmark.z),0.0)
+	game.world.update_around(game.car.position,true)
+	game.camera.position=landmark+Vector3(-35,-4,13)
+	game.camera.look_at(landmark)
+	if not await save_frame("cyber-city","station"):return
 	await game.close_game()
 
 func save_frame(place: String, view: String) -> bool:

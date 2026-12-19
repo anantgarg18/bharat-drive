@@ -62,6 +62,9 @@ var benchmark_app_paused:=false
 var benchmark_initial_quality:=1
 var benchmark_initial_target_fps:=30
 var benchmark_initial_scale:=0.72
+var benchmark_peak_hud_kmh:=0.0
+var benchmark_peak_measured_kmh:=0.0
+var benchmark_stream_limit_seconds:=0.0
 var pedestrian_budget:=12
 var mirror_elapsed:=0.0
 var benchmark_elapsed:=0.0
@@ -222,6 +225,9 @@ func start_benchmark(duration: float=15.0) -> void:
 	benchmark_start_total_ms=world.stream_total_ms
 	benchmark_start_prefetch=world.prefetch_count
 	world.sample_stream_peak_ms=0.0
+	benchmark_peak_hud_kmh=0.0
+	benchmark_peak_measured_kmh=0.0
+	benchmark_stream_limit_seconds=0.0
 	benchmark_initial_quality=quality
 	benchmark_initial_target_fps=target_fps
 	benchmark_initial_scale=live_scale
@@ -257,6 +263,11 @@ func _process(_delta: float) -> void:
 		benchmark_result["initial_profile"]=["Smooth","Balanced","High"][benchmark_initial_quality]
 		benchmark_result["initial_target_fps"]=benchmark_initial_target_fps
 		benchmark_result["initial_scale"]=benchmark_initial_scale
+		benchmark_result["experience"]="Unlimited Free Drive" if unlimited_drive else "Realistic"
+		benchmark_result["speed_limit_kmh"]=car.effective_speed_cap()
+		benchmark_result["peak_hud_kmh"]=benchmark_peak_hud_kmh
+		benchmark_result["peak_measured_kmh"]=benchmark_peak_measured_kmh
+		benchmark_result["stream_limit_seconds"]=benchmark_stream_limit_seconds
 		benchmark_result["renderer"]=RenderingServer.get_current_rendering_method()
 		benchmark_result["target_fps"]=target_fps
 		benchmark_result["peak_draw_calls"]=benchmark_peak_draws
@@ -286,11 +297,20 @@ func summarize_frames(samples: PackedFloat32Array) -> Dictionary:
 		if ms>=50.0:hitches+=1
 	return {"mean_fps":1000.0*float(ordered.size())/maxf(1.0,total),"p95_ms":ordered[clampi(ceili(float(ordered.size())*0.95)-1,0,ordered.size()-1)],"p99_ms":ordered[clampi(ceili(float(ordered.size())*0.99)-1,0,ordered.size()-1)],"hitches":hitches,"frames":ordered.size()}
 
+func measure_vehicle_step(before: Vector3, delta: float) -> void:
+	if delta<=0.0:return
+	var displacement:=Vector2(car.position.x-before.x,car.position.z-before.z)
+	benchmark_peak_measured_kmh=maxf(benchmark_peak_measured_kmh,displacement.length()*3.6/delta)
+	benchmark_peak_hud_kmh=maxf(benchmark_peak_hud_kmh,absf(car.speed)*3.6)
+	if car.streaming_limited:benchmark_stream_limit_seconds+=delta
+
 func _physics_process(delta: float) -> void:
 	if not loaded or not is_instance_valid(screen):return
 	if screen.panel_open or photo_mode:return
 	var was_limited:=car.streaming_limited
+	var before:=car.position
 	car.drive(delta,screen.held("gas"),screen.held("brake"),screen.held("left"),screen.held("right"),screen.analog_steer,screen.held("handbrake"))
+	if benchmark_active and not benchmark_app_paused:measure_vehicle_step(before,delta)
 	if car.streaming_limited and not was_limited:
 		screen.notice="Slowing while road data streams"
 	trip_km+=absf(car.speed)*delta/1000.0

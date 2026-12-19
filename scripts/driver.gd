@@ -141,13 +141,13 @@ func select_vehicle(index: int, paint: int) -> void:
 func set_smooth_exterior(enabled: bool) -> void:
 	if smooth_exterior==enabled:return
 	smooth_exterior=enabled
-	if model in [0,2]:rebuild_shell()
+	if model in [0,2,11]:rebuild_shell()
 
 func rebuild_shell() -> void:
 	for child in shell.get_children():
 		shell.remove_child(child)
 		child.queue_free()
-	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model in [0,2] and smooth_exterior))
+	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model in [0,2,11] and smooth_exterior))
 	build_signal_lamps()
 
 func set_driving_experience(unlimited: bool, limit: int, assist: bool=true) -> void:
@@ -236,7 +236,8 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		speed=move_toward(speed,0.0,24.0*delta)
 	var reverse_power:=transmission.automatic and transmission.gear<0 and speed<0.0
 	update_lamps(delta,(brake and not reverse_power) or handbrake)
-	if speed>effective_speed_cap()/3.6: speed=move_toward(speed,effective_speed_cap()/3.6,delta*20.0)
+	if transmission.unlimited_limit==0.0 and speed_cap<Catalog.TOPS[model] and speed>speed_cap/3.6:
+		speed=move_toward(speed,speed_cap/3.6,delta*20.0)
 	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
 	if handbrake:
 		speed = move_toward(speed,0.0,24.0*delta)

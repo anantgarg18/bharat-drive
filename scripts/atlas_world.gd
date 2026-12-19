@@ -105,6 +105,7 @@ var frontage_count:=0
 var delhi_entry_parts: Array=[]
 var gurugram_entry_parts: Array=[]
 var featured_front_parts: Array=[]
+var cyber_station_parts: Array=[]
 
 func _ready() -> void:
 	shutter_mesh=make_mesh(Color("777d79"),"","",1.0)
@@ -237,6 +238,7 @@ func _ready() -> void:
 		load_parts("res://assets/architecture/sector_four.glb",1.76),
 		load_parts("res://assets/architecture/sector_seven.glb",2.74),
 		load_parts("res://assets/architecture/new_colony.glb",3.28)]
+	cyber_station_parts=load_parts("res://assets/architecture/cyber_station.glb",4.3)
 	ground=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
 	plane.size=Vector2(2600,2600)
@@ -762,6 +764,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	var new_colony: Array[Transform3D]=[]
 	var featured_fronts: Array=[sector_four,sector_seven,new_colony]
 	var office_entry_count:=0
+	var courtyard_props: Array[Vector2]=[]
 	var flyover_piers: Array[Transform3D]=[]
 	var tunnel_walls: Array[Transform3D]=[]
 	var tunnel_surface:=SurfaceTool.new()
@@ -1014,6 +1017,8 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			if featured==1:group=[0,1,3][seed_value%3]
 			elif featured==2:group=5 if seed_value%6==0 and minf(size.x,size.z)>7.0 else [1,2,3][seed_value%3]
 			elif featured==3:group=5 if seed_value%5==0 and minf(size.x,size.z)>6.0 else [2,2,0][seed_value%3]
+		if featured==0 and building_kind=="train_station" and district_point.distance_squared_to(Vector2(-2518.7,-898.39))<45.0*45.0:
+			group=6
 		var cyber_tower:=featured==0 and group==4 and size.y>=23.0
 		var terrace:=quality_level>0 and not measured and group<=4 and size.y>=6.0 and minf(size.x,size.z)>=7.0 and (group==4 or seed_value%2==0) and terrace_count-terraces_before<28
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace,cyber_tower)
@@ -1066,6 +1071,14 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 					var front: Transform3D=placement["transform"]
 					frontages.append(front)
 					has_featured_front=true
+		if has_featured_front and featured>=2 and not cart_parts.is_empty() and courtyard_props.size()<4:
+			var frontage: Transform3D=featured_fronts[featured-1][-1]
+			var frontage_basis:=frontage.basis.orthonormalized()
+			var cart_origin:=frontage.origin+frontage_basis*Vector3(2.4,0,1.75)
+			var cart_point:=Vector2(cart_origin.x,cart_origin.z)
+			if atlas.clear_street_point(cart_point,2.65):
+				carts.append(Transform3D(frontage_basis,cart_origin))
+				courtyard_props.append(cart_point)
 		# Detail follows the actual footprint edges, not its bounding box.
 		var added_modules:=0
 		if quality_level>0 and valid_footprint and not terrace and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
@@ -1137,6 +1150,19 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var tp:=Vector3(float(t[0]),0,float(t[1]))
 		if not tree_parts.is_empty() and scanned_trees.size()<tree_budget(true):
 			scanned_trees.append(Transform3D(Basis(Vector3.UP,float(posmod(int(tp.x),19))),tp))
+	for entry in office_entries:
+		if courtyard_props.size()>=6:break
+		var origin_2d:=Vector2(entry.origin.x,entry.origin.z)
+		if Featured.area(origin_2d)!=0:continue
+		var axes:=entry.basis.orthonormalized()
+		for side in [-1.0,1.0]:
+			var planter:=entry.origin+axes*Vector3(float(side)*2.85,0,1.8)
+			var point:=Vector2(planter.x,planter.z)
+			if not atlas.clear_street_point(point,2.30):continue
+			verges.append(Transform3D(axes*Basis.from_scale(Vector3(1.05,0.18,1.9)),planter+Vector3.UP*0.09))
+			shrubs.append(Transform3D(Basis.from_scale(Vector3(0.76,0.68,1.34)),planter+Vector3.UP*0.42))
+			courtyard_props.append(point)
+	root.set_meta("featured_courtyard_props",courtyard_props.size())
 	plant_mapped_parks(data,origin,scanned_trees,trees,trunks)
 	instance_tree_lod(root,scanned_trees,origin)
 	camera_vegetation(root,scanned_trees)
@@ -1381,6 +1407,26 @@ func build_transit(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 	batch(root,rail_mesh,decks,true)
 	batch(root,rail_pillar_mesh,pillars,true)
 	batch(root,metal_mesh,rails,false)
+	if quality_level>0 and not cyber_station_parts.is_empty():
+		var station:=cyber_station_pose(data,origin)
+		if not station.is_empty():
+			var placement: Transform3D=station["transform"]
+			var platforms: Array[Transform3D]=[placement]
+			instance_parts(root,cyber_station_parts,platforms)
+			var extensions: Array[Transform3D]=[]
+			for side in [-1.0,1.0]:
+				extensions.append(Transform3D(placement.basis*Basis.from_scale(Vector3(2.9,1.0,34.0)),
+					placement.origin+placement.basis*Vector3(float(side)*3.38,-0.5,0.0)))
+			batch(root,rail_mesh,extensions,true)
+			var sign:=Label3D.new()
+			sign.text="CYBER CITY"
+			sign.font_size=50
+			sign.pixel_size=0.011
+			sign.modulate=Color("e4edf4")
+			sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			sign.position=placement.origin+Vector3.UP*2.15+placement.basis.x*4.8
+			root.add_child(sign)
+			root.set_meta("cyber_station",placement.origin)
 	# Generic above-ground entrance markers at mapped subway entrance points only.
 	for poi in data.get("pois",[]):
 		if String(poi[3])!="subway_entrance":continue
@@ -1410,6 +1456,38 @@ func build_transit(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		label.position=pos+Vector3(0,3.05,0)
 		root.add_child(label)
+
+# Use the mapped Cyber City stop and the closest mapped rail tangent.
+# The roof and widened platforms are approximate, with no new road-level supports.
+func cyber_station_pose(data: Dictionary,origin: Vector3) -> Dictionary:
+	for poi in data.get("pois",[]):
+		if poi[0]!="Cyber City" or poi[3]!="station":continue
+		var marker:=Vector2(float(poi[1]),float(poi[2]))
+		if marker.distance_squared_to(Vector2(origin.x,origin.z))>360.0*360.0:continue
+		var best:=25.0*25.0
+		var tangent:=Vector2.ZERO
+		var station:=marker
+		for rail in data.get("rail",[]):
+			var a:=Vector2(float(rail[0]),float(rail[1]))
+			var b:=Vector2(float(rail[2]),float(rail[3]))
+			if a.distance_squared_to(b)<4.0:continue
+			var point:=Geometry2D.get_closest_point_to_segment(marker,a,b)
+			var distance:=marker.distance_squared_to(point)
+			if distance>=best:continue
+			best=distance
+			tangent=a.direction_to(b)
+			station=point
+		if tangent==Vector2.ZERO:return {}
+		var basis:=Basis(Vector3.UP,atan2(tangent.x,tangent.y))
+		var podium_height:=8.50
+		for building in data["b"]:
+			if building[7]!="train_station" or not bool(building[9]):continue
+			var center:=Vector2(float(building[0]),float(building[1]))
+			if center.distance_squared_to(marker)<24.0*24.0:
+				podium_height=clampf(float(building[4]),8.50,10.0)
+				break
+		return {"transform":Transform3D(basis,Vector3(station.x,podium_height,station.y))}
+	return {}
 
 # Populate mapped green polygons only. Exact positions are artistic estimates.
 func plant_mapped_parks(data: Dictionary,origin: Vector3,scanned: Array[Transform3D],foliage: Array[Transform3D],trunks: Array[Transform3D]) -> void:

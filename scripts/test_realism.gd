@@ -166,7 +166,7 @@ func run_test() -> void:
 	print("PASS: real footprint rendering and atlas scene, ",game.world.rendered_buildings," buildings in loaded chunks")
 	print("ASSET CHECK: tree=",game.world.tree_parts.size()," lamp=",game.world.lamp_parts.size()," shop=",game.world.shop_parts.size()," cart=",game.world.cart_parts.size()," car=",ResourceLoader.exists("res://assets/realism/CarConcept.glb"))
 	var Art=preload("res://scripts/vehicle_art.gd")
-	for model in [2,8]:
+	for model in [2,8,11]:
 		var model_root:=Node3D.new()
 		root.add_child(model_root)
 		var wheels: Array[Node3D]=Art.fleet(model_root,model,Color("3e6278"),false)
@@ -460,6 +460,18 @@ func run_test() -> void:
 	game.start_benchmark(1200.0)
 	if game.world.sample_stream_peak_ms!=0.0 or game.world.stream_peak_ms!=stream_lifetime or not "1200" in game.screen.notice:
 		push_error("Device benchmark mixed earlier streaming work into a new measurement")
+		quit(1)
+		return
+	var position_before: Vector3=game.car.position
+	game.car.position+=Vector3(0,1.0,500.0/216.0)
+	game.car.speed=500.0/3.6
+	game.car.streaming_limited=true
+	game.measure_vehicle_step(position_before,1.0/60.0)
+	game.car.position=position_before
+	game.car.speed=0.0
+	game.car.streaming_limited=false
+	if absf(game.benchmark_peak_measured_kmh-500.0)>0.08 or absf(game.benchmark_peak_hud_kmh-500.0)>0.02 or game.benchmark_stream_limit_seconds<=0.0:
+		push_error("Device report did not independently measure speed and streaming intervention")
 		quit(1)
 		return
 	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
