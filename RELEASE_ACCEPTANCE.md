@@ -53,3 +53,12 @@ The two required mapped scenarios each ran for five simulated minutes without ov
 ## v0.39 progress
 
 Smooth vehicle geometry, traffic detail residency and lane-offset caching have automated gates. Matched desktop renders measure the scene primitive and draw reductions in PERFORMANCE_REPORT.md. The two 20-minute handset runs, 30 FPS median on the low-end handset, and p95 improvement across the device pair remain open. The v0.39 APK is a development checkpoint pending these finite requirements.
+
+### Build 92 development APKs
+
+Both development APKs package `fe0fadf`. All 26 validation groups and the matched Smooth renderer gate passed. Both report package version `0.39.0-dev.92` (1092) and verified v1/v2/v3 signatures. The expressway test reproduced 500.002 km/h with 12 peak resident chunks. The archive expiry is 19 March 2027 at 18:47 UTC. The v0.39 handset acceptance performance thresholds remain open.
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50525664742/artifacts/17325116272)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50525664742/artifacts/17325266554)
+- [Rendered gameplay](https://github.com/anantgarg18/bharat-drive/actions/runs/50525664742/artifacts/17325003015)
+- [Validation and Android packaging logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50525664742/artifacts/17324649855)

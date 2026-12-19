@@ -214,3 +214,5 @@ Mapped signal and directed-merge yielding is implemented. Each acceptance scenar
 ## development-v39
 
 Smooth now selects the lightweight vehicle variants and keeps only traffic proxies resident. The Crown SUV scene draw count fell from 201 to 125 in the matched Compatibility desktop view. The bounded lane offset cache returned identical results across 384 sampled directed edges. Follow PERFORMANCE_REPORT.md for the two matched twenty-minute handset tests. Do not tag v0.39 as accepted while the physical criteria are open. Continue independently with the five-location v0.40 source and route audit after the development package validates.
+
+Build 92 passed from exact performance checkpoint fe0fadf. Both arm64 artifacts and the 26-group regression evidence are recorded in RELEASE_ACCEPTANCE.md. The two matched handset runs are still needed before marking v0.39 complete. The subsequent v0.40 navigation work proceeds from this verified development source.
