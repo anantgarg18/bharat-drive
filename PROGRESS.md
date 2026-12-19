@@ -188,3 +188,7 @@ Next action: install Build 86 Compatibility on the low-end reference handset, th
 ## Version scope freeze and transition
 
 The v0.35 functional baseline is Build 86. The previous paragraph's broader art and fleet work belongs to later milestones. The primary v0.35 track now closes independently verifiable release gates and publishes signed candidate artifacts with handset approval outstanding. The version-specific acceptance sets and independent v0.36 work are defined in DEVELOPMENT_PLAN.md. Use the two frozen Build 86 links above until the labelled candidate completes both export checks.
+
+Build 87 has passed the v0.35 candidate gates. Packaged source 7b0c6b1 is preserved as the annotated v0.35-rc.1 tag. The 22 local validation groups, GitHub Actions workflow, mapped expressway, Android package metadata and both sets of v1/v2/v3 signature checks passed. The release candidate is 0.35.0-rc.1 (1087). See RELEASE_ACCEPTANCE.md for both exact APK links and preserved Build 86 references. The runner's output is hosted on GitHub through 19 March 2027. The workspace could not mirror the archive because its storage endpoint returned Forbidden.
+
+Handset acceptance is the only open release gate. Install Compatibility first, then use the offline, save/restore, input and sustained-operation checks in RELEASE_ACCEPTANCE.md. The graphics implementation proceeds independently on development-v36.

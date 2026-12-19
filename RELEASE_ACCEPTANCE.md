@@ -6,15 +6,23 @@
 
 | Release gate | Evidence and required result | Status |
 | --- | --- | --- |
-| Build and offline content | Godot 4.4.1 imports the map and assets. All 22 strict validation groups pass, including lifecycle, saves and recovery. | Build 86 passed. Repeat for the labelled candidate. |
-| Drive, route and stream | All 12 directed featured routes work. Sikandarpur and flyover routes retain level separation. Manual and automatic gearboxes, 100–500 km/h swept impacts and loaded-chunk boundaries pass. The mapped expressway test reaches at least 499.9 km/h with at most 12 resident Smooth chunks. | Build 86 passed. Repeat for the labelled candidate. |
-| Android packaging | Compatibility and Vulkan Mobile both export with correct package and version metadata. Each passes APK v1, v2 and v3 signature verification. | Build 86 passed. Require both on the labelled candidate. |
+| Build and offline content | Godot 4.4.1 imports the map and assets. All 22 strict validation groups pass, including lifecycle, saves and recovery. | RC Build 87 passed. |
+| Drive, route and stream | All 12 directed featured routes work. Sikandarpur and flyover routes retain level separation. Manual and automatic gearboxes, 100–500 km/h swept impacts and loaded-chunk boundaries pass. The mapped expressway test reaches at least 499.9 km/h with at most 12 resident Smooth chunks. | RC Build 87 passed. |
+| Android packaging | Compatibility and Vulkan Mobile both export with correct package and version metadata. Each passes APK v1, v2 and v3 signature verification. | RC Build 87 passed both variants. |
 | Offline handset use | Install and cold launch in airplane mode on a low-end device with Compatibility and on a Vulkan-capable device with the Mobile APK. From the four featured starts, confirm a journey, map destination, steering and pedals with simultaneous touch, cabin view, and a saved pose restored after force-close. Drive both Sikandarpur carriageways and one flyover. | Pending physical devices. Required for stable approval. |
 | Handset reliability | Drive for 20 minutes on each device using the existing report. Log preset, median FPS, p95 frame time, peak memory and thermal state. Any crash, unrecoverable freeze, lost save, blocked core route or reproducible unusable controls/performance blocks stable approval. | Pending physical devices. Future tuning targets belong to v0.39. |
 
 A reproducible crash, save loss, failed install or offline launch, impassable route in the frozen scope, failure to load collision geometry safely, regression in working inputs or gearboxes, signing failure, or confirmed licensing blocker justifies an RC fix. The isolated exit warning from the ad hoc 20 Hz probe did not reproduce in its rerun or the strict lifecycle suite. Treat it as a known issue unless it reproduces in a shipping flow.
 
 Broader visual fidelity and original architecture are v0.36. Additional vehicles and interiors are v0.37. Advanced traffic is v0.38. Further performance targets are v0.39. Broader geographic audits and non-blocking road geometry improvements are v0.40. Further missions and UI features follow the roadmap. These items do not expand v0.35.
+
+### v0.35.0-rc.1 downloads
+
+Build 87 packages 7b0c6b1, tagged v0.35-rc.1. All 22 local validation groups and the full GitHub workflow passed. The expressway fixture reached 500.002 km/h with 12 peak resident chunks on the Linux runner. Both APKs have version code 1087 and verified v1/v2/v3 signatures. GitHub Actions lists retention through 19 March 2027 for these archives.
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50479915221/artifacts/17306413811)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50479915221/artifacts/17307285917)
+- [Build 87 validation and package logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50479915221/artifacts/17306388770)
 
 ### Preserved Build 86 evidence
 
