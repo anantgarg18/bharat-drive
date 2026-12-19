@@ -132,3 +132,7 @@ The offline BBBike NCR extract supplies DLF Cyber City locality node 2727388994,
 ## v0.41 NCR jobs
 
 `test_v41_ncr_jobs.gd` presses the actual menu buttons and exercises the existing NCR game scene, route and ConfigFile save. It checks stationary pickup, correct road level, deadline and cargo-damage failures, restart, both successful drop-offs, single counting, and cold reloading of both a completed and an in-progress trip. The cargo test supplies impact values at the normal driver-to-job boundary. The existing swept collision and navigation tests cover the underlying movement systems separately. The desktop renderer captured the pause menu baseline, the jobs panel and both active trip HUDs.
+
+## v0.42 garage styles
+
+`test_v42_garage_styles.gd` uses the actual garage buttons, verifies the changed material and number plates in the 3D viewport before applying, checks that the driving vehicle and colliders keep their expected dimensions, verifies separate saved choices for two vehicles, and clears each cosmetic independently through the normal controls. It reopens the NCR scene after saving both variants and after reverting. `tools/preview_v42_garage.gd` reproduces factory, ivory/matte and charcoal/gloss showroom renders.

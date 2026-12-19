@@ -4,6 +4,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Featured=preload("res://scripts/featured_gurugram.gd")
 const RouteMap = preload("res://scripts/atlas_route_map.gd")
 const Jobs=preload("res://scripts/ncr_jobs.gd")
+const GarageStyles=preload("res://scripts/vehicle_style.gd")
 const GarageView = preload("res://scripts/menu.gd")
 var game: Node3D
 var panel_open := false
@@ -18,6 +19,7 @@ var results: VBoxContainer
 var font: Font = ThemeDB.fallback_font
 var selected := 0
 var paint := 0
+var cosmetic_preview:=Vector2i.ZERO
 var wheel_finger := -100
 var wheel_last := 0.0
 var analog_steer := 0.0
@@ -613,26 +615,33 @@ func set_map_pin(map_view: RouteMap) -> void:
 func open_garage() -> void:
 	selected=game.car.model
 	paint=game.car.paint_index
+	cosmetic_preview=game.styles.for_vehicle(selected)
 	show_garage()
 
 func show_garage() -> void:
 	begin_panel("Garage")
 	var row:=HBoxContainer.new()
 	body.add_child(row)
-	add_button(row,"<",func():
+	var previous:=add_button(row,"<",func():
 		selected=posmod(selected-1,Catalog.NAMES.size())
-		show_garage()).size_flags_horizontal=Control.SIZE_SHRINK_END
+		cosmetic_preview=game.styles.for_vehicle(selected)
+		show_garage())
+	previous.size_flags_horizontal=Control.SIZE_SHRINK_END
+	previous.custom_minimum_size.x=54.0
 	var title:=make_label("%s     %02d / %02d"%[Catalog.NAMES[selected],selected+1,Catalog.NAMES.size()],27)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(title)
-	add_button(row,">",func():
+	var next:=add_button(row,">",func():
 		selected=posmod(selected+1,Catalog.NAMES.size())
-		show_garage()).size_flags_horizontal=Control.SIZE_SHRINK_END
+		cosmetic_preview=game.styles.for_vehicle(selected)
+		show_garage())
+	next.size_flags_horizontal=Control.SIZE_SHRINK_END
+	next.custom_minimum_size.x=54.0
 	var preview:=GarageView.new()
 	preview.selected=selected
 	preview.paint=paint
-	preview.garage_preview(body)
+	preview.garage_preview(body,cosmetic_preview,232.0,game.quality==0)
 	preview.free()
 	var colors:=HBoxContainer.new()
 	body.add_child(colors)
@@ -646,9 +655,21 @@ func show_garage() -> void:
 		swatch.set_border_width_all(3 if paint==i else 1)
 		swatch.border_color=Color.WHITE
 		btn.add_theme_stylebox_override("normal",swatch)
+	var cosmetics:=HBoxContainer.new()
+	cosmetics.add_theme_constant_override("separation",10)
+	body.add_child(cosmetics)
+	add_button(cosmetics,"Finish · "+GarageStyles.FINISHES[cosmetic_preview.x],func():
+		cosmetic_preview.x=(cosmetic_preview.x+1)%GarageStyles.FINISHES.size()
+		show_garage())
+	add_button(cosmetics,"Plate · "+GarageStyles.PLATES[cosmetic_preview.y],func():
+		cosmetic_preview.y=(cosmetic_preview.y+1)%GarageStyles.PLATES.size()
+		show_garage())
+	add_button(cosmetics,"RESET COSMETICS",func():
+		cosmetic_preview=Vector2i.ZERO
+		show_garage())
 	body.add_child(make_label("Top speed   %d km/h   •   No purchase required"%int(Catalog.TOPS[selected]),20))
 	add_button(body,"DRIVE >",func():
-		game.choose_vehicle(selected,paint)
+		game.choose_vehicle(selected,paint,cosmetic_preview)
 		close_panel())
 
 func open_pause() -> void:

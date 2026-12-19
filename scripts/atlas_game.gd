@@ -3,6 +3,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Jobs=preload("res://scripts/ncr_jobs.gd")
 const Featured=preload("res://scripts/featured_gurugram.gd")
 var jobs:=Jobs.new()
+var styles:=preload("res://scripts/vehicle_style.gd").new()
 const Atlas = preload("res://scripts/atlas_data.gd")
 const World = preload("res://scripts/atlas_world.gd")
 const Driver = preload("res://scripts/driver.gd")
@@ -129,11 +130,14 @@ func _ready() -> void:
 		add_child(world)
 		var cfg:=ConfigFile.new()
 		var saved:=cfg.load(PROFILE)==OK and not "--atlas-preview" in OS.get_cmdline_user_args() and not "--graphics-preview" in OS.get_cmdline_user_args()
-		if saved:quality=posmod(int(cfg.get_value("drive","quality",1)),3)
+		if saved:
+			quality=posmod(int(cfg.get_value("drive","quality",1)),3)
+			styles.restore_from(cfg)
 		car = Driver.new()
 		car.smooth_exterior=quality==0
 		car.model=int(cfg.get_value("drive","model",19)) if saved else 2
 		car.paint_index=int(cfg.get_value("drive","paint",2)) if saved else 0
+		car.cosmetic_style=styles.for_vehicle(car.model)
 		car.world_limit = 20000.0
 		car.road_support = atlas.grades.sample
 		car.stream_speed_limit=world.resident_speed_limit
@@ -715,10 +719,12 @@ func reset_to_road() -> void:
 	pedestrians.reset_nearby()
 	update_camera(1.0)
 
-func choose_vehicle(index: int,paint: int) -> void:
-	car.select_vehicle(index,paint)
+func choose_vehicle(index: int,paint: int,style: Variant=null) -> void:
+	if style is Vector2i:styles.apply(index,style)
+	car.select_vehicle(index,paint,styles.for_vehicle(index))
 	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	update_camera(1.0)
+	if style is Vector2i:save_profile()
 
 func toggle_quality() -> void:
 	quality=(quality+1)%3
@@ -826,6 +832,7 @@ func save_profile() -> void:
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
 	cfg.set_value("drive","name",dest_name)
 	jobs.save_to(cfg)
+	styles.save_to(cfg)
 	var status:=ProfileStorage.replace_text(PROFILE,cfg.encode_to_text())
 	if status!=OK:push_warning("Could not save NCR profile: "+error_string(status))
 

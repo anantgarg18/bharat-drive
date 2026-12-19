@@ -12,6 +12,7 @@ var collision_node: CollisionShape3D
 var model := 0
 var smooth_exterior := false
 var paint_index := 0
+var cosmetic_style:=Vector2i.ZERO
 var last_impact := 0.0
 var drive_grip := 1.0
 var fuel_available := true
@@ -73,7 +74,7 @@ func _ready() -> void:
 	add_child(shell)
 	headlight_mount=Node3D.new()
 	add_child(headlight_mount)
-	select_vehicle(model,paint_index)
+	select_vehicle(model,paint_index,cosmetic_style)
 	engine_audio = AudioStreamPlayer.new()
 	engine_audio.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(engine_audio)
@@ -91,9 +92,10 @@ func _ready() -> void:
 	horn_audio.volume_db = -10.0
 	add_child(horn_audio)
 
-func select_vehicle(index: int, paint: int) -> void:
+func select_vehicle(index: int, paint: int,style: Vector2i=Vector2i.ZERO) -> void:
 	model = clampi(index,0,Catalog.NAMES.size()-1)
 	paint_index = clampi(paint,0,Catalog.PAINTS.size()-1)
+	cosmetic_style=style
 	rebuild_shell()
 	var interior_active:=is_instance_valid(cabin) and cabin.visible
 	if is_instance_valid(cabin):
@@ -149,6 +151,7 @@ func rebuild_shell() -> void:
 		shell.remove_child(child)
 		child.queue_free()
 	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (smooth_exterior and Art.has_smooth_variant(model)))
+	Art.apply_cosmetics(shell,model,cosmetic_style)
 	build_signal_lamps()
 
 func set_driving_experience(unlimited: bool, limit: int, assist: bool=true) -> void:

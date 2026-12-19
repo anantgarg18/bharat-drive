@@ -110,3 +110,9 @@
 - Add a timed New Colony to Sector 4 passenger shuttle and an impact-sensitive Sector 7 Extension Road to New Colony cargo run.
 - Use existing road-level routing for both legs and require a short stop on the correct level for pickup and drop-off.
 - Save active legs, the timer or cargo condition, and per-job completion counts. Both jobs can be restarted from the new NCR Driving Jobs panel.
+
+## v0.42 NCR garage customisation
+
+- Preview and apply factory, matte or gloss body finishes and stock, ivory or charcoal number plates. Save choices for each vehicle independently.
+- Apply a finish to local materials on the painted panels. Keep the existing vehicle proportions, colliders, wheels and renderer presets.
+- Open one static showroom frame per preview change, with wider vehicle navigation buttons and separate cosmetic reset.

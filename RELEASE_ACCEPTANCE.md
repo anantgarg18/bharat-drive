@@ -61,3 +61,7 @@ Five destinations were checked against the local OSM extract. Confirmed discrepa
 ## v0.41 acceptance
 
 The two different offline job types passed start, failure, restart, completion and profile reload through the regular NCR game scene and menus. The shuttle fails on elapsed ride time. Cargo fails when collisions reduce its condition to zero. A moving car and a car on the wrong elevation cannot complete a pickup. Each completed job is counted once. Actual desktop Compatibility captures show the jobs menu and each active trip. Android export and handset acceptance are tracked separately.
+
+## v0.42 acceptance
+
+The NCR garage previews two new cosmetic categories. Each can be applied and reverted independently. The Executive Sedan and Ridge Pickup were saved with different finishes and plates, loaded after scene restart, and reverted without affecting the other vehicle. Genuine desktop showroom renders at 16:9 and 20:9 showed the changed plates and body finishes. Android packaging and handset use remain separate evidence.

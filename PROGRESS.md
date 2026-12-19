@@ -222,3 +222,7 @@ Audited DLF Cyber City, Sector 4, Sector 7, New Colony and Malviya Nagar using t
 ## development-v41
 
 Two distinct NCR jobs are implemented and pass the targeted gameplay and persistence regression. In NCR, open Driving Jobs from Find Place or the pause menu. Use `tools/preview_v41_jobs.gd` to replay the menu and both active-trip views. Await exact Android integration before tagging v0.41. Continue v0.42's two previewable, per-vehicle cosmetics in a separate branch. v0.39 handset performance acceptance remains pending.
+
+## development-v42
+
+The NCR garage supports independently previewed, applied and reverted body finishes and number plates, saved per vehicle. The targeted garage checks and 16:9 and 20:9 renders passed locally. Replay `tools/preview_v42_garage.gd`. Keep the candidate tag tied to the verified dual APK checkpoint. The next finite milestone is v0.43's day/night monsoon scenario, with no new Smooth lights or streaming residency changes. The unresolved v0.39 handset performance gate remains independent.

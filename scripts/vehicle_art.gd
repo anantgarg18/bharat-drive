@@ -27,6 +27,61 @@ static func mat(color: Color, roughness: float, metal: float = 0.0, glow: float 
 		m.emission_energy_multiplier = glow
 	return m
 
+static func paint_mat(color: Color,roughness: float,metal: float) -> StandardMaterial3D:
+	var material:=mat(color,roughness,metal)
+	material.set_meta("garage_paint",true)
+	return material
+
+static func apply_cosmetics(vehicle: Node3D,index: int,style: Vector2i) -> void:
+	if style.x>0:refinish(vehicle,style.x,{})
+	if style.y>0:mount_plates(vehicle,index,style.y)
+
+static func refinish(node: Node3D,finish: int,materials: Dictionary) -> void:
+	if node is MeshInstance3D and node.mesh!=null:
+		if node.material_override!=null and node.material_override.has_meta("garage_paint"):
+			node.material_override=finish_override(node.material_override,finish,materials)
+		elif node.material_override==null:
+			for i in range(node.mesh.get_surface_count()):
+				var source:=node.get_active_material(i) as StandardMaterial3D
+				if source!=null and source.has_meta("garage_paint"):
+					node.set_surface_override_material(i,finish_override(source,finish,materials))
+	for child in node.get_children():
+		if child is Node3D:refinish(child,finish,materials)
+
+static func finish_override(source: StandardMaterial3D,finish: int,materials: Dictionary) -> StandardMaterial3D:
+	if materials.has(source):return materials[source]
+	var replacement:=source.duplicate() as StandardMaterial3D
+	replacement.roughness=0.76 if finish==1 else 0.17
+	replacement.metallic=0.08 if finish==1 else 0.46
+	replacement.clearcoat_enabled=false
+	materials[source]=replacement
+	return replacement
+
+static func mount_plates(vehicle: Node3D,index: int,style: int) -> void:
+	var dimensions:=Catalog.SIZES[index]
+	var plates:=Node3D.new()
+	plates.name="CustomPlates"
+	vehicle.add_child(plates)
+	var ivory:=style==1
+	var paint:=mat(Color("efe6c9") if ivory else Color("242a31"),0.70)
+	var ink:=Color("293139") if ivory else Color("f1e9d8")
+	var width:=clampf(dimensions.x*0.26,0.25,0.55)
+	for direction in [1.0,-1.0]:
+		if index==9 and direction<0.0:continue
+		var face:=Node3D.new()
+		face.position=Vector3(0,clampf(dimensions.y*0.27,0.30,0.67),direction*(dimensions.z*0.5+0.055))
+		face.rotation.y=PI if direction<0.0 else 0.0
+		plates.add_child(face)
+		box(face,Vector3.ZERO,Vector3(width,0.128,0.023),paint)
+		var registration:=Label3D.new()
+		registration.text="BD %03d"%(index+1)
+		registration.font_size=40
+		registration.pixel_size=width/180.0
+		registration.outline_size=0
+		registration.modulate=ink
+		registration.position.z=0.013
+		face.add_child(registration)
+
 static func box(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -106,7 +161,7 @@ static func disk(parent: Node3D, r: float, width: float, material: Material, x: 
 	parent.add_child(node)
 
 static func build(parent: Node3D, paint: Color) -> Array[Node3D]:
-	var body := mat(paint,0.24,0.58)
+	var body := paint_mat(paint,0.24,0.58)
 	var glass := mat(Color("263b4b"),0.13,0.38)
 	var trim := mat(Color("171b20"),0.65)
 	var rim := mat(Color("adb5be"),0.25,0.78)
@@ -177,7 +232,7 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 		if not imported.is_empty():return imported
 	if index>=10 and not CITY_SHELLS.has(index):
 		return sculpted_car(parent,index,paint,high_detail)
-	var body := mat(paint,0.30,0.35)
+	var body := paint_mat(paint,0.30,0.35)
 	var glass := mat(Color("284653"),0.20,0.22)
 	var trim := mat(Color("222930"),0.72)
 	var rim := mat(Color("b3b9be"),0.28,0.6)
@@ -458,7 +513,7 @@ static func ridge_pickup(parent: Node3D,body: Material,glass: Material,trim: Mat
 	finish_utility_body(parent,details,"RidgePickupBody",[body,glass,trim,metal,lamp,tail])
 
 static func city_auto(parent: Node3D,paint: Color,high_detail: bool) -> Array[Node3D]:
-	var lower:=mat(paint.lerp(Color("247149"),0.65),0.48,0.10)
+	var lower:=paint_mat(paint.lerp(Color("247149"),0.65),0.48,0.10)
 	var roof:=mat(Color("e0ad32"),0.88)
 	var rubber:=mat(Color("202423"),0.88)
 	var glass:=mat(Color("41626d"),0.22,0.24)
@@ -508,7 +563,7 @@ static func finish_utility_body(parent: Node3D,details: Node3D,label: String,mat
 static func motorcycle(parent: Node3D,paint: Color) -> Array[Node3D]:
 	var black := mat(Color("171d22"),0.76)
 	var metal := mat(Color("aab3ba"),0.27,0.70)
-	var body := mat(paint,0.23,0.42)
+	var body := paint_mat(paint,0.23,0.42)
 	var lamp := mat(Color("e0f0ff"),0.25,0.0,1.0)
 	var red := mat(Color("df3148"),0.26,0.0,1.0)
 	var wheels: Array[Node3D] = []
@@ -571,7 +626,7 @@ static func sculpted_car(parent: Node3D,index: int,paint: Color,high_detail: boo
 	var belt := h*(0.56 if sport else (0.59 if utility else 0.64))
 	var rfront: float = [0.48,0.46,0.56,0.51,0.76,0.62,0.38,0.43,0.37,0.30,0.32,0.40,0.43,0.49][kind]
 	var rrear: float = [0.82,0.76,0.73,0.65,0.89,0.85,0.57,0.62,0.65,0.47,0.53,0.56,0.82,0.62][kind]
-	var body := mat(paint,0.24 if sport or luxury else 0.33,0.52 if sport else 0.30)
+	var body := paint_mat(paint,0.24 if sport or luxury else 0.33,0.52 if sport else 0.30)
 	var glass := mat(Color("263e4c"),0.15,0.24)
 	var black := mat(Color("151a20"),0.70)
 	var metal := mat(Color("aab4bb"),0.22,0.73)
@@ -671,7 +726,7 @@ static func adapt_meshes(node: Node3D,paint: Color) -> void:
 				node.set_surface_override_material(i,glass)
 			elif is_paint and not name_lower.contains("interior"):
 				# Replace noisy baked normal/metal maps on painted panels, retain original geometry.
-				var finish:=mat(paint,0.32,0.22)
+				var finish:=paint_mat(paint,0.32,0.22)
 				finish.clearcoat_enabled=false
 				finish.metallic_specular=0.37
 				node.set_surface_override_material(i,finish)
@@ -775,6 +830,7 @@ static func repaint_collect(node: Node3D,paint: Color) -> void:
 			if n.contains("paint") or n.contains("body") or n.contains("coachwork"):
 				var m:=source.duplicate() as StandardMaterial3D
 				m.albedo_color=paint
+				m.set_meta("garage_paint",true)
 				m.metallic=0.35
 				m.roughness=0.26
 				m.clearcoat_enabled=true
@@ -950,6 +1006,7 @@ static func repaint_daily(node: Node3D,paint: Color) -> void:
 			if tag.contains("paint") or tag.contains("body") or tag.contains("hood") or tag.contains("bonnet") or tag.contains("fender") or tag.contains("door") or tag.contains("bumper") or tag.contains("roof") or tag.contains("trunk"):
 				var m:=source.duplicate() as StandardMaterial3D
 				m.albedo_color=paint
+				m.set_meta("garage_paint",true)
 				m.metallic=0.30
 				m.roughness=0.28
 				m.clearcoat_enabled=true

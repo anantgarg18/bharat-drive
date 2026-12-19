@@ -265,9 +265,9 @@ func refresh_status() -> void:
 	if is_instance_valid(status) and career != null:
 		status.text = (("FREE DRIVE  •  UNLIMITED" if career.unlimited_drive else "FREE DRIVE  •  REALISTIC") if career.sandbox else "CAREER  •  Rs %d"%career.cash)+"    |    Fuel %d%%    |    Condition %d%%"%[int(career.fuel),int(career.health)]
 
-func garage_preview(parent: Control) -> void:
+func garage_preview(parent: Control,style: Vector2i=Vector2i.ZERO,minimum_height: float=280.0,smooth: bool=false) -> void:
 	var container := SubViewportContainer.new()
-	container.custom_minimum_size = Vector2(0,280)
+	container.custom_minimum_size = Vector2(0,minimum_height)
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.stretch = true
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -308,7 +308,8 @@ func garage_preview(parent: Control) -> void:
 	root.add_child(pl)
 	var car := Node3D.new()
 	root.add_child(car)
-	Art.fleet(car,selected,Catalog.PAINTS[paint])
+	Art.fleet(car,selected,Catalog.PAINTS[paint],not (smooth and Art.has_smooth_variant(selected)))
+	Art.apply_cosmetics(car,selected,style)
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	cam.position = Vector3(dimensions.z*0.88,dimensions.y+dimensions.z*0.22,-dimensions.z*0.95)
