@@ -346,20 +346,7 @@ func _physics_process(delta: float) -> void:
 	pedestrians.tick(delta)
 	update_performance(delta)
 	if cursor<route.size():
-		var pos:=Vector2(car.position.x,car.position.z)
-		advance_route(pos)
-		if cursor>=route.size():screen.notice="Destination reached"
-		else:
-			reroute_elapsed+=delta
-			if reroute_elapsed>4.0:
-				reroute_elapsed=0.0
-				var previous:=route[maxi(0,cursor-1)]
-				if Geometry2D.get_closest_point_to_segment(pos,previous,route[cursor]).distance_to(pos)>60.0:
-					var new_path:=atlas.route(pos,route_target,car.position.y-0.05,route_target_height)
-					if not new_path.is_empty():
-						route=new_path
-						cursor=0
-						prepare_route()
+		update_route_progress(Vector2(car.position.x,car.position.z),delta)
 	nav_elapsed+=delta
 	if nav_elapsed>=0.25:
 		nav_elapsed=0.0
@@ -375,14 +362,57 @@ func _physics_process(delta: float) -> void:
 		hud_elapsed=0.0
 		screen.queue_redraw()
 
+func update_route_progress(pos: Vector2,delta: float) -> void:
+	if cursor>=route.size():return
+	advance_route(pos)
+	if cursor>=route.size():
+		screen.notice="Destination reached"
+		return
+	reroute_elapsed+=delta
+	if reroute_elapsed<=4.0:return
+	reroute_elapsed=0.0
+	if not off_route(pos):return
+	var new_path:=atlas.route(pos,route_target,car.position.y-0.05,route_target_height)
+	if new_path.is_empty():return
+	route=new_path
+	cursor=0
+	advance_route(pos)
+	prepare_route()
+	if cursor>=route.size():screen.notice="Destination reached"
+
+func route_height(point: Vector2) -> float:
+	return float(atlas.grades.heights.get(point,0.0))
+
+func off_route(pos: Vector2) -> bool:
+	var a:=route[maxi(0,cursor-1)]
+	var b:=route[cursor]
+	var nearest:=Geometry2D.get_closest_point_to_segment(pos,a,b) if a!=b else a
+	if nearest.distance_squared_to(pos)>60.0*60.0:return true
+	if not atlas.grades.contains_point(nearest):return false
+	var along:=a.distance_to(nearest)/maxf(0.01,a.distance_to(b))
+	var expected:=lerpf(route_height(a),route_height(b),along)
+	return absf(car.position.y-0.05-expected)>2.0
+
 func advance_route(pos: Vector2) -> void:
 	# Do not skip a succession of closely-spaced turns within a 25 m radius.
 	while cursor<route.size():
-		if atlas.grades.contains_point(route[cursor]) and absf(float(atlas.grades.heights.get(route[cursor],0.0))-(car.position.y-0.05))>2.0:
+		if absf(route_height(route[cursor])-(car.position.y-0.05))>2.0 and atlas.grades.contains_point(route[cursor]):
 			break
 		if pos.distance_to(route[cursor])<=7.0:
 			cursor+=1
 			continue
+		if cursor==0 and route.size()>1:
+			var start:=route[0]
+			var exit:=route[1]
+			var direction:=(exit-start).normalized()
+			var heading:=Vector2(-car.global_basis.z.x,-car.global_basis.z.z)
+			var along:=(pos-start).dot(direction)
+			var distance:=Geometry2D.get_closest_point_to_segment(pos,start,exit).distance_to(pos)
+			# The nearest routing node may be behind a car already driving
+			# along the first legal edge. Join it without requesting a U-turn.
+			if heading.dot(direction)>0.25 and along>0.0 and distance<8.0:
+				cursor=1
+				continue
 		if cursor>0 and cursor<route.size()-1:
 			var previous:=route[cursor-1]
 			var current:=route[cursor]
@@ -413,6 +443,7 @@ func set_destination(p: Array) -> void:
 		if is_finite(elevation):route_target_height=elevation
 	route = atlas.route(start,target,car.position.y-0.05,route_target_height)
 	cursor = 0
+	reroute_elapsed=0.0
 	prepare_route()
 	dest_name = "" if route.is_empty() else str(p[0])
 	screen.notice = "No connected road route in this extract" if route.is_empty() else "Route set: "+dest_name

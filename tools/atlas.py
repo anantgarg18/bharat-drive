@@ -9,6 +9,20 @@ BBOX="28.435,77.005,28.55,77.23"
 LOCAL=["28.517,77.19,28.541,77.222","28.446,77.009,28.476,77.045"]
 def xy(lat,lon):
     return [round((lon-ORIGIN[1])*111320*math.cos(math.radians(ORIGIN[0])),2),round((ORIGIN[0]-lat)*111320,2)]
+def polygon_center(vertices):
+    lat,lon=vertices[0]['lat'],vertices[0]['lon']
+    local=[(p['lon']-lon,p['lat']-lat) for p in vertices]
+    area=sum_x=sum_y=0.0
+    for (x,y),(u,v) in zip(local,local[1:]+local[:1]):
+        cross=x*v-u*y
+        area+=cross
+        sum_x+=(x+u)*cross
+        sum_y+=(y+v)*cross
+    if abs(area)<1e-14:
+        return {'lat':sum(p['lat'] for p in vertices)/len(vertices),
+                'lon':sum(p['lon'] for p in vertices)/len(vertices)}
+    return {'lat':lat+sum_y/(3.0*area),'lon':lon+sum_x/(3.0*area)}
+
 def fetch(query):
     err=None
     for base in ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']:
@@ -41,7 +55,8 @@ def from_pbf(path):
         def way(self,w):
             t=dict(w.tags);isroad=t.get("highway") in highway;isbld=bool(t.get("building"));ispo=bool(poi(t));island=t.get("leisure") in ("park","garden","pitch","recreation_ground") or t.get("natural") in ("wood","water","scrub","grassland") or t.get("landuse") in ("grass","forest","meadow","recreation_ground","cemetery") or t.get("amenity")=="parking"
             israil=t.get("railway") in ("subway","light_rail","rail") and t.get("tunnel") not in ("yes","building_passage") and (t.get("bridge") in ("yes","viaduct") or str(t.get("layer","0")).isdigit() and int(t.get("layer","0"))>0)
-            if not (isroad or isbld or ispo or island or israil):return
+            sector_seven=w.id==35344475 and t.get("landuse")=="residential" and t.get("name")=="Sector 7"
+            if not (isroad or isbld or ispo or island or israil or sector_seven):return
             pts=[];nid=[]
             for n in w.nodes:
                 if n.location.valid():
@@ -52,6 +67,9 @@ def from_pbf(path):
             if isroad:roads.append({"tags":t,"geometry":pts,"nodes":nid})
             if isbld and inside(lat,lon,(south,west,north,east)):buildings.append({"tags":t,"geometry":pts})
             if ispo:places.append({"tags":t,"center":{"lat":lat,"lon":lon}})
+            if sector_seven and len(pts)>=4 and nid[0]==nid[-1]:
+                places.append({"tags":{"name":"Sector 7 Centre, Gurugram","place":"neighbourhood"},
+                               "center":polygon_center(pts)})
             if island and len(pts)>=4 and nid[0]==nid[-1]:land.append({"tags":t,"geometry":pts})
             if israil:rail.append({"tags":t,"geometry":pts})
     Handler().apply_file(path,locations=True,idx="flex_mem")
@@ -138,10 +156,15 @@ def main():
     # Prefer named source features over approximate coordinate aliases.
     metro=[p for p in places if 'malviya nagar metro station gate' in p[0].casefold()]
     colony=[p for p in places if p[0].casefold()=='new colony' and p[3] in ('suburb','neighbourhood','quarter','locality')]
-    mp=metro[0][1:3] if metro else xy(28.5287,77.2033)
-    cp=colony[0][1:3] if colony else xy(28.455332,77.020601)
+    # Use Gate 1 consistently regardless of the source extract's record order.
+    preferred_gate=xy(28.529547,77.204431)
+    mp=min(metro,key=lambda p:math.dist(p[1:3],preferred_gate))[1:3] if metro else preferred_gate
+    cp=colony[0][1:3] if colony else xy(28.466257,77.014265)
     add_place('Malviya Nagar Metro Station, Delhi',mp,'Metro')
     add_place('New Colony, Gurugram',cp,'Neighbourhood')
+    # Cached source centroid, used only when the area outline is unavailable.
+    if not any(p[0]=='Sector 7 Centre, Gurugram' for p in places):
+        add_place('Sector 7 Centre, Gurugram',xy(28.464152235650797,77.01552040247209),'neighbourhood')
     for area in land:
         ring=[xy(g['lat'],g['lon']) for g in area['geometry'][:-1]]
         if len(ring)<3:continue

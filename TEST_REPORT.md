@@ -122,3 +122,9 @@ Build 86, source dda1309, passed all 22 regression groups and GitHub Actions run
 ## v0.39 performance regression
 
 `test_v39_performance_budgets.gd` verifies the Smooth Crown SUV triangle cap and animated front wheels, restoration of the detailed Balanced SUV, two quality changes without retained traffic rigs, bounded lane offsets with map-tile invalidation, and the telemetry median/stall math. The targeted regression and actual matched Compatibility render passed locally. Use the matched handset procedure in PERFORMANCE_REPORT.md before marking the version accepted.
+
+## v0.40 five-location source audit
+
+The offline BBBike NCR extract supplies DLF Cyber City locality node 2727388994, Sector 4 suburb node 2733423622, New Colony suburb node 2733423630 and Malviya Nagar Gate 1 node 5586450405. The existing Sector 7 starting landmark follows the mapped Extension Road ways 1426812084 and 1426812085. The mapped Sector 7 residential area is roughly 770 m east of that road, so the area centroid from way 35344475 now has its own searchable destination. The metro alias uses Gate 1 independent of record order. The New Colony fallback now uses the audited suburb coordinates. Regenerating the extract preserved all 107,575 nodes, 117,233 edges and 104,444 routable IDs.
+
+`test_v40_geographic_routes.gd` verifies ten directed routes, one missed-turn replan and one forward first-edge join at each of five destinations. Each route matches every directed graph edge. Its grade scenario detects the wrong road level even at the same map position. The desktop Compatibility render shows the new searchable Sector 7 Centre and a 1.1 km route from the existing extension-road departure. The v0.39 handset benchmark remains separate.

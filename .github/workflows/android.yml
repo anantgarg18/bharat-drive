@@ -195,6 +195,7 @@ jobs:
               "development-v36": ("0.36.0-rc.1", "org.bharatdrive.development", "Bharat Drive v0.36 RC"),
               "development-v37": ("0.37.0-rc.1", "org.bharatdrive.development.v37", "Bharat Drive v0.37 RC"),
               "development-v38": ("0.38.0-rc.1", "org.bharatdrive.development.v38", "Bharat Drive v0.38 RC"),
+              "development-v40": ("0.40.0-rc.1", "org.bharatdrive.development.v40", "Bharat Drive v0.40 RC"),
               "chatgpt-v35": (f"0.27-dev.{run}", "org.bharatdrive.candidate", "Bharat Drive Dev"),
           }
           if branch in releases:
@@ -367,6 +368,16 @@ jobs:
           test -s atlas-v39-smooth-crown.png
           grep -q 'CROWN SMOOTH RENDER' v39-smooth-preview.log
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v39-smooth-preview.log; then exit 1; fi
+      - name: Render the Sector 7 search and directed route
+        if: github.ref_name == 'development-v40'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export XDG_DATA_HOME="$RUNNER_TEMP/v40-navigation-preview"
+          timeout 90s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v40_navigation.gd 2>&1 | tee v40-navigation-preview.log
+          test -s atlas-v40-search.png && test -s atlas-v40-route.png
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v40-navigation-preview.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -438,6 +449,7 @@ jobs:
             v37-fleet-preview.log
             v38-junction-preview.log
             v39-smooth-preview.log
+            v40-navigation-preview.log
             sprint5-preview.log
             sprint6-preview.log
             realism-test.log

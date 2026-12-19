@@ -53,3 +53,7 @@ The two required mapped scenarios each ran for five simulated minutes without ov
 ## v0.39 progress
 
 Smooth vehicle geometry, traffic detail residency and lane-offset caching have automated gates. Matched desktop renders measure the scene primitive and draw reductions in PERFORMANCE_REPORT.md. The two 20-minute handset runs, 30 FPS median on the low-end handset, and p95 improvement across the device pair remain open. The v0.39 APK is a development checkpoint pending these finite requirements.
+
+## v0.40 acceptance
+
+Five destinations were checked against the local OSM extract. Confirmed discrepancies were corrected without modifying the graph. All 50 directed-route checks, five missed-turn replans and the grade-separation check passed on Godot 4.4.1. The Sector 7 search and route were visually inspected in actual desktop Compatibility renders. Android exports and handset acceptance are recorded separately.

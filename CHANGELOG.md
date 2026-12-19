@@ -98,3 +98,9 @@
 - Smooth loads lower-cost player vehicle meshes, including the Crown SUV, and keeps traffic on lightweight proxies. Balanced and High retain the detailed variants.
 - Cache repeated lane-offset queries per streamed neighbourhood and reuse the same lane geometry and directions.
 - Add median FPS, longest continuous stall, maximum frame time and device metadata to the optional performance report.
+
+## v0.40 NCR geography and navigation
+
+- Add an independently searchable Sector 7 Centre destination from the mapped residential area while preserving the featured Sector 7 Extension Road start.
+- Route the Malviya Nagar station alias consistently to mapped Gate 1 and correct the no-extract New Colony fallback.
+- Join the correct first edge when the driver starts beyond its first waypoint, and replan when the car takes the wrong elevation at a stacked junction.
