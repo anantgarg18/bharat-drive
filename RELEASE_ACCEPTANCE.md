@@ -57,3 +57,12 @@ Smooth vehicle geometry, traffic detail residency and lane-offset caching have a
 ## v0.40 acceptance
 
 Five destinations were checked against the local OSM extract. Confirmed discrepancies were corrected without modifying the graph. All 50 directed-route checks, five missed-turn replans and the grade-separation check passed on Godot 4.4.1. The Sector 7 search and route were visually inspected in actual desktop Compatibility renders. Android exports and handset acceptance are recorded separately.
+
+### v0.40-rc.1 signed checkpoint
+
+Build 93 packages `5a8868f`, tagged `v0.40-rc.1`. All 27 CI validation groups and the matched search and route render passed. Both arm64 APKs report version `0.40.0-rc.1` (1093) and verified v1/v2/v3 signatures. Archive retention ends on 19 March 2027 at 18:52 UTC. Handset acceptance remains pending.
+
+- [Compatibility APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50526206405/artifacts/17325660668)
+- [Vulkan Mobile APK archive](https://github.com/anantgarg18/bharat-drive/actions/runs/50526206405/artifacts/17325815754)
+- [Rendered gameplay](https://github.com/anantgarg18/bharat-drive/actions/runs/50526206405/artifacts/17325296635)
+- [Validation and Android packaging logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50526206405/artifacts/17325113556)
