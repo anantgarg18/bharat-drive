@@ -57,3 +57,7 @@ Smooth vehicle geometry, traffic detail residency and lane-offset caching have a
 ## v0.40 acceptance
 
 Five destinations were checked against the local OSM extract. Confirmed discrepancies were corrected without modifying the graph. All 50 directed-route checks, five missed-turn replans and the grade-separation check passed on Godot 4.4.1. The Sector 7 search and route were visually inspected in actual desktop Compatibility renders. Android exports and handset acceptance are recorded separately.
+
+## v0.41 acceptance
+
+The two different offline job types passed start, failure, restart, completion and profile reload through the regular NCR game scene and menus. The shuttle fails on elapsed ride time. Cargo fails when collisions reduce its condition to zero. A moving car and a car on the wrong elevation cannot complete a pickup. Each completed job is counted once. Actual desktop Compatibility captures show the jobs menu and each active trip. Android export and handset acceptance are tracked separately.

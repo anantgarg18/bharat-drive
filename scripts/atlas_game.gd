@@ -1,5 +1,8 @@
 extends Node3D
 const ProfileStorage = preload("res://scripts/profile_storage.gd")
+const Jobs=preload("res://scripts/ncr_jobs.gd")
+const Featured=preload("res://scripts/featured_gurugram.gd")
+var jobs:=Jobs.new()
 const Atlas = preload("res://scripts/atlas_data.gd")
 const World = preload("res://scripts/atlas_world.gd")
 const Driver = preload("res://scripts/driver.gd")
@@ -187,6 +190,7 @@ func _ready() -> void:
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
 			car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
+			jobs.restore_from(cfg)
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
 				route_target_height=clampf(float(cfg.get_value("drive","destination_height",0.0)),-6.0,6.0)
@@ -347,6 +351,8 @@ func _physics_process(delta: float) -> void:
 	update_performance(delta)
 	if cursor<route.size():
 		update_route_progress(Vector2(car.position.x,car.position.z),delta)
+	if jobs.active():
+		update_job(delta)
 	nav_elapsed+=delta
 	if nav_elapsed>=0.25:
 		nav_elapsed=0.0
@@ -449,6 +455,66 @@ func set_destination(p: Array) -> void:
 	screen.notice = "No connected road route in this extract" if route.is_empty() else "Route set: "+dest_name
 	if route.is_empty():screen.close_panel()
 	else:screen.open_route_map()
+
+func begin_job(index: int) -> bool:
+	if index<0 or index>=Jobs.JOBS.size() or not loaded:return false
+	var definition: Array=Jobs.JOBS[index]
+	var pickup:=featured_spawn(Featured.PLACES[definition[2]])
+	var dropoff:=featured_spawn(Featured.PLACES[definition[3]])
+	if pickup.is_empty() or dropoff.is_empty():
+		screen.notice="No usable road for this job"
+		return false
+	var start:=Vector2(car.position.x,car.position.z)
+	var origin: Vector2=pickup["position"]
+	var destination: Vector2=dropoff["position"]
+	var inbound:=atlas.route(start,origin,car.position.y-0.05,0.0)
+	var outbound:=atlas.route(origin,destination)
+	if inbound.is_empty() or outbound.size()<2:
+		screen.notice="No connected road for this job"
+		return false
+	var distance:=0.0
+	for i in range(1,outbound.size()):distance+=outbound[i-1].distance_to(outbound[i])
+	jobs.start(index,origin,destination,clampf(distance/8.0+65.0,120.0,900.0))
+	set_job_route(inbound)
+	screen.close_panel()
+	save_profile()
+	return true
+
+func set_job_route(path: PackedVector2Array) -> void:
+	route_target=jobs.arrival_point()
+	route_target_height=0.0
+	route=path
+	cursor=0
+	reroute_elapsed=0.0
+	dest_name=jobs.arrival_label()
+	prepare_route()
+
+func route_job_waypoint() -> void:
+	var position:=Vector2(car.position.x,car.position.z)
+	var path:=atlas.route(position,jobs.arrival_point(),car.position.y-0.05,0.0)
+	if not path.is_empty():set_job_route(path)
+
+func update_job(delta: float) -> void:
+	if not jobs.update(car.global_position,car.speed,car.last_impact,delta):return
+	if jobs.active():
+		route_job_waypoint()
+	else:
+		remove_job_route()
+		screen.notice=jobs.status()
+	save_profile()
+
+func end_job() -> void:
+	remove_job_route()
+	jobs.cancel()
+	screen.notice="Job cancelled"
+	save_profile()
+
+func remove_job_route() -> void:
+	if dest_name!=jobs.arrival_label():return
+	route.clear()
+	cursor=0
+	dest_name=""
+	prepare_route()
 
 func prepare_route() -> void:
 	route_revision+=1
@@ -626,6 +692,7 @@ func spawn_place(p: Array) -> void:
 		screen.notice="No road available on that level"
 		screen.close_panel()
 		return
+	if jobs.active():end_job()
 	car.teleport(spawn["position"],float(spawn["yaw"]),float(spawn.get("height",0.0)))
 	world.update_around(car.position,true)
 	traffic.reset_nearby()
@@ -758,6 +825,7 @@ func save_profile() -> void:
 	cfg.set_value("drive","destination_height",route_target_height)
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
 	cfg.set_value("drive","name",dest_name)
+	jobs.save_to(cfg)
 	var status:=ProfileStorage.replace_text(PROFILE,cfg.encode_to_text())
 	if status!=OK:push_warning("Could not save NCR profile: "+error_string(status))
 

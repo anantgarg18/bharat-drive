@@ -104,3 +104,9 @@
 - Add an independently searchable Sector 7 Centre destination from the mapped residential area while preserving the featured Sector 7 Extension Road start.
 - Route the Malviya Nagar station alias consistently to mapped Gate 1 and correct the no-extract New Colony fallback.
 - Join the correct first edge when the driver starts beyond its first waypoint, and replan when the car takes the wrong elevation at a stacked junction.
+
+## v0.41 offline NCR jobs
+
+- Add a timed New Colony to Sector 4 passenger shuttle and an impact-sensitive Sector 7 Extension Road to New Colony cargo run.
+- Use existing road-level routing for both legs and require a short stop on the correct level for pickup and drop-off.
+- Save active legs, the timer or cargo condition, and per-job completion counts. Both jobs can be restarted from the new NCR Driving Jobs panel.

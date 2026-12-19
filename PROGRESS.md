@@ -218,3 +218,7 @@ Smooth now selects the lightweight vehicle variants and keeps only traffic proxi
 ## development-v40
 
 Audited DLF Cyber City, Sector 4, Sector 7, New Colony and Malviya Nagar using the local BBBike PBF extract. The authored Sector 7 Centre search result and the forward-edge and grade-aware replan fixes pass the 50-route and five-replan test. Replay `tools/preview_v40_navigation.gd` for the exact search and map view. Use `ATLAS_PBF=/path/to/NewDelhi.osm.pbf python3 tools/atlas.py` to regenerate the offline data. Follow the finite v0.41 scope with two distinct, saved NCR jobs. The v0.39 20-minute device runs remain open even while v0.40 and later versions advance.
+
+## development-v41
+
+Two distinct NCR jobs are implemented and pass the targeted gameplay and persistence regression. In NCR, open Driving Jobs from Find Place or the pause menu. Use `tools/preview_v41_jobs.gd` to replay the menu and both active-trip views. Await exact Android integration before tagging v0.41. Continue v0.42's two previewable, per-vehicle cosmetics in a separate branch. v0.39 handset performance acceptance remains pending.

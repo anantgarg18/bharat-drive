@@ -3,6 +3,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Featured=preload("res://scripts/featured_gurugram.gd")
 const RouteMap = preload("res://scripts/atlas_route_map.gd")
+const Jobs=preload("res://scripts/ncr_jobs.gd")
 const GarageView = preload("res://scripts/menu.gd")
 var game: Node3D
 var panel_open := false
@@ -323,8 +324,11 @@ func _draw() -> void:
 			card(Rect2(size.x*0.5-160,76,320,34),bg)
 			center_text(Vector2(size.x*0.5,93),game.maneuver_text,19,Color.WHITE)
 	# Small feedback line, not a full dashboard.
+	if game.jobs.active():
+		card(Rect2(size.x*0.5-176,116,352,30),bg)
+		center_text(Vector2(size.x*0.5,131),game.jobs.status(),15,Color.WHITE)
 	if game.benchmark_active:
-		center_text(Vector2(size.x*0.5,124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
+		center_text(Vector2(size.x*0.5,155 if game.jobs.active() else 124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
 	if notice!="" and game.dest_name=="":
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
 
@@ -511,6 +515,7 @@ func open_search() -> void:
 	var row:=HBoxContainer.new()
 	body.add_child(row)
 	add_button(row,"Malviya Nagar Metro",func():quick_search("Malviya Nagar Metro"))
+	add_button(row,"DRIVING JOBS",open_jobs)
 	add_button(row,"DRIVING SETTINGS",open_settings)
 	var scroll:=ScrollContainer.new()
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -658,11 +663,37 @@ func open_pause() -> void:
 	add_button(row,"RESUME DRIVE",close_panel)
 	add_button(row,"GARAGE",open_garage)
 	add_button(row,"FIND PLACE",open_search)
+	add_button(row,"DRIVING JOBS",open_jobs)
 	add_button(row,"SETTINGS",open_settings)
 	add_button(body,"RETURN TO MAIN MENU",game.leave)
 	var bottom:=Control.new()
 	bottom.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(bottom)
+
+func open_jobs() -> void:
+	begin_panel("NCR driving jobs")
+	var job_warning:=make_label("",16)
+	if game.jobs.stage!=Jobs.Stage.IDLE:
+		body.add_child(make_label(game.jobs.status(),20))
+	if game.jobs.active():
+		var actions:=HBoxContainer.new()
+		actions.add_theme_constant_override("separation",10)
+		body.add_child(actions)
+		add_button(actions,"TRACK CURRENT JOB",func():
+			game.route_job_waypoint()
+			close_panel())
+		add_button(actions,"CANCEL JOB",func():
+			game.end_job()
+			open_jobs())
+	for index in range(Jobs.JOBS.size()):
+		var details: Array=Jobs.JOBS[index]
+		body.add_child(make_label(details[0],23))
+		body.add_child(make_label(details[1],16))
+		var previous: bool=game.jobs.type==index and game.jobs.stage!=Jobs.Stage.IDLE
+		var action:="RESTART" if previous else "START"
+		add_button(body,"%s  ·  %d completed"%[action,game.jobs.completed[index]],func():
+			if not game.begin_job(index):job_warning.text=notice)
+	body.add_child(job_warning)
 
 func open_settings() -> void:
 	begin_panel("Driving settings")
