@@ -1,5 +1,7 @@
 extends Control
+const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const Featured=preload("res://scripts/featured_gurugram.gd")
 const RouteMap = preload("res://scripts/atlas_route_map.gd")
 const GarageView = preload("res://scripts/menu.gd")
 var game: Node3D
@@ -26,8 +28,18 @@ var minimap: RouteMap
 var active_route_map: RouteMap
 var map_heading_up:=false
 var large_controls:=true
+const CONTROL_OPACITY: Array[float] = [1.0,0.75,0.55]
+const CONTROL_SCALE: Array[float] = [1.0,0.85,0.72]
+var control_sizes:=Vector3i.ZERO
+var wheel_opacity := 0
+var accelerator_opacity := 0
+var brake_opacity := 0
+var card_styles: Dictionary = {}
+var pedal_styles: Dictionary = {}
 var fps_elapsed:=0.0
 var cached_fps:=30
+var show_diagnostics:=false
+var diagnostic_traffic:=0
 const PREFS := "user://atlas_controls.cfg"
 
 func _ready() -> void:
@@ -46,37 +58,50 @@ func layout() -> void:
 	var h := size.y
 	var w := size.x
 	buttons = {"wheel":Rect2(25,h-226,204,204),"left":Rect2(24,h-136,94,108),"right":Rect2(130,h-136,94,108),"gas":Rect2(w-112,h-181,84,153),"brake":Rect2(w-226,h-139,96,111),"search":Rect2(24,18,210,42),"garage":Rect2(w-122,18,44,44),"menu":Rect2(w-66,18,44,44),"camera":Rect2(w-66,76,44,44),"reset":Rect2(w-66,132,44,44),"photo":Rect2(w-122,76,44,44),"map":Rect2(24,70,154,154),"gearup":Rect2(w-112,h-239,84,46),"geardown":Rect2(w-226,h-193,96,43),"horn":Rect2(26,h-282,48,44),"lights":Rect2(84,h-282,48,44),"signalleft":Rect2(26,h-335,48,44),"signalright":Rect2(142,h-335,48,44),"hazard":Rect2(84,h-335,48,44),"parking":Rect2(w-66,h-294,44,42),"handbrake":Rect2(w-120,h-294,44,42),"direction":Rect2(w-112,h-239,84,46)}
-	# Enlarged touch targets without overlapping gear, pedal or steering regions.
-	if large_controls:
-		buttons["wheel"]=Rect2(20,h-254,232,232)
-		buttons["left"]=Rect2(20,h-160,112,138)
-		buttons["right"]=Rect2(144,h-160,112,138)
-		buttons["gas"]=Rect2(w-142,h-222,120,200)
-		buttons["brake"]=Rect2(w-296,h-184,140,162)
-		buttons["gearup"]=Rect2(w-142,h-294,120,60)
-		buttons["geardown"]=Rect2(w-296,h-252,140,56)
-		buttons["direction"]=Rect2(w-142,h-294,120,60)
-		buttons["parking"]=Rect2(w-82,h-358,60,54)
-		buttons["handbrake"]=Rect2(w-150,h-358,60,54)
-		buttons["horn"]=Rect2(20,h-318,60,52)
-		buttons["lights"]=Rect2(92,h-318,60,52)
-		buttons["signalleft"]=Rect2(20,h-378,60,50)
-		buttons["hazard"]=Rect2(92,h-378,60,50)
-		buttons["signalright"]=Rect2(164,h-378,60,50)
+	var driving := preload("res://scripts/touch_layout.gd").driving(size,large_controls)
+	buttons.merge(driving,true)
+	var gas: Rect2=buttons["gas"]
+	var brake: Rect2=buttons["brake"]
+	var wheel: Rect2=buttons["wheel"]
+	var gear_row:=gas.position.y-64.0
+	buttons["gearup"]=Rect2(gas.position.x,gear_row,gas.size.x,54)
+	buttons["geardown"]=Rect2(brake.position.x,gear_row,brake.size.x,54)
+	buttons["direction"]=buttons["gearup"]
+	var left_edge:=wheel.position.x
+	var right_edge:=gas.end.x
+	buttons["parking"]=Rect2(right_edge-60,gear_row-62,60,52)
+	buttons["handbrake"]=Rect2(right_edge-130,gear_row-62,60,52)
+	buttons["horn"]=Rect2(left_edge,wheel.position.y-57,60,48)
+	buttons["lights"]=Rect2(left_edge+72,wheel.position.y-57,60,48)
+	buttons["signalleft"]=Rect2(left_edge,wheel.position.y-114,60,48)
+	buttons["hazard"]=Rect2(left_edge+72,wheel.position.y-114,60,48)
+	buttons["signalright"]=Rect2(left_edge+144,wheel.position.y-114,60,48)
 	buttons["map"]=Rect2(20,68,190,190)
 	if use_wheel:
 		buttons.erase("left")
 		buttons.erase("right")
-	else:buttons.erase("wheel")
+	else:
+		buttons.erase("wheel")
+		buttons["left"]=Rect2(left_edge,wheel.end.y-108,94,108)
+		buttons["right"]=Rect2(left_edge+106,wheel.end.y-108,94,108)
 	if right_wheel:
 		for key in ["wheel","left","right","gas","brake","gearup","geardown","direction","horn","lights","signalleft","signalright","hazard","parking","handbrake"]:
 			if buttons.has(key):
 				var r: Rect2=buttons[key]
 				r.position.x=w-r.end.x
 				buttons[key]=r
-		var left_rect: Rect2=buttons["signalleft"]
-		buttons["signalleft"]=buttons["signalright"]
-		buttons["signalright"]=left_rect
+		for pair in [["signalleft","signalright"],["left","right"]]:
+			if buttons.has(pair[0]):
+				var left_rect: Rect2=buttons[pair[0]]
+				buttons[pair[0]]=buttons[pair[1]]
+				buttons[pair[1]]=left_rect
+	var size_keys := ["wheel","gas","brake"]
+	for index in range(size_keys.size()):
+		var key: String=size_keys[index]
+		if not buttons.has(key):continue
+		var slot: Rect2=buttons[key]
+		var dimensions:=slot.size*CONTROL_SCALE[control_sizes[index]]
+		buttons[key]=Rect2(Vector2(slot.get_center().x-dimensions.x*0.5,slot.end.y-dimensions.y),dimensions)
 	if is_instance_valid(minimap):
 		minimap.position=buttons["map"].position
 		minimap.size=buttons["map"].size
@@ -92,7 +117,7 @@ func touch(index: int,pos: Vector2) -> void:
 		return
 	for k in buttons:
 		if k in ["gearup","geardown"] and game.car.transmission.automatic:continue
-		if k=="direction" and not game.car.transmission.automatic:continue
+		if k=="direction" and not game.car.transmission.explicit_direction:continue
 		if not buttons[k].has_point(pos):continue
 		match k:
 			"wheel":
@@ -117,8 +142,12 @@ func touch(index: int,pos: Vector2) -> void:
 			"photo":game.toggle_photo()
 			"map":
 				open_route_map()
-			"gearup":game.car.transmission.shift(1,game.car.speed)
-			"geardown":game.car.transmission.shift(-1,game.car.speed)
+			"gearup":
+				game.car.transmission.shift(1,game.car.speed)
+				queue_redraw()
+			"geardown":
+				game.car.transmission.shift(-1,game.car.speed)
+				queue_redraw()
 			_:fingers[index]=k
 		return
 
@@ -131,6 +160,12 @@ func load_controls() -> void:
 	game.mirror_enabled=bool(cfg.get_value("controls","mirror",true))
 	map_heading_up=bool(cfg.get_value("controls","heading_up",false))
 	large_controls=bool(cfg.get_value("controls","large_controls",true))
+	var saved_sizes: Variant=cfg.get_value("controls","sizes",Vector3i.ZERO)
+	if saved_sizes is Vector3i:
+		for index in range(3):control_sizes[index]=clampi(saved_sizes[index],0,2)
+	wheel_opacity=clampi(int(cfg.get_value("controls","wheel_opacity",0)),0,2)
+	accelerator_opacity=clampi(int(cfg.get_value("controls","accelerator_opacity",0)),0,2)
+	brake_opacity=clampi(int(cfg.get_value("controls","brake_opacity",0)),0,2)
 
 func save_controls() -> void:
 	var cfg:=ConfigFile.new()
@@ -140,7 +175,12 @@ func save_controls() -> void:
 	cfg.set_value("controls","mirror",game.mirror_enabled)
 	cfg.set_value("controls","heading_up",map_heading_up)
 	cfg.set_value("controls","large_controls",large_controls)
-	cfg.save(PREFS)
+	cfg.set_value("controls","sizes",control_sizes)
+	cfg.set_value("controls","wheel_opacity",wheel_opacity)
+	cfg.set_value("controls","accelerator_opacity",accelerator_opacity)
+	cfg.set_value("controls","brake_opacity",brake_opacity)
+	var status:=ProfileStorage.replace_text(PREFS,cfg.encode_to_text())
+	if status!=OK:push_warning("Could not save controls: "+error_string(status))
 
 func release(index: int) -> void:
 	fingers.erase(index)
@@ -177,6 +217,11 @@ func _process(delta: float) -> void:
 	if fps_elapsed>0.6:
 		fps_elapsed=0.0
 		cached_fps=int(Engine.get_frames_per_second())
+		if show_diagnostics and game.loaded:
+			diagnostic_traffic=0
+			for car in game.traffic.cars:
+				if car.visible:diagnostic_traffic+=1
+			queue_redraw()
 	if wheel_finger==-100 and absf(wheel_angle)>0.001:
 		wheel_angle=move_toward(wheel_angle,0.0,delta*7.0)
 		queue_redraw()
@@ -200,12 +245,15 @@ func label_at(p: Vector2,t: String,px: int,col: Color = Color.WHITE) -> void:
 	draw_string(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
 
 func card(r: Rect2,col: Color) -> void:
-	var s := StyleBoxFlat.new()
-	s.bg_color = col
-	s.set_corner_radius_all(14)
-	s.set_border_width_all(1)
-	s.border_color = Color(1,1,1,0.15)
-	draw_style_box(s,r)
+	var style: StyleBoxFlat = card_styles.get(col)
+	if style == null:
+		style = StyleBoxFlat.new()
+		style.bg_color = col
+		style.set_corner_radius_all(14)
+		style.set_border_width_all(1)
+		style.border_color = Color(1,1,1,0.15)
+		card_styles[col] = style
+	draw_style_box(style,r)
 
 func _draw() -> void:
 	if not game.loaded or panel_open:return
@@ -221,11 +269,11 @@ func _draw() -> void:
 	if game.camera_mode==1:draw_cockpit()
 	var bg := Color(0.045,0.055,0.065,0.73)
 	var accent := Color("80d6fa")
-	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"+","geardown":"-","horn":"H","lights":"L","signalleft":"<","signalright":">","hazard":"!","parking":"P","handbrake":"HB","direction":"R" if game.car.transmission.reverse_selected else "D"}
+	var labels := {"left":"<","right":">","search":"FIND PLACE","garage":"CAR","menu":"II","camera":"CAM","reset":"R","photo":"PIC","gearup":"G+","geardown":"G−","horn":"H","lights":"L","signalleft":"<","signalright":">","hazard":"!","parking":"P","handbrake":"HB","direction":"R" if game.car.transmission.reverse_selected else "D"}
 	for key in buttons:
 		if key=="map":continue
 		if key in ["gearup","geardown"] and game.car.transmission.automatic:continue
-		if key=="direction" and not game.car.transmission.automatic:continue
+		if key=="direction" and not game.car.transmission.explicit_direction:continue
 		var r: Rect2=buttons[key]
 		if key=="wheel":
 			draw_wheel(r.get_center(),r.size.x*0.46,wheel_angle)
@@ -240,22 +288,32 @@ func _draw() -> void:
 		var title: String=labels[key]
 		if key in ["menu","camera","garage","photo","reset","horn","lights"]:draw_action_icon(r.get_center(),key)
 		else:center_text(r.get_center(),title,22 if key!="search" else 16,Color.WHITE)
-	var dial := Vector2(size.x*0.5,size.y-67)
-	draw_circle(dial,61,Color(0.025,0.035,0.04,0.83),true,-1,true)
-	draw_arc(dial,55,PI*0.75,PI*2.25,60,Color("63727b"),3,true)
-	var top: float=Catalog.TOPS[game.car.model]
-	var speed_kmh:=absf(float(game.car.speed))*3.6
-	draw_arc(dial,55,PI*0.75,PI*0.75+PI*1.5*maxf(0.001,clampf(speed_kmh/top,0.0,1.0)),60,accent,5,true)
-	for i in range(13):
-		var a:=PI*0.75+PI*1.5*float(i)/12.0
-		var d:=Vector2(cos(a),sin(a))
-		draw_line(dial+d*45,dial+d*51,Color("d9e2e7"),1.5,true)
-	center_text(dial-Vector2(0,4),str(int(speed_kmh)),32,Color.WHITE)
-	center_text(dial+Vector2(0,20),"km/h",13,Color("b7c6ce"))
 	var gear: int=game.car.transmission.gear
-	center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
-	label_at(Vector2(20,274),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
-	label_at(Vector2(size.x-180,190),"%d FPS"%cached_fps,14,Color("d2e1e7"))
+	if game.camera_mode==1 and is_instance_valid(game.car.cabin):
+		var gear_label: String=("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear))))
+		var indicator:=Rect2(size.x*0.5+124,size.y-70,45,34)
+		card(indicator,bg)
+		center_text(indicator.get_center(),gear_label,16,accent)
+	else:
+		var dial := Vector2(size.x*0.5,size.y-67)
+		draw_circle(dial,61,Color(0.025,0.035,0.04,0.83),true,-1,true)
+		draw_arc(dial,55,PI*0.75,PI*2.25,60,Color("63727b"),3,true)
+		var top: float=game.car.effective_speed_cap()
+		var speed_kmh:=absf(float(game.car.speed))*3.6
+		draw_arc(dial,55,PI*0.75,PI*0.75+PI*1.5*maxf(0.001,clampf(speed_kmh/top,0.0,1.0)),60,accent,5,true)
+		for i in range(13):
+			var a:=PI*0.75+PI*1.5*float(i)/12.0
+			var d:=Vector2(cos(a),sin(a))
+			draw_line(dial+d*45,dial+d*51,Color("d9e2e7"),1.5,true)
+		center_text(dial-Vector2(0,4),str(int(speed_kmh)),32,Color.WHITE)
+		center_text(dial+Vector2(0,20),"km/h",13,Color("b7c6ce"))
+		center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
+	card(Rect2(220,238,184,24),bg)
+	label_at(Vector2(230,254),"TAP MAP  •  © OpenStreetMap",12,Color.WHITE)
+	if show_diagnostics:
+		card(Rect2(size.x-270,168,246,52),bg)
+		label_at(Vector2(size.x-257,189),"%d FPS · %.1f ms/frame"%[cached_fps,1000.0/maxf(1,cached_fps)],14,Color.WHITE)
+		label_at(Vector2(size.x-257,208),"%d traffic · %d chunks"%[diagnostic_traffic,game.world.chunks.size()],14,Color.WHITE)
 	if game.dest_name!="":
 		var r:=Rect2(size.x*0.5-177,18,354,50)
 		card(r,bg)
@@ -266,7 +324,7 @@ func _draw() -> void:
 			center_text(Vector2(size.x*0.5,93),game.maneuver_text,19,Color.WHITE)
 	# Small feedback line, not a full dashboard.
 	if game.benchmark_active:
-		center_text(Vector2(size.x*0.5,124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,15.0-game.benchmark_elapsed),16,Color("ffe294"))
+		center_text(Vector2(size.x*0.5,124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
 	if notice!="" and game.dest_name=="":
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
 
@@ -278,23 +336,24 @@ func draw_cockpit() -> void:
 	# Instrument fascia for all cars; not an exact manufacturer cabin.
 	var w:=size.x
 	var h:=size.y
-	var dash_y:=h*0.83
-	draw_colored_polygon(PackedVector2Array([Vector2(0,dash_y-22),Vector2(w*0.22,dash_y-45),Vector2(w*0.78,dash_y-45),Vector2(w,dash_y-22),Vector2(w,h),Vector2(0,h)]),Color(0.035,0.041,0.047,0.95))
-	draw_line(Vector2(0,dash_y-21),Vector2(w,dash_y-21),Color("62696a"),3,true)
-	# Keep the windshield clear; generic narrow pillars instead of clipping the imported shell.
-	draw_colored_polygon(PackedVector2Array([Vector2(0,0),Vector2(w*0.035,0),Vector2(w*0.075,dash_y-24),Vector2(0,dash_y)]),Color(0.055,0.065,0.073,0.94))
-	draw_colored_polygon(PackedVector2Array([Vector2(w,0),Vector2(w*0.965,0),Vector2(w*0.925,dash_y-24),Vector2(w,dash_y)]),Color(0.055,0.065,0.073,0.94))
-	draw_line(Vector2(w*0.32,dash_y+8),Vector2(w*0.68,dash_y+8),Color("91999b"),2,true)
-	var rpm_center:=Vector2(w*0.5-103,h-66)
-	draw_circle(rpm_center,43,Color("101719"),true,-1,true)
-	draw_arc(rpm_center,37,PI*0.75,PI*2.25,50,Color("536266"),3,true)
-	var rpm_fraction:=clampf(float(game.car.transmission.rpm)/7800.0,0.0,1.0)
-	draw_arc(rpm_center,37,PI*0.75,PI*0.75+maxf(0.01,rpm_fraction)*PI*1.5,50,Color("e6b165"),4,true)
-	center_text(rpm_center-Vector2(0,3),"%.1f"%(float(game.car.transmission.rpm)/1000.0),22,Color.WHITE)
-	center_text(rpm_center+Vector2(0,18),"RPM x1000",10,Color("c4c9cb"))
-	var info:=Vector2(w*0.5+103,h-66)
-	center_text(info-Vector2(0,10),"%.1f km"%float(game.trip_km),18,Color.WHITE)
-	center_text(info+Vector2(0,13),"TRIP",11,Color("b8c6ca"))
+	if not is_instance_valid(game.car.cabin):
+		var dash_y:=h*0.83
+		draw_colored_polygon(PackedVector2Array([Vector2(0,dash_y-22),Vector2(w*0.22,dash_y-45),Vector2(w*0.78,dash_y-45),Vector2(w,dash_y-22),Vector2(w,h),Vector2(0,h)]),Color(0.035,0.041,0.047,0.95))
+		draw_line(Vector2(0,dash_y-21),Vector2(w,dash_y-21),Color("62696a"),3,true)
+		# Keep the windshield clear; generic narrow pillars instead of clipping the imported shell.
+		draw_colored_polygon(PackedVector2Array([Vector2(0,0),Vector2(w*0.035,0),Vector2(w*0.075,dash_y-24),Vector2(0,dash_y)]),Color(0.055,0.065,0.073,0.94))
+		draw_colored_polygon(PackedVector2Array([Vector2(w,0),Vector2(w*0.965,0),Vector2(w*0.925,dash_y-24),Vector2(w,dash_y)]),Color(0.055,0.065,0.073,0.94))
+		draw_line(Vector2(w*0.32,dash_y+8),Vector2(w*0.68,dash_y+8),Color("91999b"),2,true)
+		var rpm_center:=Vector2(w*0.5-103,h-66)
+		draw_circle(rpm_center,43,Color("101719"),true,-1,true)
+		draw_arc(rpm_center,37,PI*0.75,PI*2.25,50,Color("536266"),3,true)
+		var rpm_fraction:=clampf(float(game.car.transmission.rpm)/7800.0,0.0,1.0)
+		draw_arc(rpm_center,37,PI*0.75,PI*0.75+maxf(0.01,rpm_fraction)*PI*1.5,50,Color("e6b165"),4,true)
+		center_text(rpm_center-Vector2(0,3),"%.1f"%(float(game.car.transmission.rpm)/1000.0),22,Color.WHITE)
+		center_text(rpm_center+Vector2(0,18),"RPM x1000",10,Color("c4c9cb"))
+		var info:=Vector2(w*0.5+103,h-66)
+		center_text(info-Vector2(0,10),"%.1f km"%float(game.trip_km),18,Color.WHITE)
+		center_text(info+Vector2(0,13),"TRIP",11,Color("b8c6ca"))
 	if game.mirror_enabled and is_instance_valid(game.mirror):
 		var r:=Rect2(w*0.5-126,81,252,78)
 		card(r.grow(5),Color("181d20"))
@@ -328,31 +387,38 @@ func draw_action_icon(c: Vector2,key: String) -> void:
 			for y in [-7.0,0.0,7.0]:draw_line(c+Vector2(0,y),c+Vector2(12,y+2),ink,2,true)
 
 func draw_wheel(c: Vector2,r: float,angle: float) -> void:
-	draw_circle(c,r+3,Color(0,0,0,0.23),true,-1,true)
-	draw_arc(c,r-12,0,TAU,80,Color(0.10,0.12,0.13,0.87),24,true)
-	draw_arc(c,r-19,0,TAU,80,Color(0.66,0.70,0.71,0.73),2,true)
-	draw_arc(c,r-4,PI*1.08,PI*1.92,48,Color(1,1,1,0.21),3,true)
+	var opacity := CONTROL_OPACITY[wheel_opacity]
+	draw_circle(c,r+3,Color(0,0,0,0.23*opacity),true,-1,true)
+	draw_arc(c,r-12,0,TAU,80,Color(0.10,0.12,0.13,0.87*opacity),24,true)
+	draw_arc(c,r-19,0,TAU,80,Color(0.66,0.70,0.71,0.73*opacity),2,true)
+	draw_arc(c,r-4,PI*1.08,PI*1.92,48,Color(1,1,1,0.21*opacity),3,true)
 	for a0 in [PI*0.08,PI*0.92,PI*0.50]:
 		var a: float=float(a0)+angle
 		var d:=Vector2(cos(a),sin(a))
-		draw_line(c+d*17,c+d*(r-19),Color(0.13,0.15,0.16,0.92),20,true)
-		draw_line(c+d*20,c+d*(r-25),Color(0.53,0.56,0.57,0.82),4,true)
-	draw_circle(c,28,Color(0.09,0.10,0.11,0.95),true,-1,true)
-	draw_arc(c,27,0,TAU,48,Color("8b969b"),2,true)
+		draw_line(c+d*17,c+d*(r-19),Color(0.13,0.15,0.16,0.92*opacity),20,true)
+		draw_line(c+d*20,c+d*(r-25),Color(0.53,0.56,0.57,0.82*opacity),4,true)
+	draw_circle(c,28,Color(0.09,0.10,0.11,0.95*opacity),true,-1,true)
+	draw_arc(c,27,0,TAU,48,Color(Color("8b969b"),opacity),2,true)
 	var tip:=Vector2(0,-1).rotated(angle)
-	draw_line(c+tip*(r-24),c+tip*(r-6),Color("e8a744"),5,true)
-	center_text(c,"BD",18,Color("e8edee"))
+	draw_line(c+tip*(r-24),c+tip*(r-6),Color(Color("e8a744"),opacity),5,true)
+	center_text(c,"BD",18,Color(Color("e8edee"),opacity))
 
 func draw_pedal(r: Rect2,accelerator: bool,pressed: bool) -> void:
-	var plate:=StyleBoxFlat.new()
-	plate.bg_color=Color(0.58,0.70,0.72,0.92) if pressed else Color(0.19,0.22,0.24,0.80)
-	plate.border_color=Color(0.76,0.79,0.80,0.77)
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(9)
+	var level := accelerator_opacity if accelerator else brake_opacity
+	var opacity := CONTROL_OPACITY[level]
+	var key := Vector2i(level, int(pressed))
+	var plate: StyleBoxFlat=pedal_styles.get(key)
+	if plate==null:
+		plate=StyleBoxFlat.new()
+		plate.bg_color=Color(0.58,0.70,0.72,0.92*opacity) if pressed else Color(0.19,0.22,0.24,0.80*opacity)
+		plate.border_color=Color(0.76,0.79,0.80,0.77*opacity)
+		plate.set_border_width_all(2)
+		plate.set_corner_radius_all(9)
+		pedal_styles[key]=plate
 	draw_style_box(plate,r)
 	for i in range(5 if accelerator else 4):
 		var y:=r.position.y+15+float(i)*((r.size.y-43)/float(5 if accelerator else 4))
-		draw_line(Vector2(r.position.x+13,y),Vector2(r.end.x-13,y),Color(0.82,0.85,0.86,0.62),3,true)
+		draw_line(Vector2(r.position.x+13,y),Vector2(r.end.x-13,y),Color(0.82,0.85,0.86,0.62*opacity),3,true)
 	center_text(Vector2(r.get_center().x,r.end.y-15),"GAS" if accelerator else "BRAKE",17,Color.WHITE)
 
 func make_label(t: String,px: int) -> Label:
@@ -435,7 +501,7 @@ func open_unavailable() -> void:
 	add_button(body,"RETURN TO BHARAT DRIVE",game.leave)
 
 func open_search() -> void:
-	begin_panel("Search Delhi NCR")
+	begin_panel("NCR Free Drive / Locations")
 	body.add_child(make_label("Offline road and place index · South Delhi–Gurugram corridor",16))
 	query=LineEdit.new()
 	query.placeholder_text="Search a station, road or neighbourhood"
@@ -445,7 +511,7 @@ func open_search() -> void:
 	var row:=HBoxContainer.new()
 	body.add_child(row)
 	add_button(row,"Malviya Nagar Metro",func():quick_search("Malviya Nagar Metro"))
-	add_button(row,"New Colony Gurugram",func():quick_search("New Colony Gurugram"))
+	add_button(row,"DRIVING SETTINGS",open_settings)
 	var scroll:=ScrollContainer.new()
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
@@ -464,15 +530,50 @@ func refresh_search(value: String) -> void:
 	for child in results.get_children():
 		results.remove_child(child)
 		child.queue_free()
+	if value.strip_edges().is_empty():
+		results.add_child(make_label("FEATURED GURUGRAM LOCATIONS",18))
+		for place in Featured.PLACES:add_featured_location(place)
+		return
 	var hits: Array=game.atlas.search(value)
-	if hits.is_empty():
+	var featured_names: Dictionary={}
+	for place in Featured.PLACES:
+		var name:=String(place[0]).to_lower()
+		if value.strip_edges().to_lower().replace("gurgaon","gurugram") in name:
+			add_featured_location(place)
+			featured_names[name]=true
+	if hits.is_empty() and featured_names.is_empty():
 		results.add_child(make_label("Search a mapped place. Unmapped destinations are not available.",18))
 	for p in hits:
+		if featured_names.has(String(p[0]).to_lower()):continue
 		var row:=HBoxContainer.new()
 		results.add_child(row)
 		add_button(row,str(p[0])+"  /  "+str(p[3]),func():game.set_destination(p))
 		var spawn:=add_button(row,"START HERE",func():game.spawn_place(p))
 		spawn.size_flags_horizontal=Control.SIZE_SHRINK_END
+
+func add_featured_location(place: Array) -> void:
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	results.add_child(row)
+	var preview_path:="res://assets/featured/%s.jpg"%place[5]
+	if ResourceLoader.exists(preview_path):
+		var preview:=TextureRect.new()
+		preview.texture=load(preview_path)
+		preview.custom_minimum_size=Vector2(184,104)
+		preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(preview)
+	var detail:=VBoxContainer.new()
+	detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(detail)
+	detail.add_child(make_label(place[0],21))
+	var description:=make_label(place[4],15)
+	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(description)
+	var actions:=HBoxContainer.new()
+	detail.add_child(actions)
+	add_button(actions,"START HERE",func():game.spawn_place(place))
+	add_button(actions,"SET DESTINATION",func():game.set_destination(place))
 
 func open_route_map() -> void:
 	begin_panel("Navigation map")
@@ -489,9 +590,20 @@ func open_route_map() -> void:
 	add_button(row,"ZOOM −",func():map_view.zoom(1.55))
 	add_button(row,"MY CAR",map_view.recenter)
 	add_button(row,"FULL ROUTE",map_view.fit_route)
+	add_button(row,"SET PIN",func():set_map_pin(map_view))
 	add_button(row,"FIND PLACE",open_search)
 	add_button(row,"DRIVE",close_panel)
-	body.add_child(make_label("Drag to pan • Pinch or +/− to zoom • Yellow arrow = car facing • Blue = route",15))
+	body.add_child(make_label("Pan the crosshair to a road and tap SET PIN • Pinch or +/− to zoom",15))
+
+func set_map_pin(map_view: RouteMap) -> void:
+	var point:=map_view.center_point()
+	var node: int=game.atlas.nearest_level_node(point,0.0)
+	if node<0 or game.atlas.graph.get_point_position(node).distance_squared_to(point)>100.0*100.0:
+		notice="Move the pin within 100 m of a surface road"
+		close_panel()
+		return
+	var target: Vector2=game.atlas.graph.get_point_position(node)
+	game.set_destination(["Map pin",target.x,target.y])
 
 func open_garage() -> void:
 	selected=game.car.model
@@ -563,8 +675,25 @@ func open_settings() -> void:
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",9)
 	scroll.add_child(grid)
+	add_button(grid,"Driving Experience / "+("Unlimited Free Drive" if game.unlimited_drive else "Realistic"),func():
+		game.unlimited_drive=not game.unlimited_drive
+		game.apply_driving_experience()
+		game.save_profile()
+		open_settings())
+	if game.unlimited_drive:
+		var limits:=preload("res://scripts/transmission.gd").FREE_LIMITS
+		add_button(grid,"Speed limit / %d km/h"%limits[game.unlimited_preset],func():
+			game.unlimited_preset=(game.unlimited_preset+1)%limits.size()
+			game.apply_driving_experience()
+			game.save_profile()
+			open_settings())
+		add_button(grid,"High-speed assist / "+("ON" if game.high_speed_assist else "OFF"),func():
+			game.high_speed_assist=not game.high_speed_assist
+			game.apply_driving_experience()
+			game.save_profile()
+			open_settings())
 	add_button(grid,"Transmission / "+("Automatic" if game.car.transmission.automatic else "Manual"),func():
-		game.car.transmission.toggle(0.0)
+		game.car.transmission.toggle(game.car.speed)
 		open_settings())
 	add_button(grid,"Steering / "+("WHEEL" if use_wheel else "ARROWS"),func():
 		use_wheel=not use_wheel
@@ -580,7 +709,7 @@ func open_settings() -> void:
 		steering_response=(steering_response+1)%3
 		save_controls()
 		open_settings())
-	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","ULTRA"][game.quality],func():
+	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","HIGH"][game.quality],func():
 		game.toggle_quality()
 		open_settings())
 	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
@@ -604,6 +733,35 @@ func open_settings() -> void:
 		save_controls()
 		layout()
 		open_settings())
+	for index in range(3):
+		var title: String=["Wheel","Accelerator","Brake"][index]
+		add_button(grid,"%s size / %d%%"%[title,int(CONTROL_SCALE[control_sizes[index]]*100)],func():
+			control_sizes[index]=(control_sizes[index]+1)%CONTROL_SCALE.size()
+			layout()
+			save_controls()
+			open_settings())
+	add_button(grid,"Wheel opacity / %d%%"%int(CONTROL_OPACITY[wheel_opacity]*100),func():
+		wheel_opacity=(wheel_opacity+1)%CONTROL_OPACITY.size()
+		save_controls()
+		open_settings())
+	add_button(grid,"Gas opacity / %d%%"%int(CONTROL_OPACITY[accelerator_opacity]*100),func():
+		accelerator_opacity=(accelerator_opacity+1)%CONTROL_OPACITY.size()
+		save_controls()
+		open_settings())
+	add_button(grid,"Brake opacity / %d%%"%int(CONTROL_OPACITY[brake_opacity]*100),func():
+		brake_opacity=(brake_opacity+1)%CONTROL_OPACITY.size()
+		save_controls()
+		open_settings())
+	add_button(grid,"Engine audio / "+["NORMAL","LOW","OFF"][game.engine_volume],func():
+		game.engine_volume=(game.engine_volume+1)%game.AUDIO_LEVELS.size()
+		game.apply_audio_settings()
+		game.save_profile()
+		open_settings())
+	add_button(grid,"Horn audio / "+["NORMAL","LOW","OFF"][game.horn_volume],func():
+		game.horn_volume=(game.horn_volume+1)%game.AUDIO_LEVELS.size()
+		game.apply_audio_settings()
+		game.save_profile()
+		open_settings())
 	add_button(grid,"FPS / "+str(game.target_fps),func():
 		game.target_fps=60 if game.target_fps==30 else 30
 		Engine.max_fps=game.target_fps
@@ -619,9 +777,15 @@ func open_settings() -> void:
 		game.prepare_route()
 		game.dest_name=""
 		close_panel())
+	add_button(grid,"Live diagnostics / "+("ON" if show_diagnostics else "OFF"),func():
+		show_diagnostics=not show_diagnostics
+		open_settings())
 	add_button(grid,"15-second performance test",func():
 		close_panel()
 		game.start_benchmark())
+	add_button(grid,"20-minute performance log",func():
+		close_panel()
+		game.start_benchmark(1200.0))
 	add_button(grid,"Back to pause menu",open_pause)
 	if not game.benchmark_result.is_empty():
 		body.add_child(make_label("Last device test: %.1f FPS average | %.1f ms p95 | %d slow frames"%[game.benchmark_result["mean_fps"],game.benchmark_result["p95_ms"],game.benchmark_result["hitches"]],14))

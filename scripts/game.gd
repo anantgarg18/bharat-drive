@@ -35,6 +35,7 @@ var photo_yaw := 0.0
 var cycle_elapsed := 0.0
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	Engine.max_fps = 30
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
@@ -173,7 +174,7 @@ func _physics_process(delta: float) -> void:
 	hud.fuel = career.fuel
 	hud.health = career.health
 	hud.vehicle_name = Catalog.name_for(career.vehicle)
-	hud.max_speed = Catalog.TOPS[career.vehicle]
+	hud.max_speed = car.effective_speed_cap()
 	hud.has_target = career.has_destination if career.sandbox else career.mission>=0
 	hud.target = career.free_destination if career.sandbox else career.target()
 	hud.job_title = ("CUSTOM DESTINATION" if career.has_destination else "") if career.sandbox else ("" if career.mission<0 else Career.TITLES[career.mission])
@@ -195,6 +196,7 @@ func _physics_process(delta: float) -> void:
 	hud.gear = car.transmission.gear
 	hud.rpm = car.transmission.rpm
 	hud.distance_km += absf(car.speed)*delta/1000.0
+	hud.physical_cockpit = is_instance_valid(car.cabin) and car.cabin.visible
 	hud.actual_fps = Engine.get_frames_per_second()
 	hud.location = Vector2(car.position.x, car.position.z)
 	hud.heading = car.rotation.y
@@ -210,13 +212,14 @@ func _update_camera(delta: float) -> void:
 	var dimensions := Catalog.SIZES[career.vehicle]
 	var offset := Vector3(0,dimensions.y+1.25,dimensions.z+2.3)
 	if camera_mode==1:
-		offset = Vector3(0.0 if career.vehicle==9 else 0.32,dimensions.y*0.96,-dimensions.z*0.22)
+		offset = car.cabin.eye if is_instance_valid(car.cabin) else Vector3(0.0 if career.vehicle==9 else 0.32,dimensions.y*0.96,-dimensions.z*0.22)
 	elif camera_mode==2:
 		offset = Vector3(0,dimensions.y*0.67,-dimensions.z*0.50)
 	elif camera_mode==3:
 		offset = Vector3(0,dimensions.y+6.0,dimensions.z+6.0)
-	var desired: Vector3 = car.global_transform * offset
-	var target: Vector3 = car.global_transform * (Vector3(0,dimensions.y*0.65,-7) if camera_mode in [0,3] else Vector3(offset.x,offset.y-0.05,-35))
+	var camera_frame: Transform3D=car.cabin.global_transform if camera_mode==1 and is_instance_valid(car.cabin) else car.global_transform
+	var desired: Vector3 = camera_frame * offset
+	var target: Vector3 = camera_frame * (Vector3(0,dimensions.y*0.65,-7) if camera_mode in [0,3] else Vector3(offset.x,offset.y-0.05,-35))
 	if camera_mode in [1,2]:
 		camera.global_position = desired
 	else:
@@ -227,14 +230,17 @@ func _update_camera(delta: float) -> void:
 			desired = hit.position + hit.normal * 0.25
 		camera.global_position = camera.global_position.lerp(desired, minf(delta * 8.0, 1.0))
 	camera.look_at(target, Vector3.UP)
-	camera.fov = lerpf(camera.fov, 66.0 + minf(absf(car.speed)/83.333,1.0)*13.0, minf(delta*3.0,1.0))
+	var widened:=absf(car.speed)/Driver.Gearbox.TOP_SPEED
+	var fov:=66.0+13.0*minf(widened,1.0)
+	if car.transmission.unlimited_limit>0.0:fov+=3.0*clampf((widened-1.0)*1.5,0.0,1.0)
+	camera.fov=lerpf(camera.fov,fov,minf(delta*3.0,1.0))
 
 func _switch_camera() -> void:
 	camera_mode = (camera_mode+1)%4
 	cockpit = camera_mode==1
 	hud.cockpit = cockpit
 	hud.camera_name = ["CHASE","COCKPIT","BUMPER","HIGH VIEW"][camera_mode]
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 
 func _reset_car() -> void:
 	if career.sandbox:
@@ -255,8 +261,11 @@ func _switch_mode() -> void:
 
 func _shift(direction: int) -> void:
 	car.transmission.shift(direction,car.speed)
+	hud.gear = car.transmission.gear
+	hud.queue_redraw()
 
 func apply_quality() -> void:
+	car.set_smooth_exterior(quality==0)
 	# Native-resolution UI; scale the 3D buffer independently.
 	var vp := get_viewport()
 	vp.scaling_3d_scale = [0.58,0.72,1.0][quality]
@@ -272,9 +281,14 @@ func _switch_quality() -> void:
 	apply_quality()
 	career.save()
 
+var changing_scene := false
 func _open_atlas() -> void:
+	if changing_scene or closing:return
+	changing_scene = true
 	career.save()
 	car.save_progress()
+	car.stop_audio()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().change_scene_to_file("res://atlas.tscn")
 
 func _open_menu() -> void:
@@ -318,7 +332,7 @@ func _set_play_mode(free: bool) -> void:
 	else:
 		car.transmission.automatic = true
 		car.reset_car()
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	quality = career.quality
 	Engine.max_fps = career.fps_cap
 	hud.fps_limit = career.fps_cap
@@ -338,6 +352,8 @@ func apply_sandbox() -> void:
 	var free := career.sandbox
 	car.collision_mask = 1 if free and career.ghost else 5
 	car.speed_cap = [300.0,60.0,120.0,180.0][career.cruise_limit] if free else 300.0
+	car.set_driving_experience(free and career.unlimited_drive,Driver.Gearbox.FREE_LIMITS[career.unlimited_preset],career.high_speed_assist)
+	hud.max_speed=car.effective_speed_cap()
 	car.steering_gain = [0.75,1.0,1.25][career.handling] if free else 1.0
 	car.sound_gain = [0.0,0.4,1.0,1.5][career.engine_volume] if free else 1.0
 	traffic.set_density(career.traffic_density if free else 2)
@@ -351,7 +367,11 @@ func _sandbox_option(key: String) -> void:
 		"damage": career.damage_sim = not career.damage_sim
 		"traffic": career.traffic_density = (career.traffic_density+1)%4
 		"ghost": career.ghost = not career.ghost
-		"cap": career.cruise_limit = (career.cruise_limit+1)%4
+		"experience": career.unlimited_drive=not career.unlimited_drive
+		"assist": career.high_speed_assist=not career.high_speed_assist
+		"cap":
+			if career.unlimited_drive:career.unlimited_preset=(career.unlimited_preset+1)%Driver.Gearbox.FREE_LIMITS.size()
+			else:career.cruise_limit=(career.cruise_limit+1)%4
 		"handling": career.handling = (career.handling+1)%3
 		"sound": career.engine_volume = (career.engine_volume+1)%4
 		"cycle":
@@ -373,7 +393,7 @@ func _spawn_at(index: int) -> void:
 func _photo_mode() -> void:
 	if not career.sandbox or menu.visible: return
 	hud.photo_mode = not hud.photo_mode
-	car.set_cockpit(false if hud.photo_mode else camera_mode in [1,2])
+	car.set_cockpit(false if hud.photo_mode else camera_mode in [1,2],camera_mode==1)
 	photo_yaw = 0.0
 	if hud.photo_mode: _orbit_photo(0.0)
 	else: _update_camera(1.0)
@@ -412,7 +432,7 @@ func _select_vehicle(index: int,paint: int) -> void:
 	career.vehicle = index
 	career.paint = paint
 	car.select_vehicle(index,paint)
-	car.set_cockpit(camera_mode in [1,2])
+	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	# Spawn on a clear part of the wide boulevard when changing vehicle.
 	if career.sandbox:
 		_spawn_at(career.spawn_index)
@@ -542,6 +562,16 @@ func _notification(what: int) -> void:
 		if is_instance_valid(car) and save_ready:
 			car.save_progress()
 			career.save()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		await close_game()
+
+var closing := false
+func close_game() -> void:
+	if closing:return
+	closing = true
+	if is_instance_valid(car):car.stop_audio()
+	await get_tree().create_timer(0.15).timeout
+	get_tree().quit()
 
 func capture_preview() -> void:
 	await get_tree().process_frame
@@ -563,4 +593,4 @@ func capture_preview() -> void:
 	await get_tree().create_timer(1.2).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("drive-preview.png")
-	get_tree().quit()
+	await close_game()

@@ -19,6 +19,12 @@ var last_draw_heading:=Vector2.ZERO
 var last_draw_span:=-1.0
 var last_draw_cursor:=-1
 var last_draw_route_size:=-1
+var last_draw_route_revision:=-1
+var route_paint_revision:=-1
+var route_paint_cursor:=-1
+var route_paint_surface: Array[PackedVector2Array]=[]
+var route_paint_elevated: Array[PackedVector2Array]=[]
+var route_paint_tunnel: Array[PackedVector2Array]=[]
 
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE if small_map else MOUSE_FILTER_STOP
@@ -40,24 +46,67 @@ func _process(dt: float) -> void:
 		if refresh_elapsed<0.12:return
 		refresh_elapsed=0.0
 		if automatic_zoom:
-			var target:=clampf(115.0+absf(float(game.car.speed))*6.0,115.0,420.0)
-			if game.cursor<game.route.size()-1 and game.maneuver_distance<95.0:
-				target=minf(target,145.0)
-			span=lerpf(span,target,0.45)
+			var distance: float=game.maneuver_distance if game.cursor<game.route.size()-1 else INF
+			span=lerpf(span,navigation_span(game.car.speed,distance),0.45)
 		var p:=vehicle_position()
 		var heading:=vehicle_heading()
-		if p.distance_to(last_draw_pos)>1.0 or heading.distance_to(last_draw_heading)>0.025 or absf(span-last_draw_span)>1.0 or last_draw_cursor!=game.cursor or last_draw_route_size!=game.route.size():
+		if p.distance_to(last_draw_pos)>1.0 or heading.distance_to(last_draw_heading)>0.025 or absf(span-last_draw_span)>1.0 or last_draw_cursor!=game.cursor or last_draw_route_size!=game.route.size() or last_draw_route_revision!=game.route_revision:
 			queue_redraw()
 
+static func navigation_span(speed: float, turn_distance: float) -> float:
+	var pace:=absf(speed)
+	var normal:=clampf(115.0+pace*6.0,115.0,420.0)
+	var lookahead:=clampf(pace*6.0,115.0,220.0)
+	var advance:=smoothstep(40.0,lookahead,turn_distance)
+	return lerpf(minf(normal,132.0),normal,advance)
+
+static func route_paint_level(a_height: float,b_height: float) -> int:
+	var midpoint:=(a_height+b_height)*0.5
+	if midpoint>=1.5:return 1
+	if midpoint<=-1.5:return -1
+	return 0
+
+func rebuild_route_paint() -> void:
+	if route_paint_revision==game.route_revision and route_paint_cursor==game.cursor:return
+	route_paint_revision=game.route_revision
+	route_paint_cursor=game.cursor
+	route_paint_surface.clear()
+	route_paint_elevated.clear()
+	route_paint_tunnel.clear()
+	var start:=maxi(0,game.cursor-1)
+	var stop: int=mini(start+120,game.route.size()-1) if small_map else game.route.size()-1
+	var heights: Dictionary=game.atlas.grades.heights
+	for i in range(start,stop):
+		var a: Vector2=game.route[i]
+		var b: Vector2=game.route[i+1]
+		var segment:=PackedVector2Array([a,b])
+		match route_paint_level(heights.get(a,0.0),heights.get(b,0.0)):
+			1: route_paint_elevated.append(segment)
+			-1: route_paint_tunnel.append(segment)
+			_: route_paint_surface.append(segment)
+
 func zoom(factor: float) -> void:
+	if not is_finite(factor) or factor<=0.0:return
 	span=clampf(span*factor,45.0,24000.0)
 	automatic_zoom=false
 	queue_redraw()
 
+func zoom_at(factor: float,pixel: Vector2) -> void:
+	if not is_finite(factor) or factor<=0.0:return
+	if follow:world_center=vehicle_position()
+	follow=false
+	var angle:=vehicle_heading().angle()+PI*0.5 if heading_up else 0.0
+	var offset:=(pixel-size*0.5).rotated(angle)
+	var before:=offset/pixels_per_metre()
+	zoom(factor)
+	world_center=(world_center+before-offset/pixels_per_metre()).clamp(Vector2(-24000,-24000),Vector2(24000,24000))
+
+func center_point() -> Vector2:
+	return vehicle_position() if follow else world_center
+
 func recenter() -> void:
 	follow=true
 	world_center=vehicle_position()
-	span=220.0
 	queue_redraw()
 
 func fit_route() -> void:
@@ -70,12 +119,13 @@ func fit_route() -> void:
 		low=low.min(p)
 		high=high.max(p)
 	world_center=(low+high)*0.5
-	span=clampf(maxf((high.x-low.x)*size.y/maxf(1.0,size.x),high.y-low.y)*0.60+180.0,100.0,24000.0)
+	heading_up=false
+	span=fit_span(high-low,size)
 	follow=false
 	queue_redraw()
 
 func pixels_per_metre() -> float:
-	return minf(size.x,size.y)*0.5/maxf(1.0,span)
+	return maxf(1.0,minf(size.x,size.y))*0.5/maxf(1.0,span)
 
 func pan(delta: Vector2) -> void:
 	if follow:world_center=vehicle_position()
@@ -100,12 +150,13 @@ func _gui_input(event: InputEvent) -> void:
 				var other: Vector2=touches[key]
 				var before:=maxf(10.0,old.distance_to(other))
 				var after:=maxf(10.0,event.position.distance_to(other))
-				zoom(before/after)
+				zoom_at(before/after,(old+other)*0.5)
+				pan((event.position-old)*0.5)
 		else:pan(event.relative)
 		accept_event()
 	elif event is InputEventMouseButton:
-		if event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom(0.75)
-		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom(1.33)
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom_at(0.75,event.position)
+		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom_at(1.33,event.position)
 		elif event.button_index==MOUSE_BUTTON_LEFT:drag_mouse=event.pressed
 		accept_event()
 	elif event is InputEventMouseMotion and drag_mouse:
@@ -150,23 +201,36 @@ func point(p: Vector2,mid: Vector2,angle: float,scale_value: float) -> Vector2:
 	return (p-mid).rotated(-angle)*scale_value
 
 func draw_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale_value: float,center: Vector2,radius: float,color: Color,width: float) -> void:
+	var points:=project_roads(lines,mid,angle,scale_value,center,radius)
+	if points.size()>1:draw_multiline(points,color,width,true)
+
+func project_roads(lines: Array[PackedVector2Array],mid: Vector2,angle: float,scale_value: float,center: Vector2,radius: float) -> PackedVector2Array:
 	var points:=PackedVector2Array()
+	var circle_radius:=radius-3.0
+	var circle_limit:=circle_radius*circle_radius
+	var half:=center+Vector2.ONE*4.0
+	var box:=Rect2(-half,half*2.0)
+	# Transform each endpoint once. The common visible case needs no
+	# intermediate clipped pair, while straddling lines still use the exact tests.
+	var transform:=Transform2D(-angle,Vector2.ZERO).scaled(Vector2.ONE*scale_value)
 	for segment in lines:
-		var a:=point(segment[0],mid,angle,scale_value)
-		var b:=point(segment[1],mid,angle,scale_value)
+		var a:=transform*(segment[0]-mid)
+		var b:=transform*(segment[1]-mid)
 		if small_map:
-			var clipped:=clip_circle(a,b,radius-3.0)
-			if clipped.size()!=2:continue
-			a=clipped[0]
-			b=clipped[1]
-		else:
-			var clipped:=clip_rect(a,b,center+Vector2.ONE*4.0)
+			if a.distance_squared_to(b)<0.00001:continue
+			if a.length_squared()>circle_limit or b.length_squared()>circle_limit:
+				var clipped:=clip_circle(a,b,circle_radius)
+				if clipped.size()!=2:continue
+				a=clipped[0]
+				b=clipped[1]
+		elif not box.has_point(a) or not box.has_point(b):
+			var clipped:=clip_rect(a,b,half)
 			if clipped.size()!=2:continue
 			a=clipped[0]
 			b=clipped[1]
 		points.append(center+a)
 		points.append(center+b)
-	if points.size()>1:draw_multiline(points,color,width,true)
+	return points
 
 func _draw() -> void:
 	if not is_instance_valid(game) or not game.loaded or size.x<10.0 or size.y<10.0:return
@@ -175,6 +239,7 @@ func _draw() -> void:
 	last_draw_span=span
 	last_draw_cursor=game.cursor
 	last_draw_route_size=game.route.size()
+	last_draw_route_revision=game.route_revision
 	var center:=size*0.5
 	var radius:=minf(center.x,center.y)
 	var scale_value:=pixels_per_metre()
@@ -189,14 +254,19 @@ func _draw() -> void:
 	rebuild(mid,extent+Vector2.ONE*60.0,level)
 	draw_roads(minor,mid,angle,scale_value,center,radius,Color("566a72"),1.2 if small_map else 1.8)
 	draw_roads(major,mid,angle,scale_value,center,radius,Color("899ca1"),2.0 if small_map else 2.6)
-	var route_lines: Array[PackedVector2Array]=[]
-	if game.route.size()>1:
-		var start:=maxi(0,game.cursor-1)
-		var stop: int=mini(start+120,game.route.size()-1) if small_map else game.route.size()-1
-		for i in range(start,stop):
-			route_lines.append(PackedVector2Array([game.route[i],game.route[i+1]]))
-		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("10222d"),7.0)
-		draw_roads(route_lines,mid,angle,scale_value,center,radius,Color("58c7ff"),4.0)
+	var grades = game.atlas.grades
+	if Rect2(mid-extent,extent*2.0).intersects(grades.bounds):
+		draw_roads(grades.elevated_lines,mid,angle,scale_value,center,radius,Color("e2b778"),3.0)
+		draw_roads(grades.tunnel_lines,mid,angle,scale_value,center,radius,Color("9b86d1"),3.0)
+	rebuild_route_paint()
+	for paint in [[route_paint_surface,Color("58c7ff")],[route_paint_elevated,Color("ffd187")],[route_paint_tunnel,Color("c6afff")]]:
+		var lines: Array[PackedVector2Array]=paint[0]
+		if lines.is_empty():continue
+		var projected:=project_roads(lines,mid,angle,scale_value,center,radius)
+		if projected.size()>1:
+			draw_multiline(projected,Color("10222d"),7.0,true)
+			draw_multiline(projected,paint[1],4.0,true)
+	if not game.route.is_empty():
 		var destination:=point(game.route[-1],mid,angle,scale_value)
 		if not small_map or destination.length()<radius-10.0:draw_circle(center+destination,7,Color("ffc15f"),true,-1,true)
 	var car_point:=point(vehicle_position(),mid,angle,scale_value)
@@ -212,7 +282,9 @@ func _draw() -> void:
 		var n:=center+north*(radius-11)
 		draw_string(font,n+Vector2(-4,4),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color.WHITE)
 	else:
-		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: vehicle heading  •  Blue: route",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
+		draw_line(center-Vector2(12,0),center+Vector2(12,0),Color("fff3c0"),1.5,true)
+		draw_line(center-Vector2(0,12),center+Vector2(0,12),Color("fff3c0"),1.5,true)
+		draw_string(font,Vector2(14,22),"N ↑  •  Yellow: heading  •  Blue: surface route  •  Amber: elevated  •  Violet: tunnel",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("d6e1e5"))
 		draw_string(font,Vector2(14,size.y-14),"%.0f m  |  © OpenStreetMap contributors"%(span*2.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("d6e1e5"))
 
 # Liang-Barsky-style slab clipping. Preserve roads that cross the entire map,
@@ -231,3 +303,10 @@ func clip_rect(a: Vector2,b: Vector2,half: Vector2) -> PackedVector2Array:
 		hi=minf(hi,maxf(t0,t1))
 		if lo>hi:return PackedVector2Array()
 	return PackedVector2Array([a+d*lo,a+d*hi])
+
+# span is half of the *shorter* viewport dimension, not always height.
+static func fit_span(extent: Vector2,viewport_size: Vector2) -> float:
+	var w:=maxf(1.0,viewport_size.x)
+	var h:=maxf(1.0,viewport_size.y)
+	var short_side:=minf(w,h)
+	return clampf(maxf(extent.x*short_side/w,extent.y*short_side/h)*0.60+180.0,100.0,24000.0)

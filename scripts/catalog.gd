@@ -6,3 +6,13 @@ const PAINTS: Array[Color] = [Color("285a9a"),Color("d9dedb"),Color("9d2637"),Co
 const COSTS: Array[int] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 static func name_for(index: int) -> String:
 	return NAMES[clampi(index,0,NAMES.size()-1)]
+
+
+# Pull multiplier, service-brake multiplier, steering response, steering lock (radians).
+static func handling(index: int) -> Vector4:
+	match index:
+		4, 5: return Vector4(0.62,0.65,0.67,0.49) # Bus and heavy freight
+		7, 8, 14: return Vector4(0.79,0.81,0.81,0.50) # Pickup, van and MPV
+		3, 15, 22: return Vector4(0.91,0.91,0.86,0.52) # Full-size utility
+		1, 6, 10, 11: return Vector4(0.96,0.92,1.13,0.56) # Compact city fleet
+		_: return Vector4(1.0,1.0,1.0,0.52)

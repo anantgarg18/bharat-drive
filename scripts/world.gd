@@ -42,6 +42,10 @@ func _ready() -> void:
 	register_box("lamp",material(Color("a0b1b9")))
 	register_box("sign",material(Color("214f61")))
 	register_box("grass",material(Color("708e52")))
+	for color in ["red","sign","rooflight"]:
+		var key:String="market_vault_"+color
+		meshes[key]=market_vault(meshes[color].material)
+		batches[key]=[]
 	for group in ["ns","ew"]:
 		for color in [Color("ff3038"),Color("ffc33d"),Color("3cf080")]:
 			var mat := material(color)
@@ -81,6 +85,7 @@ func _ready() -> void:
 	district_details()
 	outer_ring()
 	city_details()
+	street_district_furniture()
 	training_area()
 	bus_stops()
 	for key in batches:
@@ -195,6 +200,16 @@ func building(p: Vector2) -> void:
 	elif p.x< -200.0:
 		h = rng.randf_range(6,13)
 		kind = "sandstone" if rng.randf()<0.48 else "building1"
+	var figure:=posmod(floori(p.x/10.0)*31+floori(p.y/10.0)*17,7)
+	if kind=="glass" and figure!=6:
+		terraced_building(p,Vector3(w,h,d),figure,true)
+		return
+	if p.x < -200.0:
+		if figure in [1,3,5]:
+			terraced_building(p,Vector3(w,h,d),figure,false)
+		else:
+			courtyard_building(p,Vector3(w,h,d),figure)
+		return
 	var s := Vector3(w,h,d)
 	var center := Vector3(p.x,h/2.0,p.y)
 	item(kind,center,s)
@@ -213,6 +228,86 @@ func building(p: Vector2) -> void:
 				item("red",Vector3(p.x,3.3,p.y+side*(d*0.5+0.50)),Vector3(w*0.94,0.19,1.7))
 			item("red",Vector3(p.x,h+0.62,p.y),Vector3(w+0.3,0.45,d+0.3))
 	collider(center,s+Vector3(0.3,0.0,0.3))
+
+func terraced_building(p: Vector2,size: Vector3,figure: int,office: bool) -> void:
+	var plinth_height:=size.y*(0.30 if office else 0.62)
+	var base_height:=plinth_height*0.5
+	var plinth_center:=Vector3(p.x,base_height,p.y)
+	var plinth_size:=Vector3(size.x,plinth_height,size.z)
+	item("sandstone" if office else "building1",plinth_center,plinth_size)
+	collider(plinth_center,plinth_size)
+	var setback:=0.58+0.06*float(figure%3)
+	var offset:=size.x*0.10*(1.0 if figure<3 else -1.0)
+	var tower_height:=size.y-plinth_height
+	var center:=Vector3(p.x+offset,plinth_height+tower_height*0.5,p.y)
+	var upper:=Vector3(size.x*setback,tower_height,size.z*0.74)
+	item("glass" if office else "building2",center,upper)
+	collider(center,upper)
+	item("roof",Vector3(center.x,size.y+0.12,center.z),Vector3(upper.x+0.25,0.24,upper.z+0.25))
+	var facade:=center.z-upper.z*0.5
+	if office:
+		for band in range(1,5):
+			var height:=plinth_height+tower_height*float(band)/5.0
+			item("dark",Vector3(center.x,height,center.z),Vector3(upper.x+0.10,0.19,upper.z+0.10))
+		item("glass",Vector3(center.x,size.y+1.3,center.z),Vector3(upper.x*0.37,2.6,upper.z*0.53))
+		item("walk",Vector3(p.x,plinth_height+0.12,p.y),Vector3(size.x,0.23,size.z))
+		# Glazed lobby bands on both axes keep the office streets active even
+		# when the player approaches from the other side of the block.
+		var lobby_height:=minf(4.3,plinth_height*0.6)
+		for side in [-1.0,1.0]:
+			var front_z:=p.y+float(side)*(size.z*0.5+0.11)
+			var front_x:=p.x+float(side)*(size.x*0.5+0.11)
+			item("glass",Vector3(p.x,lobby_height*0.64,front_z),Vector3(size.x*0.88,lobby_height,0.22))
+			item("glass",Vector3(front_x,lobby_height*0.64,p.y),Vector3(0.22,lobby_height,size.z*0.88))
+			for n in range(5):
+				var fraction:=float(n-2)/5.0
+				item("dark",Vector3(p.x+size.x*fraction,lobby_height*0.64,front_z),Vector3(0.13,lobby_height,0.27))
+				item("dark",Vector3(front_x,lobby_height*0.64,p.y+size.z*fraction),Vector3(0.27,lobby_height,0.13))
+			item("sign",Vector3(p.x,lobby_height*1.16,front_z+float(side)*0.35),Vector3(size.x*0.64,0.24,0.75))
+			item("sign",Vector3(front_x+float(side)*0.35,lobby_height*1.16,p.y),Vector3(0.75,0.24,size.z*0.64))
+	else:
+		item("shop",Vector3(p.x,1.62,p.y-size.z*0.5-0.06),Vector3(size.x*0.92,2.8,0.12))
+		item("red",Vector3(p.x,3.06,p.y-size.z*0.5-0.52),Vector3(size.x*0.94,0.16,1.28))
+		for side in [-1.0,1.0]:
+			var x:=center.x+upper.x*float(side)*0.25
+			item("white",Vector3(x,plinth_height+0.18,facade-0.50),Vector3(upper.x*0.37,0.28,1.10))
+			item("kerb",Vector3(x,plinth_height+0.60,facade-0.96),Vector3(upper.x*0.37,0.62,0.12))
+		item("dark",Vector3(center.x+upper.x*0.20,size.y+0.47,center.z),Vector3(1.35,0.90,1.35))
+
+# Leave the rear court open and frame separate bays along the shopping street.
+# Components reuse the Classic material batches and stay inside the plot.
+func courtyard_building(p: Vector2,size: Vector3,variant: int) -> void:
+	var main_depth:=size.z*0.48
+	var main_height:=size.y*0.81
+	var front:=p.y-size.z*0.5
+	var plinth:=Vector3(p.x,main_height*0.5,front+main_depth*0.5)
+	var plinth_size:=Vector3(size.x,main_height,main_depth)
+	item("sandstone",plinth,plinth_size)
+	collider(plinth,plinth_size)
+	var wing_width:=size.x*(0.32 if variant%2==0 else 0.42)
+	var rear_depth:=size.z-main_depth
+	for side in [-1.0,1.0]:
+		var wing_height:=size.y*(0.68 if side<0.0 else 1.0)
+		var wing:=Vector3(p.x+float(side)*(size.x-wing_width)*0.5,wing_height*0.5,
+			front+main_depth+rear_depth*0.5)
+		var wing_size:=Vector3(wing_width,wing_height,rear_depth)
+		item("building1" if side<0.0 else "building2",wing,wing_size)
+		collider(wing,wing_size)
+		item("roof",Vector3(wing.x,wing_height+0.20,wing.z),Vector3(wing_width,0.36,rear_depth))
+		item("dark",Vector3(wing.x,wing_height+0.52,wing.z),Vector3(1.4,0.95,1.4))
+	var bay_width:=size.x/3.0
+	for bay in range(3):
+		var x:=p.x+float(bay-1)*bay_width
+		item("shop",Vector3(x,1.58,front-0.08),Vector3(bay_width*0.88,2.65,0.13))
+		item("red" if (bay+variant)%2==0 else "sign",
+			Vector3(x,3.1,front-0.88),Vector3(bay_width*0.95,0.24,1.54))
+		for side in [-1.0,1.0]:
+			item("sandstone",Vector3(x+float(side)*bay_width*0.46,1.48,front-1.46),Vector3(0.21,2.96,0.24))
+		item("walk",Vector3(x,0.05,front-0.76),Vector3(bay_width*0.94,0.08,1.55))
+		if main_height>5.8:
+			item("glass",Vector3(x,4.8,front-0.07),Vector3(bay_width*0.54,1.35,0.12))
+			item("white",Vector3(x,4.0,front-0.37),Vector3(bay_width*0.64,0.22,0.74))
+	item("white",Vector3(p.x,main_height+0.20,front),Vector3(size.x,0.4,0.24))
 
 func district_details() -> void:
 	# A fictional sandstone monument and a landscaped park west of the boulevard.
@@ -343,6 +438,50 @@ func city_details() -> void:
 			item("white",Vector3(x,0.74,z),Vector3(0.25,0.18,0.25))
 			item("sandstone",Vector3(x+float(side)*2.0,0.30,z+3.0),Vector3(2.0,0.60,3.0))
 			item("grass",Vector3(x+float(side)*2.0,0.72,z+3.0),Vector3(1.65,0.58,2.65))
+
+# A single batch for each existing material. Keep fixtures beyond the
+# sidewalk and pause the run at each intersection and at the outer ring.
+func street_district_furniture() -> void:
+	for avenue in [-600.0,-400.0,400.0,600.0]:
+		for block in range(-3,3):
+			for step_index in range(3):
+				var z:=float(block*BLOCK)+55.0+float(step_index)*40.0
+				var x:=float(avenue)+13.7
+				if Vector2(x,z).length()>780.0:continue
+				if avenue<0.0:
+					var cloth: String=["red","sign","rooflight"][posmod(block+step_index,3)]
+					var origin:=Vector3(x,0.0,z)
+					item("walk",origin+Vector3(0,0.03,0),Vector3(1.5,0.11,8.2))
+					for side in [-1.0,1.0]:
+						item("dark",origin+Vector3(0,1.33,float(side)*3.7),Vector3(0.075,2.66,0.075))
+					item("market_vault_"+cloth,origin+Vector3(0,2.66,0),Vector3(1.75,0.55,7.9))
+					for bar in [-3.4,0.0,3.4]:
+						item("dark",origin+Vector3(0,2.68,float(bar)),Vector3(1.7,0.075,0.065))
+				else:
+					var origin:=Vector3(x,0.0,z)
+					item("sandstone",origin+Vector3(0,0.26,0),Vector3(1.6,0.52,7.1))
+					item("grass",origin+Vector3(0,0.54,0),Vector3(1.5,0.19,6.9))
+					for side in [-1.0,1.0]:
+						item("foliage",origin+Vector3(0,1.08,float(side)*2.15),Vector3(1.24,1.13,2.2))
+					item("lamp",origin+Vector3(0,0.65,0),Vector3(1.7,0.12,0.18))
+
+# A two-sided cloth barrel vault, one surface per colour.
+func market_vault(source: StandardMaterial3D) -> ArrayMesh:
+	var cloth:=source.duplicate() as StandardMaterial3D
+	cloth.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(cloth)
+	for panel in range(8):
+		var left:=float(panel)/8.0
+		var right:=float(panel+1)/8.0
+		var a:=Vector3(left-0.5,sin(left*PI),-0.5)
+		var b:=Vector3(right-0.5,sin(right*PI),-0.5)
+		var c:=b+Vector3.BACK
+		var d:=a+Vector3.BACK
+		for vertex in [a,c,b,a,d,c]:surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
 
 func set_wet(on: bool) -> void:
 	if wet_material!=null:

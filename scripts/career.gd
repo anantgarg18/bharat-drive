@@ -1,4 +1,5 @@
 extends RefCounted
+const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const SAVE := "user://career_v3.json"
 const TITLES: Array[String] = ["First drive","Market delivery","Business express","Park tour","Capital shuttle","Northbound cargo","Evening circuit","City explorer","Heritage visit","West district run","Airport shuttle","Local courier","Metro connection","Expressway challenge","Industrial delivery","City grand tour","Old Delhi loop","Corporate shuttle","Park and return","NCR master route","Market morning","Metro feeder","Ring road express","Office park commute","Residential rounds","North plaza run","Sunset courier","Heritage circuit","West side delivery","City connections","Outer loop tour","Warehouse transfer","City night run","Garden district","Cross-city express","Service station run","Business district rounds","Eastern corridor","Long haul city","Capital delivery","Plaza parking","Boulevard sprint","NCR perimeter","Morning shuttle","Old town express","Urban marathon","Metro district tour","City logistics","Grand capital drive","Final NCR circuit"]
@@ -14,6 +15,9 @@ var free_destination := Vector2.ZERO
 var has_destination := false
 var auto_cycle := false
 var cruise_limit := 0
+var unlimited_drive:=false
+var unlimited_preset:=3
+var high_speed_assist:=true
 var handling := 1
 var engine_volume := 2
 var cash := 2500
@@ -113,14 +117,13 @@ func save_path() -> String:
 	return "user://sandbox_v4.json" if sandbox else SAVE
 
 func save() -> void:
-	var file := FileAccess.open(save_path(),FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed,"mission":mission,"stage":stage,"elapsed":elapsed,"wheel_control":wheel_control,"weather":weather,"quality":quality,"fps_cap":fps_cap,"fuel_sim":fuel_sim,"damage_sim":damage_sim,"traffic_density":traffic_density,"ghost":ghost,"spawn_index":spawn_index,"cruise_limit":cruise_limit,"handling":handling,"engine_volume":engine_volume,"has_destination":has_destination,"dest_x":free_destination.x,"dest_y":free_destination.y,"auto_cycle":auto_cycle}))
+	var status:=ProfileStorage.replace_text(save_path(),JSON.stringify({"cash":cash,"completed":completed,"vehicle":vehicle,"paint":paint,"odometer":odometer,"fuel":fuel,"health":health,"best_speed":best_speed,"mission":mission,"stage":stage,"elapsed":elapsed,"wheel_control":wheel_control,"weather":weather,"quality":quality,"fps_cap":fps_cap,"fuel_sim":fuel_sim,"damage_sim":damage_sim,"traffic_density":traffic_density,"ghost":ghost,"spawn_index":spawn_index,"unlimited_drive":unlimited_drive,"unlimited_preset":unlimited_preset,"high_speed_assist":high_speed_assist,"cruise_limit":cruise_limit,"handling":handling,"engine_volume":engine_volume,"has_destination":has_destination,"dest_x":free_destination.x,"dest_y":free_destination.y,"auto_cycle":auto_cycle}))
+	if status!=OK:push_warning("Could not save career profile: "+error_string(status))
 
 func restore() -> void:
 	if not FileAccess.file_exists(save_path()):
 		return
-	var file := FileAccess.open(SAVE,FileAccess.READ)
+	var file := FileAccess.open(save_path(),FileAccess.READ)
 	if not file:
 		return
 	var data: Variant = JSON.parse_string(file.get_as_text())
@@ -149,6 +152,9 @@ func restore() -> void:
 	free_destination = Vector2(float(data.get("dest_x",0.0)),float(data.get("dest_y",0.0)))
 	if not free_destination.is_finite() or free_destination.length()>995.0: has_destination = false
 	auto_cycle = bool(data.get("auto_cycle",false))
+	unlimited_drive=bool(data.get("unlimited_drive",false))
+	unlimited_preset=clampi(int(data.get("unlimited_preset",3)),0,5)
+	high_speed_assist=bool(data.get("high_speed_assist",true))
 	cruise_limit = clampi(int(data.get("cruise_limit",0)),0,3)
 	handling = clampi(int(data.get("handling",1)),0,2)
 	engine_volume = clampi(int(data.get("engine_volume",2)),0,3)

@@ -30,6 +30,14 @@ func run_test() -> void:
 			push_error("Garage vehicle selection failed")
 			quit(1)
 			return
+		if i==6:
+			var front_wheels:=0
+			for wheel in game.car.wheels:
+				if wheel.get_meta("front",false):front_wheels+=1
+			if game.car.wheels.size()!=3 or front_wheels!=1:
+				push_error("City Auto lost its three wheels or front steering pivot")
+				quit(1)
+				return
 	for i in range(5):
 		game._cycle_weather()
 	for i in range(4):
@@ -46,7 +54,11 @@ func run_test() -> void:
 		quit(1)
 		return
 	game._toggle_map()
+	game.car.stop_audio()
+	await create_timer(0.15).timeout
 	game.queue_free()
 	await process_frame
+	# Let the audio mixer consume queued stop commands before engine shutdown.
+	await create_timer(0.15).timeout
 	print("PASS: scene, garage, weather, driving, map and waypoint")
 	quit(0)

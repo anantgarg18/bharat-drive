@@ -1,4 +1,6 @@
 extends Node3D
+const Signals=preload("res://scripts/atlas_signals.gd")
+var signal_time:=0.0
 const Art=preload("res://scripts/vehicle_art.gd")
 const Catalog=preload("res://scripts/catalog.gd")
 const Atlas=preload("res://scripts/atlas_data.gd")
@@ -22,6 +24,7 @@ var visible_detail_count:=0
 var proxy_count:=0
 var max_step_metres:=0.0
 var avoided_jumps:=0
+var recycled_blocked:=0
 var lanes: Dictionary={}
 var lane_tile:=Vector2i(99999,99999)
 
@@ -113,7 +116,7 @@ func spawn(index: int) -> void:
 		var angle:=rng.randf_range(-0.4,0.4) if index<8 else rng.randf_range(-PI,PI)
 		var distance:=float(32+index*13)+rng.randf_range(-4.0,12.0) if index<8 else rng.randf_range(40.0,230.0)
 		var near:=p+heading.rotated(angle)*distance
-		var a:=atlas.graph.get_closest_point(near)
+		var a:=atlas.nearest_level_node(near,player.position.y-0.05)
 		if a<0:continue
 		var links:=atlas.graph.get_point_connections(a)
 		if links.is_empty():continue
@@ -126,13 +129,10 @@ func spawn(index: int) -> void:
 		var direction:=(end-start).normalized()
 		var offset:=lane_offset(start,end)
 		var q:=start+direction*progress+Vector2(direction.y,-direction.x)*offset
-		if q.distance_to(p)<27.0 or q.distance_to(p)>300.0:continue
-		var clear:=true
-		for j in range(cars.size()):
-			if j!=index and cars[j].visible and Vector2(cars[j].position.x,cars[j].position.z).distance_to(q)<8.5:
-				clear=false
-				break
-		if not clear:continue
+		var distance_squared:=q.distance_squared_to(p)
+		if distance_squared<27.0*27.0 or distance_squared>300.0*300.0:continue
+		var elevation:=edge_height(start,end,q,progress/length)
+		if not spawn_clear(index,Vector3(q.x,0.05+elevation,q.y)):continue
 		var r:=records[index]
 		r["a"]=a
 		r["b"]=b
@@ -140,6 +140,8 @@ func spawn(index: int) -> void:
 		r["progress"]=progress
 		r["target_speed"]=rng.randf_range(6.0,13.0)
 		r["speed"]=float(r["target_speed"])
+		r["blocked_seconds"]=0.0
+		r["plan_a"]=-1
 		cars[index].visible=true
 		cars[index].collision_layer=4
 		place(index)
@@ -149,18 +151,65 @@ func spawn(index: int) -> void:
 	cars[index].collision_layer=0
 	records[index]["a"]=-1
 
+func spawn_clear(index: int,point: Vector3) -> bool:
+	var size: Vector3=records[index]["size"]
+	for j in range(cars.size()):
+		if j==index or not cars[j].visible:continue
+		var other:=cars[j].position
+		var other_size: Vector3=records[j]["size"]
+		if not vertical_overlap(other.y-point.y,size.y,other_size.y):continue
+		if Vector2(other.x-point.x,other.z-point.z).length_squared()<8.5*8.5:return false
+	return true
+
+func edge_height(a: Vector2,b: Vector2,point: Vector2,fraction: float) -> float:
+	var heights: Dictionary=atlas.grades.heights
+	var height:=lerpf(float(heights.get(a,0.0)),float(heights.get(b,0.0)),fraction)
+	if heights.has(a) and heights.has(b):
+		var sampled: float=atlas.grades.sample(point,height,0.9)
+		if is_finite(sampled):return sampled
+	return height
+
+# Plan each exit once, so a driver can brake before changing direction.
+func plan_turn(r: Dictionary, a: int, b: int, vehicle_length: float) -> void:
+	if int(r.get("plan_a",-1))==a and int(r.get("plan_b",-1))==b:return
+	var start:=atlas.graph.get_point_position(a)
+	var corner:=atlas.graph.get_point_position(b)
+	var links:=atlas.graph.get_point_connections(b)
+	var exits:=PackedInt32Array()
+	for node in links:
+		if node!=a:exits.append(node)
+	var next:=-1
+	if not exits.is_empty():next=exits[rng.randi_range(0,exits.size()-1)]
+	elif not links.is_empty():next=links[0]
+	r["plan_a"]=a
+	r["plan_b"]=b
+	r["next"]=next
+	r["edge_length"]=start.distance_to(corner)
+	r["corner_speed"]=turn_speed(corner-start,atlas.graph.get_point_position(next)-corner,vehicle_length) if next>=0 else INF
+
+static func turn_speed(approach: Vector2, exit: Vector2, vehicle_length: float) -> float:
+	var alignment:=approach.normalized().dot(exit.normalized())
+	if alignment>=0.96:return INF
+	var turn:=sqrt(clampf((1.0-alignment)*0.5,0.0,1.0))
+	var speed:=lerpf(13.0,3.8,turn)
+	return speed if vehicle_length<6.0 else speed*0.78
+
 func tick(dt: float) -> void:
+	if not is_finite(dt) or dt<=0.0:return
 	if not is_instance_valid(player):return
 	refresh_lanes()
+	signal_time=fposmod(signal_time+dt,Signals.PERIOD)
 	respawn_timer+=dt
 	wheel_tick+=dt
 	var animate:=wheel_tick>=0.08
 	var spin_dt:=wheel_tick
 	var spawn_attempts:=0
+	var player_point:=player.global_position
+	var active_count:=mini(density,active_budget)
 	for i in range(cars.size()):
 		var car:=cars[i]
 		var r:=records[i]
-		if i>=mini(density,active_budget):
+		if i>=active_count:
 			car.visible=false
 			car.collision_layer=0
 			r["a"]=-1
@@ -179,37 +228,63 @@ func tick(dt: float) -> void:
 		var old_offset: float=r.get("offset",1.0)
 		var old_position:=car.position
 		var old_rotation:=car.rotation
-		var local_player:=car.to_local(player.global_position)
+		var car_transform:=car.global_transform
+		var world_to_car:=car_transform.affine_inverse()
+		var size: Vector3=r["size"]
 		var desired:=float(r["target_speed"])
-		if absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z> -20.0:
-			desired=minf(desired,maxf(0.0,(-local_player.z-6.0)*0.65))
-		for j in range(mini(density,active_budget)):
+		plan_turn(r,old_a,old_b,size.z)
+		var edge_length:=float(r["edge_length"])
+		var corner_speed:=float(r["corner_speed"])
+		if is_finite(corner_speed):
+			var room:=maxf(0.0,edge_length-old_progress-size.z*0.5)
+			desired=minf(desired,sqrt(corner_speed*corner_speed+7.0*room))
+		var stop_distance:=INF
+		if atlas.signal_nodes.has(old_b):
+			var approach:=atlas.graph.get_point_position(old_b)-atlas.graph.get_point_position(old_a)
+			var phase:=Signals.lamp(Signals.approach_axis(approach),signal_time)
+			var remaining:=Signals.stop_remaining(approach.length(),old_progress,size.z)
+			# Traffic that already crossed the line clears the junction.
+			# Amber permits clearing when stopping would require harsh braking.
+			var stopping_distance:=float(r["speed"])*float(r["speed"])/9.0
+			if remaining>=0.0 and (phase==Signals.Lamp.RED or phase==Signals.Lamp.AMBER and remaining>=stopping_distance):
+				stop_distance=remaining
+				desired=minf(desired,sqrt(8.0*remaining))
+
+		# The spheres fully contain the previous oriented look-ahead boxes.
+		# Avoid transforming vehicles that cannot affect braking.
+		if car_transform.origin.distance_squared_to(player_point)<441.0:
+			var local_player:=world_to_car*player_point
+			if absf(local_player.x)<2.8 and local_player.z<0.0 and local_player.z>-20.0:
+				var player_size: Vector3=Catalog.SIZES[int(player.model)]
+				if vertical_overlap(local_player.y,size.y,player_size.y,0.25):
+					desired=minf(desired,following_speed(-local_player.z,size.z,player_size.z,0.65))
+		for j in range(active_count):
 			if i==j or not cars[j].visible:continue
-			var rel:=car.to_local(cars[j].global_position)
-			if absf(rel.x)<2.3 and rel.z<0.0 and rel.z> -16.0:
-				desired=minf(desired,maxf(0.0,(-rel.z-6.0)*0.70))
+			var other:=cars[j].global_position
+			if car_transform.origin.distance_squared_to(other)>=289.0:continue
+			var rel:=world_to_car*other
+			if absf(rel.x)<2.3 and rel.z<0.0 and rel.z>-16.0:
+				var other_size: Vector3=records[j]["size"]
+				if vertical_overlap(rel.y,size.y,other_size.y,0.25):
+					var alignment:=car_transform.basis.z.dot(cars[j].global_basis.z)
+					var leader_speed:=float(records[j]["speed"]) if alignment>0.85 else 0.0
+					desired=minf(desired,following_speed(-rel.z,size.z,other_size.z,0.70,leader_speed))
 		r["speed"]=move_toward(float(r["speed"]),desired,dt*5.0)
 		if float(r["speed"])>0.02:
-			r["progress"]=float(r["progress"])+float(r["speed"])*dt
-			var a:=int(r["a"])
-			var b:=int(r["b"])
-			var length:=atlas.graph.get_point_position(a).distance_to(atlas.graph.get_point_position(b))
-			if float(r["progress"])>=maxf(0.2,length):
-				var links:=atlas.graph.get_point_connections(b)
-				var choices: Array[int]=[]
-				for n in links:
-					if int(n)!=a:choices.append(int(n))
-				if choices.is_empty():
-					if links.is_empty():
-						r["a"]=-1
-						car.visible=false
-						car.collision_layer=0
-						continue
-					choices.append(int(links[0]))
-				r["a"]=b
-				r["b"]=choices[rng.randi_range(0,choices.size()-1)]
-				r["progress"]=minf(maxf(0.0,float(r["progress"])-length),atlas.graph.get_point_position(b).distance_to(atlas.graph.get_point_position(int(r["b"]))))
-				r["offset"]=lane_offset(atlas.graph.get_point_position(b),atlas.graph.get_point_position(int(r["b"])))
+			r["progress"]=float(r["progress"])+minf(stop_distance,float(r["speed"])*dt)
+			if float(r["progress"])>=maxf(0.2,edge_length):
+				var next:=int(r["next"])
+				if next<0:
+					r["a"]=-1
+					car.visible=false
+					car.collision_layer=0
+					continue
+				var corner:=atlas.graph.get_point_position(old_b)
+				var exit:=atlas.graph.get_point_position(next)
+				r["a"]=old_b
+				r["b"]=next
+				r["progress"]=clampf(float(r["progress"])-edge_length,0.0,corner.distance_to(exit))
+				r["offset"]=lane_offset(corner,exit)
 			place(i,dt)
 		# Never move a kinematic traffic collider into the player or another car.
 		# The candidate pose is rejected, not pushed through the road.
@@ -222,6 +297,19 @@ func tick(dt: float) -> void:
 			car.position=old_position
 			car.rotation=old_rotation
 			avoidance_blocks+=1
+		if float(r["speed"])<0.1 and float(r["target_speed"])>2.0:
+			r["blocked_seconds"]=float(r.get("blocked_seconds",0.0))+dt
+		else:
+			r["blocked_seconds"]=0.0
+		# Recycle only long-stalled cars far behind the player. Nearby queues
+		# keep their colliders and never jump to a different road to escape.
+		var behind: float=(car.position-player.position).dot(-player.global_basis.z)
+		if float(r["blocked_seconds"])>=25.0 and car.position.distance_squared_to(player.position)>180.0*180.0 and behind < -60.0:
+			r["a"]=-1
+			car.visible=false
+			car.collision_layer=0
+			recycled_blocked+=1
+			continue
 		max_step_metres=maxf(max_step_metres,old_position.distance_to(car.position))
 		if animate and is_instance_valid(r["detail"]) and r["detail"].visible:
 			for wheel in r["wheels"]:Art.animate_wheel(wheel,float(r["speed"]),spin_dt,0.0)
@@ -231,6 +319,17 @@ func tick(dt: float) -> void:
 		update_lod()
 	if animate:wheel_tick=0.0
 	if respawn_timer>0.5:respawn_timer=0.0
+
+static func vertical_overlap(offset: float,height: float,other_height: float,margin: float=0.0) -> bool:
+	return offset<height+margin and offset+other_height>-margin
+
+static func following_speed(distance: float,length: float,other_length: float,response: float,leader_speed: float=0.0) -> float:
+	var standstill_distance:=maxf(6.0,(length+other_length)*0.5+1.5)
+	var clear_gap:=maxf(0.0,distance-standstill_distance)
+	# Match a moving leader when there is time headway, but brake
+	# progressively inside its preferred gap and stop at the minimum.
+	var pace:=leader_speed+(clear_gap-leader_speed*0.7)*response
+	return clampf(pace,0.0,clear_gap/0.45)
 
 func overlaps_player(i: int) -> bool:
 	var car:=cars[i]
@@ -249,26 +348,36 @@ func overlaps_traffic(i: int) -> bool:
 
 # Separating-axis test for oriented ground-plane vehicle rectangles.
 func rectangles_overlap(a: Vector3,ay: float,ad: Vector3,b: Vector3,by: float,bd: Vector3) -> bool:
+	if not vertical_overlap(b.y-a.y,ad.y,bd.y):return false
 	var delta:=Vector2(b.x-a.x,b.z-a.z)
-	if delta.length_squared()>pow(ad.z+bd.z+ad.x+bd.x,2.0)*0.25:return false
-	var ax:=Vector2(cos(ay),-sin(ay))
-	var az:=Vector2(sin(ay),cos(ay))
-	var bx:=Vector2(cos(by),-sin(by))
-	var bz:=Vector2(sin(by),cos(by))
-	for axis in [ax,az,bx,bz]:
-		var ar:=absf(ax.dot(axis))*ad.x*0.5+absf(az.dot(axis))*ad.z*0.5
-		var br:=absf(bx.dot(axis))*bd.x*0.5+absf(bz.dot(axis))*bd.z*0.5
-		if absf(delta.dot(axis))>=ar+br+0.12:return false
-	return true
+	var radius:=(ad.z+bd.z+ad.x+bd.x)*0.5
+	if delta.length_squared()>radius*radius:return false
+	var local:=delta.rotated(ay)
+	var relative:=by-ay
+	var cosine:=cos(relative)
+	var sine:=sin(relative)
+	var ax:=ad.x*0.5
+	var az:=ad.z*0.5
+	var bx:=bd.x*0.5
+	var bz:=bd.z*0.5
+	var parallel:=absf(cosine)
+	var cross:=absf(sine)
+	if absf(local.x)>=ax+parallel*bx+cross*bz+0.12:return false
+	if absf(local.y)>=az+cross*bx+parallel*bz+0.12:return false
+	return (absf(local.x*cosine-local.y*sine)<bx+parallel*ax+cross*az+0.12
+		and absf(local.x*sine+local.y*cosine)<bz+cross*ax+parallel*az+0.12)
 
 func place(i: int,dt: float=0.0) -> void:
 	var r:=records[i]
 	var a:=atlas.graph.get_point_position(int(r["a"]))
 	var b:=atlas.graph.get_point_position(int(r["b"]))
-	var dir:=(b-a).normalized()
-	var p:=a.lerp(b,clampf(float(r["progress"])/maxf(0.2,a.distance_to(b)),0.0,1.0))
-	p+=Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
-	var target:=Vector3(p.x,0.05,p.y)
+	var axis:=b-a
+	var length:=axis.length()
+	var dir:=axis/maxf(0.001,length)
+	var fraction:=clampf(float(r["progress"])/maxf(0.2,length),0.0,1.0)
+	var p:=a.lerp(b,fraction)+Vector2(dir.y,-dir.x)*float(r.get("offset",1.0))
+	var height:=edge_height(a,b,p,fraction)
+	var target:=Vector3(p.x,0.05+height,p.y)
 	var yaw:=atan2(-dir.x,-dir.y)
 	if dt<=0.0:
 		cars[i].position=target
@@ -279,7 +388,6 @@ func place(i: int,dt: float=0.0) -> void:
 	var limit:=maxf(0.0,float(r["speed"]))*dt
 	if cars[i].position.distance_to(target)>limit+0.05:avoided_jumps+=1
 	cars[i].position=cars[i].position.move_toward(target,limit)
-	cars[i].position.y=0.05
 	cars[i].rotation.y=lerp_angle(cars[i].rotation.y,yaw,clampf(dt*5.0,0.0,1.0))
 
 func update_lod() -> void:

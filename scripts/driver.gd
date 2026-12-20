@@ -1,42 +1,61 @@
 extends CharacterBody3D
+const ProfileStorage = preload("res://scripts/profile_storage.gd")
 
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
+const Interior = preload("res://scripts/vehicle_interior.gd")
+const INTERIOR_MODELS := [0,1,2,3,8,10,11,22]
 const Catalog = preload("res://scripts/catalog.gd")
 var transmission := Gearbox.new()
 var collision_shape: BoxShape3D
 var collision_node: CollisionShape3D
 var model := 0
+var smooth_exterior := false
 var paint_index := 0
 var last_impact := 0.0
 var drive_grip := 1.0
 var fuel_available := true
 var headlight_on := false
 var body_lean := 0.0
+var road_pitch:=0.0
+var headlight_mount: Node3D
 var lights: Array[SpotLight3D] = []
 var horn_audio: AudioStreamPlayer3D
 var speed := 0.0
 const ROAD_Y:=0.05
+var road_support := Callable()
 var collision_events:=0
 var last_valid_position:=Vector3(0,ROAD_Y,0)
 var impact_cooldown:=0.0
 var steer_smoothed := 0.0
-var engine_audio: AudioStreamPlayer3D
+var steering_response := 4.5
+var maximum_steer := 0.52
+var engine_audio: AudioStreamPlayer
 var shell: Node3D
+var cabin: Interior
 var wheels: Array[Node3D] = []
 var contact_shadow: MeshInstance3D
 const Contact=preload("res://scripts/contact_shadow.gd")
 const SAVE_FILE := "user://drive_v1.json"
 var save_path := SAVE_FILE
 var speed_cap := 300.0
+var high_speed_assist:=true
+var stream_speed_limit:=Callable()
+var streaming_limited:=false
 var world_limit := 995.0
 var steering_gain := 1.0
-var sound_gain := 1.0
+var sound_gain := 1.0:
+	set(value):
+		sound_gain=clampf(value,0.0,1.5)
+		if is_instance_valid(engine_audio):
+			engine_audio.volume_db=-23.0+linear_to_db(maxf(sound_gain,0.001))
+var horn_gain := 1.0
 var indicator_mode := 0
 var signal_phase := 0.0
 var parking_brake := false
 var signal_lamps: Array[MeshInstance3D] = []
 var stop_lamps: Array[MeshInstance3D] = []
+var reverse_lamps: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	collision_layer = 2
@@ -52,8 +71,12 @@ func _ready() -> void:
 	add_child(collision_node)
 	shell = Node3D.new()
 	add_child(shell)
+	headlight_mount=Node3D.new()
+	add_child(headlight_mount)
 	select_vehicle(0,0)
-	engine_audio = AudioStreamPlayer3D.new()
+	engine_audio = AudioStreamPlayer.new()
+	engine_audio.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	add_child(engine_audio)
 	var sample := load("res://assets/engine.wav") as AudioStreamWAV
 	if sample != null:
 		sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -61,8 +84,6 @@ func _ready() -> void:
 		sample.loop_end = int(sample.get_length()*sample.mix_rate)
 		engine_audio.stream = sample
 		engine_audio.volume_db = -21.0
-		engine_audio.max_distance = 45.0
-		add_child(engine_audio)
 		engine_audio.play()
 
 	horn_audio = AudioStreamPlayer3D.new()
@@ -73,40 +94,69 @@ func _ready() -> void:
 func select_vehicle(index: int, paint: int) -> void:
 	model = clampi(index,0,Catalog.NAMES.size()-1)
 	paint_index = clampi(paint,0,Catalog.PAINTS.size()-1)
-	for child in shell.get_children():
-		shell.remove_child(child)
-		child.queue_free()
-	wheels = Art.fleet(shell,model,Catalog.PAINTS[paint_index])
+	rebuild_shell()
+	var interior_active:=is_instance_valid(cabin) and cabin.visible
+	if is_instance_valid(cabin):
+		remove_child(cabin)
+		cabin.queue_free()
+	cabin=null
+	if interior_active:ensure_cabin()
 	if is_instance_valid(contact_shadow):
 		remove_child(contact_shadow)
 		contact_shadow.queue_free()
 	contact_shadow=Contact.make(self,Catalog.SIZES[model])
-	build_signal_lamps()
 	collision_shape.size = Catalog.SIZES[model]
 	collision_node.position.y = Catalog.SIZES[model].y*0.5+0.025
 	for old_light in lights:
 		if is_instance_valid(old_light):
-			remove_child(old_light)
+			headlight_mount.remove_child(old_light)
 			old_light.queue_free()
 	lights.clear()
 	for side in [-1.0,1.0]:
 		var light := SpotLight3D.new()
-		light.position = Vector3(side*Catalog.SIZES[model].x*0.31,0.9,-Catalog.SIZES[model].z*0.50)
+		var dimensions:=Catalog.SIZES[model]
+		light.position = Vector3(side*dimensions.x*0.31,clampf(dimensions.y*0.53,0.62,1.35),-dimensions.z*0.50)
 		light.rotation_degrees.x = -6.0
 		light.light_color = Color("e3efff")
 		light.light_energy = 2.5
 		light.spot_range = 65.0
 		light.spot_angle = 28.0
 		light.shadow_enabled = false
-		add_child(light)
+		headlight_mount.add_child(light)
 		light.visible = headlight_on
 		lights.append(light)
 	transmission.speed_factor = Catalog.TOPS[model]/300.0
+	var handling:=Catalog.handling(model)
+	transmission.pull_scale=handling.x
+	transmission.brake_scale=handling.y
+	steering_response=4.5*handling.z
+	maximum_steer=handling.w
 	speed = 0.0
 	transmission.gear = 1
 	transmission.reverse_selected=false
+	transmission.reverse_hold=0.0
 	parking_brake=false
 	update_lamps(0.0,false)
+
+func set_smooth_exterior(enabled: bool) -> void:
+	if smooth_exterior==enabled:return
+	smooth_exterior=enabled
+	if model in [0,2,11]:rebuild_shell()
+
+func rebuild_shell() -> void:
+	for child in shell.get_children():
+		shell.remove_child(child)
+		child.queue_free()
+	wheels=Art.fleet(shell,model,Catalog.PAINTS[paint_index],not (model in [0,2,11] and smooth_exterior))
+	build_signal_lamps()
+
+func set_driving_experience(unlimited: bool, limit: int, assist: bool=true) -> void:
+	transmission.unlimited_limit=float(limit) if unlimited and limit in Gearbox.FREE_LIMITS else 0.0
+	high_speed_assist=assist
+
+func effective_speed_cap() -> float:
+	if transmission.unlimited_limit>0.0:return transmission.unlimited_limit
+	return minf(speed_cap,Catalog.TOPS[model])
 
 func lamp_at(point: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
 	var node:=MeshInstance3D.new()
@@ -126,6 +176,7 @@ func lamp_at(point: Vector3,dimensions: Vector3,tint: Color) -> MeshInstance3D:
 func build_signal_lamps() -> void:
 	signal_lamps.clear()
 	stop_lamps.clear()
+	reverse_lamps.clear()
 	var dims:=Catalog.SIZES[model]
 	var y:=dims.y*0.46
 	var width:=minf(0.22,dims.x*0.15)
@@ -133,6 +184,7 @@ func build_signal_lamps() -> void:
 		for z in [-1.0,1.0]:
 			signal_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.38,y,float(z)*(dims.z*0.5+0.035)),Vector3(width,0.065,0.045),Color("ffae22")))
 		stop_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.23,y+0.085,dims.z*0.5+0.041),Vector3(width,0.055,0.045),Color("ff2535")))
+		reverse_lamps.append(lamp_at(Vector3(float(side)*dims.x*0.16,y-0.018,dims.z*0.5+0.042),Vector3(width*0.56,0.045,0.038),Color("dcecff")))
 
 func set_indicator(mode: int) -> void:
 	indicator_mode=0 if indicator_mode==mode else clampi(mode,0,3)
@@ -149,6 +201,9 @@ func update_lamps(dt: float,brake: bool) -> void:
 	for lamp in stop_lamps:
 		var material:=lamp.material_override as StandardMaterial3D
 		material.emission_energy_multiplier=2.0 if brake or parking_brake else (0.3 if headlight_on else 0.0)
+	for lamp in reverse_lamps:
+		var material:=lamp.material_override as StandardMaterial3D
+		material.emission_energy_multiplier=1.5 if transmission.gear<0 else 0.0
 
 func set_headlights(on: bool) -> void:
 	headlight_on = on
@@ -157,10 +212,16 @@ func set_headlights(on: bool) -> void:
 			light.visible = on
 
 func honk() -> void:
-	if is_instance_valid(horn_audio):
+	if is_instance_valid(horn_audio) and horn_gain>0.0:
+		horn_audio.volume_db=-10.0+linear_to_db(horn_gain)
 		horn_audio.play()
 
 func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog: float = 0.0, handbrake: bool = false) -> void:
+	# Reject invalid simulation intervals before touching drivetrain or transforms.
+	if not is_finite(delta) or delta <= 0.0:
+		return
+	if not is_finite(analog):
+		analog = 0.0
 	last_impact = 0.0
 	impact_cooldown=maxf(0.0,impact_cooldown-delta)
 	if not position.is_finite():
@@ -170,16 +231,21 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	if not is_finite(speed):speed=0.0
 	if not is_finite(rotation.y):rotation.y=0.0
 	var previous_speed := absf(speed)
-	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake)
+	speed = transmission.step(speed,delta,gas and fuel_available and not parking_brake,brake and not parking_brake and not handbrake)
 	if parking_brake:
 		speed=move_toward(speed,0.0,24.0*delta)
-	update_lamps(delta,brake or handbrake)
-	if speed>speed_cap/3.6: speed = move_toward(speed,speed_cap/3.6,delta*20.0)
+	var reverse_power:=transmission.automatic and transmission.gear<0 and speed<0.0
+	update_lamps(delta,(brake and not reverse_power) or handbrake)
+	if transmission.unlimited_limit==0.0 and speed_cap<Catalog.TOPS[model] and speed>speed_cap/3.6:
+		speed=move_toward(speed,speed_cap/3.6,delta*20.0)
 	var steer := clampf((1.0 if left else 0.0) - (1.0 if right else 0.0)+analog,-1.0,1.0)
 	if handbrake:
 		speed = move_toward(speed,0.0,24.0*delta)
-	steer_smoothed = move_toward(steer_smoothed,steer,delta*4.5)
-	var steering_angle := steer_smoothed * lerpf(0.52,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
+	steer_smoothed = move_toward(steer_smoothed,steer,delta*steering_response)
+	var steering_angle := steer_smoothed * lerpf(maximum_steer,0.022,pow(clampf(absf(speed)/Gearbox.TOP_SPEED,0.0,1.0),0.65))
+	if absf(speed)>Gearbox.TOP_SPEED:
+		var weighting:=Gearbox.TOP_SPEED/absf(speed)
+		steering_angle*=weighting*weighting if high_speed_assist else weighting
 	var prior_yaw:=rotation.y
 	rotation.y += (speed / (Catalog.SIZES[model].z*0.62)) * tan(steering_angle) * delta * drive_grip * steering_gain
 	body_lean = lerpf(body_lean,steer_smoothed*minf(absf(speed)/45.0,1.0)*(0.30 if model==9 else 0.075),minf(delta*5.0,1.0))
@@ -187,27 +253,70 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 	if is_instance_valid(engine_audio):
 		engine_audio.pitch_scale = (0.65 + transmission.rpm/7800.0*1.8)*([1.05,0.94,0.88,0.82][model%4])
 		engine_audio.volume_db = (-23.0 if not gas else -15.0)+linear_to_db(maxf(sound_gain,0.001))
-	# Both current maps are flat. Collision recovery may push a floating body
-	# vertically, especially when AI traffic overlaps. Never allow that displacement.
-	position.y=ROAD_Y
+	if not road_support.is_valid():
+		position.y=ROAD_Y
 	rotation.x=0.0
 	rotation.z=0.0
 	var before:=position
 	var forward:=-global_transform.basis.z
 	forward.y=0.0
-	velocity=forward.normalized()*speed
-	var collision:=move_and_collide(velocity*delta,false,0.002,true)
+	streaming_limited=false
+	if stream_speed_limit.is_valid() and transmission.unlimited_limit>0.0 and absf(speed)>0.05:
+		var projected_heading:=forward.normalized()*signf(speed)
+		var safe_speed: float=stream_speed_limit.call(position,projected_heading,absf(speed),delta)
+		if safe_speed<absf(speed):
+			speed=signf(speed)*safe_speed
+			streaming_limited=true
+	var travel:=forward.normalized()*speed*delta
+	var support:=ROAD_Y
+	if road_support.is_valid():
+		var reference:=position.y-ROAD_Y
+		var next:=Vector2(position.x+travel.x,position.z+travel.z)
+		var height: float=road_support.call(next,reference,0.18+travel.length()*0.16)
+		if not is_finite(height):
+			# Staying on the support plane prevents driving off a deck edge
+			# into a different road level or through the terrain.
+			speed=0.0
+			travel=Vector3.ZERO
+			support=before.y
+		else:
+			support=ROAD_Y+height
+	travel.y=support-before.y
+	velocity=travel/delta
+	# Recovery from a shallow initial contact must allow a separating sweep.
+	# Counting that recovery as another impact can pin a long vehicle on a ramp.
+	var collision:=move_and_collide(travel,false,0.002,false)
+	var invalid_motion:=not position.is_finite() or absf(position.y-before.y)>absf(travel.y)+0.025 or position.distance_to(before)>travel.length()+0.25
+	if invalid_motion:
+		position=before
+		rotation.y=prior_yaw
 	if collision!=null:
 		collision_events+=1
 		if impact_cooldown<=0.0 and previous_speed>2.0:
 			last_impact=maxf(0.0,previous_speed-2.0)*0.45
 			impact_cooldown=0.30
-		if not position.is_finite() or absf(position.y-ROAD_Y)>0.025 or position.distance_to(before)>velocity.length()*delta+0.25:
-			position=before
-			rotation.y=prior_yaw
+	if collision!=null or invalid_motion:
 		speed=0.0
 		velocity=Vector3.ZERO
-	position.y=ROAD_Y
+	var corrected:=position.distance_squared_to(before+travel)>0.000004
+	if corrected and road_support.is_valid():
+		var height: float=road_support.call(Vector2(position.x,position.z),before.y-ROAD_Y,0.25+absf(travel.y))
+		position.y=ROAD_Y+height if is_finite(height) else before.y
+	else:
+		position.y=ROAD_Y if not road_support.is_valid() else (before.y if invalid_motion else support)
+
+	var horizontal_motion:=Vector2(position.x-before.x,position.z-before.z).length()
+	var desired_pitch:=0.0
+	if horizontal_motion>0.01:
+		desired_pitch=atan2(position.y-before.y,horizontal_motion)*signf(travel.dot(forward))
+	elif road_support.is_valid():
+		desired_pitch=road_pitch
+	road_pitch=lerpf(road_pitch,clampf(desired_pitch,-0.12,0.12),minf(delta*9.0,1.0))
+	var longitudinal_load:=clampf((absf(speed)-previous_speed)/delta,-12.0,8.0)
+	var travel_direction:=signf(travel.dot(forward))
+	var weight_transfer:=longitudinal_load*travel_direction*0.0035 if collision==null else 0.0
+	shell.rotation.x=lerpf(shell.rotation.x,road_pitch+weight_transfer,minf(delta*10.0,1.0))
+	headlight_mount.rotation.x=road_pitch
 	velocity.y=0.0
 	var flat := Vector2(position.x, position.z)
 	if flat.length() > world_limit:
@@ -216,17 +325,32 @@ func drive(delta: float, gas: bool, brake: bool, left: bool, right: bool, analog
 		position.z = flat.y
 		speed = 0.0
 	last_valid_position=position
+	if is_instance_valid(cabin) and cabin.visible:
+		cabin.rotation.x=road_pitch
+		cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic,effective_speed_cap())
 	for wheel in wheels:
 		Art.animate_wheel(wheel,speed,delta,steering_angle)
 
-func set_cockpit(on: bool) -> void:
+func ensure_cabin() -> void:
+	if is_instance_valid(cabin) or model not in INTERIOR_MODELS:return
+	cabin=Interior.new()
+	cabin.build(Catalog.SIZES[model],model)
+	add_child(cabin)
+	cabin.rotation.x=road_pitch
+	cabin.show()
+
+func set_cockpit(on: bool,show_interior: bool=true) -> void:
 	shell.visible = not on
+	if on and show_interior:ensure_cabin()
+	if is_instance_valid(cabin):
+		cabin.visible=on and show_interior
+		if cabin.visible:cabin.update_instruments(speed,steer_smoothed,transmission.rpm,transmission.gear,transmission.automatic,effective_speed_cap())
 
 func reset_car() -> void:
 	teleport(Vector2(-5.0,830.0),0.0)
 
-func teleport(point: Vector2,yaw: float) -> void:
-	position = Vector3(point.x,ROAD_Y,point.y)
+func teleport(point: Vector2,yaw: float,height: float=0.0) -> void:
+	position = Vector3(point.x,ROAD_Y+height,point.y)
 	last_valid_position=position
 	impact_cooldown=0.0
 	rotation = Vector3(0,yaw,0)
@@ -234,16 +358,19 @@ func teleport(point: Vector2,yaw: float) -> void:
 	speed = 0.0
 	steer_smoothed=0.0
 	body_lean=0.0
+	road_pitch=0.0
+	if is_instance_valid(headlight_mount):headlight_mount.rotation.x=0.0
+	if is_instance_valid(cabin):cabin.rotation.x=0.0
 	if is_instance_valid(shell):shell.rotation=Vector3.ZERO
 	parking_brake=false
 	transmission.reverse_selected=false
+	transmission.reverse_hold=0.0
 	transmission.gear = 1
 	save_progress()
 
 func save_progress() -> void:
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify({"x": position.x, "z": position.z, "yaw": rotation.y, "automatic": transmission.automatic}))
+	var status:=ProfileStorage.replace_text(save_path,JSON.stringify({"x": position.x, "height": position.y-ROAD_Y, "z": position.z, "yaw": rotation.y, "automatic": transmission.automatic}))
+	if status!=OK:push_warning("Could not save vehicle position: "+error_string(status))
 
 func restore() -> void:
 	if not FileAccess.file_exists(save_path):
@@ -257,8 +384,25 @@ func restore() -> void:
 	var point := Vector2(float(data.get("x", -5)), float(data.get("z", 830)))
 	transmission.automatic = bool(data.get("automatic",true))
 	if point.is_finite() and point.length() <= world_limit:
-		position = Vector3(point.x, ROAD_Y, point.y)
+		var elevation:=0.0
+		if road_support.is_valid():
+			var saved_height:=float(data.get("height",0.0))
+			var current: float=road_support.call(point,saved_height,0.35)
+			if is_finite(current):elevation=current
+		position = Vector3(point.x, ROAD_Y+elevation, point.y)
 		last_valid_position=position
 		var yaw := float(data.get("yaw", 0))
 		if is_finite(yaw):
 			rotation.y = yaw
+
+func stop_audio() -> void:
+	# Call while still in the tree so the mixer can consume pending playback.
+	if is_instance_valid(engine_audio):
+		engine_audio.stop()
+		engine_audio.stream = null
+	if is_instance_valid(horn_audio):
+		horn_audio.stop()
+		horn_audio.stream = null
+
+func _exit_tree() -> void:
+	stop_audio()
