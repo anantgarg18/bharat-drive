@@ -14,20 +14,25 @@ var handlebar:=false
 func build(dimensions: Vector3, model: int) -> void:
 	var utility:=model in [3,7,8,22]
 	handlebar=model==6
-	var sport:=model==0
+	var aero:=model==21
+	var sport:=model in [0,21]
 	var van:=model==8
 	var w:=dimensions.x
 	var h:=dimensions.y
 	var dash_z:=-dimensions.z*0.18
 	var dash_y:=h*(0.65 if van else (0.57 if utility else 0.54))
 	eye=Vector3(w*0.21,h*(0.86 if van else 0.79),dimensions.z*(0.014 if van else 0.055))
+	if aero:
+		dash_z=-dimensions.z*0.205
+		dash_y=h*0.50
+		eye=Vector3(w*0.21,h*0.82,dimensions.z*0.018)
 	if handlebar:
 		dash_z=-0.79
 		dash_y=1.12
 		eye=Vector3(0,1.46,-0.12)
 	var vinyl:=Art.mat(Color("272b32"),0.88)
 	var trim_palette: Dictionary={0:Color("813d26"),1:Color("536367"),2:Color("77624d"),3:Color("6e6a62"),
-		6:Color("d7a93c"),7:Color("9e8261"),8:Color("3d4c56"),10:Color("87a5a1"),11:Color("49394f"),22:Color("354754")}
+		6:Color("d7a93c"),7:Color("9e8261"),8:Color("3d4c56"),10:Color("87a5a1"),11:Color("49394f"),21:Color("39545b"),22:Color("354754")}
 	var insert:=Art.mat(trim_palette.get(model,Color("6c5847")),0.65)
 	var leather:=Art.mat(Color("454c4e") if van or model in [1,10] else Color("34312f"),0.95)
 	var trim:=Art.mat(Color("11171d"),0.85)
@@ -62,6 +67,13 @@ func build(dimensions: Vector3, model: int) -> void:
 			var pillar:=Art.box(staging,Vector3(side*w*0.42,h*0.83,-0.84),Vector3(0.064,h*0.40,0.076),trim)
 			pillar.rotation.x=-0.54
 		Art.box(staging,Vector3(0,h*0.99,-0.65),Vector3(w*0.83,0.085,0.32),vinyl)
+	elif aero:
+		var pillar_height:=h*0.43
+		var pillar_run:=0.56
+		for side in [-1.0,1.0]:
+			var pillar:=Art.box(staging,Vector3(side*w*0.32,h*0.745,-0.90),Vector3(0.045,Vector2(pillar_height,pillar_run).length(),0.045),trim)
+			pillar.rotation.x=atan2(pillar_run,pillar_height)
+		Art.box(staging,Vector3(0,h*0.96,-0.62),Vector3(w*0.66,0.029,0.10),vinyl)
 	if not handlebar:
 		for side in [-1.0,1.0]:
 			var x:=float(side)*w*0.21

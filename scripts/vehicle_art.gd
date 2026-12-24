@@ -10,6 +10,7 @@ const CITY_SHELLS := {
 	3: preload("res://assets/garage/terrain.glb"),
 	10: preload("res://assets/garage/metro.glb"),
 	11: preload("res://assets/garage/swiftback.glb"),
+	21: preload("res://assets/garage/aero_coupe.glb"),
 }
 
 static func mat(color: Color, roughness: float, metal: float = 0.0, glow: float = 0.0) -> StandardMaterial3D:
@@ -233,6 +234,8 @@ static func fleet(parent: Node3D, index: int, paint: Color, high_detail: bool=tr
 	if high_detail and index==19 and ResourceLoader.exists("res://assets/realism/CarConcept.glb"):
 		var imported:=concept_car(parent,paint)
 		if not imported.is_empty():return imported
+	if index==21:
+		return aero_coupe(parent,paint,high_detail)
 	if index>=10 and not CITY_SHELLS.has(index):
 		return sculpted_car(parent,index,paint,high_detail)
 	var body := paint_mat(paint,0.30,0.35)
@@ -356,6 +359,48 @@ static func add_imported_shell(staging: Node3D,index: int,body: Material,glass: 
 			if roof!=null and part.name=="RoofSkin":piece.material_override=roof
 			staging.add_child(piece)
 	source.free()
+
+static func aero_coupe(parent: Node3D,paint: Color,high_detail: bool) -> Array[Node3D]:
+	var body:=paint_mat(paint,0.24,0.48)
+	var glass:=mat(Color("263b49"),0.22,0.24)
+	var trim:=mat(Color("1b2328"),0.62)
+	var metal:=mat(Color("aab5bc"),0.30,0.55)
+	var lamp:=mat(Color("e2f2ff"),0.30,0.0,0.75)
+	var tail:=mat(Color("ed2c46"),0.32,0.0,0.85)
+	var tire:=mat(Color("16191b"),0.93)
+	var staging:=Node3D.new()
+	add_imported_shell(staging,21,body,glass,trim)
+	box(staging,Vector3(0,0.32,-2.13),Vector3(1.38,0.075,0.20),trim)
+	box(staging,Vector3(0,0.40,-2.20),Vector3(0.78,0.12,0.07),trim)
+	box(staging,Vector3(0,0.39,2.135),Vector3(1.54,0.16,0.18),trim)
+	box(staging,Vector3(0,0.60,2.17),Vector3(1.39,0.045,0.085),tail)
+	var wheels: Array[Node3D]=[]
+	for side in [-1.0,1.0]:
+		var headlight:=box(staging,Vector3(side*0.67,0.57,-2.02),Vector3(0.33,0.044,0.11),lamp)
+		headlight.rotation.y=side*0.34
+		var scoop:=box(staging,Vector3(side*0.881,0.52,0.46),Vector3(0.07,0.14,0.45),trim)
+		scoop.rotation.y=side*0.125
+		var mirror:=box(staging,Vector3(side*0.946,0.88,-0.76),Vector3(0.23,0.076,0.15),body)
+		mirror.rotation.y=-side*0.19
+		box(staging,Vector3(side*0.842,0.66,0.16),Vector3(0.031,0.022,0.135),trim)
+		box(staging,Vector3(side*0.60,0.40,2.23),Vector3(0.19,0.063,0.055),metal)
+		for axle in [-1.44,1.44]:
+			var radius:=0.37
+			var pivot:=Node3D.new()
+			pivot.position=Vector3(side*0.86,radius,axle)
+			parent.add_child(pivot)
+			var spin:=Node3D.new()
+			spin.set_meta("radius",radius)
+			spin.set_meta("front",axle<0.0)
+			pivot.add_child(spin)
+			styled_wheel(spin,radius,side,tire,metal,trim,high_detail)
+			wheels.append(spin)
+	var exterior:=MeshInstance3D.new()
+	exterior.name="AeroCoupeExterior"
+	exterior.mesh=batch_meshes(staging,[body,glass,trim,metal,lamp,tail])
+	staging.free()
+	parent.add_child(exterior)
+	return wheels
 
 static func apex_exterior(parent: Node3D,body: Material,glass: Material,trim: Material,metal: Material,lamp: Material,tail: Material) -> void:
 	var staging:=Node3D.new()

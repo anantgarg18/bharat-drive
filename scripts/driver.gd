@@ -4,7 +4,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Gearbox = preload("res://scripts/transmission.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
 const Interior = preload("res://scripts/vehicle_interior.gd")
-const INTERIOR_MODELS := [0,1,2,3,6,7,8,10,11,22]
+const INTERIOR_MODELS := [0,1,2,3,6,7,8,10,11,21,22]
 const Catalog = preload("res://scripts/catalog.gd")
 var transmission := Gearbox.new()
 var collision_shape: BoxShape3D

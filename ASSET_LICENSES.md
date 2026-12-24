@@ -37,3 +37,7 @@ The v0.36 Classic Market arcade and New Colony jali balcony are original geometr
 ### Malviya Nagar Metro Gate 1
 
 `assets/architecture/malviya_metro_gate.glb` is original Bharat Drive geometry generated with Blender by `tools/model_street_entries.py`. The entrance position uses OpenStreetMap node `5586450405` from the ODbL atlas; the canopy and materials are an original interpretation. See [atlas provenance](data/NCR_ATLAS_SOURCE.md).
+
+### Aero Coupe Smooth
+
+`assets/garage/aero_coupe.glb` is an original Bharat Drive mesh from `tools/model_city_fleet.py`. It uses no third-party mesh, branding or texture. Existing licensed detailed variants remain attributed above.

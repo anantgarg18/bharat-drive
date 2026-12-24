@@ -11,8 +11,7 @@ import sys
 import bpy
 
 
-def sculpt(name, sections, exponent):
-    sides = 16
+def sculpt(name, sections, exponent, sides=16):
     verts = []
     for z, width, low, high in sections:
         for i in range(sides):
@@ -116,6 +115,30 @@ def model_apex():
     ], .39)
 
 
+def model_aero_coupe():
+    # The low nose feeds into narrow door sills, then broad rear haunches.
+    sculpt("PaintedBody", [
+        (-2.20, .52, .30, .48), (-2.13, .74, .27, .54),
+        (-1.98, .86, .25, .60), (-1.64, .95, .24, .75),
+        (-1.15, .93, .23, .79), (-.57, .86, .22, .73),
+        (.06, .84, .22, .71), (.61, .90, .23, .76),
+        (1.01, .96, .23, .81), (1.55, .965, .24, .78),
+        (1.89, .90, .25, .70), (2.15, .80, .28, .65),
+        (2.20, .70, .34, .61),
+    ], .28, sides=12)
+    sculpt("Glazing", [
+        (-1.17, .66, .716, .79), (-.94, .68, .70, .92),
+        (-.59, .67, .69, 1.10), (-.26, .66, .69, 1.18),
+        (.18, .65, .69, 1.18), (.59, .67, .70, 1.06),
+        (.92, .68, .72, .91), (1.34, .74, .75, .79),
+    ], .38, sides=12)
+    sculpt("RoofSkin", [
+        (-.58, .57, 1.065, 1.107), (-.32, .61, 1.12, 1.188),
+        (.03, .63, 1.12, 1.21), (.32, .61, 1.09, 1.16),
+        (.57, .57, 1.02, 1.066),
+    ], .40, sides=12)
+
+
 def model_auto():
     sculpt("PaintedBody", [
         (-1.40,.19,.52,.73), (-1.33,.28,.46,.86),
@@ -168,13 +191,15 @@ def model_pickup():
 def main():
     out = Path("assets/garage").resolve()
     out.mkdir(parents=True, exist_ok=True)
-    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*FLEET, "van", "apex", "city_auto", "ridge_pickup"]
+    names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*FLEET, "van", "apex", "aero_coupe", "city_auto", "ridge_pickup"]
     for name in names:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         if name == "van":
             model_van()
         elif name == "apex":
             model_apex()
+        elif name == "aero_coupe":
+            model_aero_coupe()
         elif name == "city_auto":
             model_auto()
         elif name == "ridge_pickup":
