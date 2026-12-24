@@ -48,7 +48,15 @@ func verify() -> void:
 	restored.save_profile()
 	ok=ok and not FileAccess.file_exists(pending)
 	restored.screen.open_progression()
+	await process_frame
+	await process_frame
 	ok=ok and restored.screen.panel_open
+	var visible_rewards:=0
+	for label in restored.screen.body.find_children("*","Label",true,false):
+		if label.text=="Unlocked":
+			visible_rewards+=1
+			ok=ok and label.size.x>=80.0 and restored.screen.get_global_rect().encloses(label.get_global_rect())
+	ok=ok and visible_rewards==2
 	await retire(restored)
 	if ok:print("PASS: two offline rewards, legacy jobs and styles, interrupted-write recovery and usable restart")
 	else:push_error("Progression migration, reward, profile recovery or restart failed")
