@@ -238,3 +238,5 @@ Measured and validated the Executive Sedan stop and yaw targets and the two-surf
 ## development-v45
 
 The Pataudi Road West expansion adds 16.416 km of mapped roads connected to the old NCR graph. Test both directions from Sector 4 using `scripts/test_v45_pataudi_expansion.gd`. Regenerate the area from the original cached or BBBike New Delhi PBF using `ATLAS_PBF=/path/to/NewDelhi.osm.pbf python3 tools/atlas.py`. Keep an eye on the exact Android gates before tagging. The next milestone is improved route selection and driving settings on 16:9 and 20:9, including control reset.
+
+Build 98 succeeded at ceefc4e and is tagged v0.45-rc.1. Both signed APKs are linked in RELEASE_ACCEPTANCE.md. The expanded atlas still peaks at twelve resident-plus-pending chunks on Smooth. Continue with development-v46. Handset acceptance remains pending.

@@ -77,3 +77,12 @@ The standard sedan stops from 60 km/h in 18.257 m on dry asphalt, inside the 16â
 ## v0.45 acceptance
 
 The bounded Pataudi Road West addition contains 16,416.37 m of new source road segments in the connected drivable graph for the local extract. Regeneration preserved the complete prior node and edge arrays and added 527 nodes, 608 edges and 15 streaming tiles. The actual GPS graph routes through 131 nodes westbound from Sector 4 and 122 nodes in the return direction. The Smooth test reached exactly 12 resident-plus-pending chunks and retained the supported surface. Genuine Compatibility screenshots show search, the new route and its departure. GitHub packaging and handset acceptance are tracked separately.
+
+### v0.45-rc.1 Â· Build 98
+
+Build 98 packages `ceefc4e`. All 32 validation groups, Pataudi route and streaming checks, rendered views and both Android exports passed. Both APKs identify version `0.45.0-rc.1` (1098) and passed v1/v2/v3 signature verification. The archives expire on 19 March 2027 at 19:16 UTC. Physical acceptance remains pending.
+
+- [Compatibility APK](https://github.com/anantgarg18/bharat-drive/actions/runs/50528618306/artifacts/17326675769)
+- [Vulkan Mobile APK](https://github.com/anantgarg18/bharat-drive/actions/runs/50528618306/artifacts/17326820465)
+- [Rendered views](https://github.com/anantgarg18/bharat-drive/actions/runs/50528618306/artifacts/17326517113)
+- [Validation and packaging logs](https://github.com/anantgarg18/bharat-drive/actions/runs/50528618306/artifacts/17326780527)
