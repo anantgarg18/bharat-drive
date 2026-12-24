@@ -81,3 +81,10 @@ The bounded Pataudi Road West addition contains 16,416.37 m of new source road s
 ## v0.46 interface
 
 The scripted real NCR UI passes the destination, recenter, graphics preset and touch reset gates at 16:9 and 20:9. Tappable map controls and steering and pedal bounds were checked in both layouts. The desktop render script captures Featured Locations, navigation and settings. Android signing and physical touch are separate gates.
+
+Build 99 packages `6afc4eb`, tagged `v0.46-rc.1`. All 33 validation groups, both rendered aspect ratios and both v1/v2/v3 signed Android exports passed. The APK version is `0.46.0-rc.1` (1099). Archives expire on 24 March 2027 at 19:11 UTC. Handset acceptance remains pending.
+
+- [Compatibility APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51650488942/artifacts/17795130482)
+- [Vulkan Mobile APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51650488942/artifacts/17793849336)
+- [Rendered interface](https://github.com/anantgarg18/bharat-drive/actions/runs/51650488942/artifacts/17795026464)
+- [Validation and package logs](https://github.com/anantgarg18/bharat-drive/actions/runs/51650488942/artifacts/17794881979)

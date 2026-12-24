@@ -242,3 +242,5 @@ The Pataudi Road West expansion adds 16.416 km of mapped roads connected to the 
 ## development-v46
 
 Build 98 is the verified v0.45 baseline at ceefc4e. See the v0.45 branch acceptance record for both signed APKs. v0.46 implements direct NCR menu access, destination search and grouped driving settings. `test_v46_interface.gd` exercises the destination, recenter, preset and reset buttons at 1280×720 and 1600×720. Validate the exact dual APK build before tagging. Follow with per-profile offline progression and interrupted-save recovery on development-v47.
+
+Build 99 passed from 6afc4eb and is tagged v0.46-rc.1. Both APKs and the rendered 16:9 and 20:9 evidence are preserved in RELEASE_ACCEPTANCE.md. Continue offline progression on development-v47.
