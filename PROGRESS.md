@@ -258,3 +258,7 @@ Release QA caught and fixed a bus–truck spawn overlap beyond the old 8.5 m bro
 ## development-v50
 
 The consolidation uses the established gameplay path and package guards. `tools/android_profile.py` transfers the supported older Classic, NCR and control profiles offline between development packages. Local transaction tests cover normal migration, rejection of unexpected members and rollback after a failed second-file commit. Follow TEST_REPORT.md for the real-device matrix. Tag only after the exact dual APK workflow and manifest checks pass. The v0.39 handset performance criteria remain open.
+
+## development-v51 post-candidate work
+
+The original Malviya Nagar Gate 1 canopy uses the mapped OSM entrance and faces the adjacent surface road. A visual-only pedestrian approach stops at mapped street clearance. The Balanced and High landmark adds a 504-triangle, three-material model; Smooth retains the existing marker treatment, and generic subway roofs and posts are batched across each chunk. Use `scripts/test_v51_malviya_gate.gd` for the placement and mesh-budget check, and `tools/preview_v51_malviya_gate.gd` for the matched screenshot camera. The optional branch is independent of v0.50 release acceptance.

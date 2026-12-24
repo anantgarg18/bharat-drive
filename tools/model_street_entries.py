@@ -167,6 +167,35 @@ def colony_lattice():
     panel("Recessed balcony glazing", -1.25, 1.25, .24, 1.62, -.12, -.06, timber)
 
 
+def malviya_metro_gate():
+    sandstone = material("Muted Delhi sandstone", (.53, .29, .19), .91)
+    metal = material("Painted metro canopy steel", (.09, .20, .24), .46, .19)
+    glass = material("Smoked blue entrance glazing", (.11, .27, .30), .38, .24)
+    for side in (-1, 1):
+        x = side * 2.30
+        panel("Station stair parapet", x-.19, x+.19, .02, .73, -1.86, 1.70, sandstone)
+        panel("Parapet cap", x-.24, x+.24, .70, .80, -1.91, 1.74, sandstone)
+        for z in (-1.68, 1.45):
+            panel("Steel entry post", x-.055, x+.055, .63, 3.02, z-.055, z+.055, metal)
+        panel("Side screen", x-.026, x+.026, .78, 2.23, -.95, 1.42, glass)
+        for z in (-.97, .20, 1.39):
+            panel("Screen mullion", x-.057, x+.057, .72, 2.29, z-.038, z+.038, metal)
+        panel("Side screen rail", x-.049, x+.049, 2.22, 2.30, -.98, 1.45, metal)
+    for step in range(5):
+        panel("Entrance tread", -2.08, 2.08, 0.0, .10 + step*.07,
+              -1.68 + step*.35, 1.49, sandstone)
+    panel("Landing backscreen", -2.27, 2.27, .43, 2.39, 1.38, 1.47, glass)
+    width = 2.68
+    arc = [(x, 2.76 + .84*cos((x/width)*pi*.5))
+           for x in (-2.68, -2.3, -1.6, -.8, 0.0, .8, 1.6, 2.3, 2.68)]
+    prism("Segmented arch canopy", arc + [(x, y-.13) for x, y in reversed(arc)],
+          -2.03, 1.92, metal)
+    for z in (-1.82, 1.72):
+        prism("Canopy end rib", [(x, y-.1) for x, y in arc] +
+              [(x, y-.22) for x, y in reversed(arc)], z-.04, z+.04, sandstone)
+    panel("Fascia", -1.85, 1.85, 2.64, 3.02, -2.02, -1.94, metal)
+
+
 def build(output, builder):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     builder()
@@ -192,6 +221,7 @@ if __name__ == "__main__":
         "cyber_station": cyber_station,
         "classic_arcade": classic_arcade,
         "colony_lattice": colony_lattice,
+        "malviya_metro_gate": malviya_metro_gate,
     }
     requested = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else designs
     for name in requested:

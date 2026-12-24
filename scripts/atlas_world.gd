@@ -106,6 +106,7 @@ var delhi_entry_parts: Array=[]
 var gurugram_entry_parts: Array=[]
 var featured_front_parts: Array=[]
 var cyber_station_parts: Array=[]
+var malviya_gate_parts: Array=[]
 var colony_lattice_parts: Array=[]
 
 func _ready() -> void:
@@ -240,6 +241,7 @@ func _ready() -> void:
 		load_parts("res://assets/architecture/sector_seven.glb",2.74),
 		load_parts("res://assets/architecture/new_colony.glb",3.28)]
 	cyber_station_parts=load_parts("res://assets/architecture/cyber_station.glb",4.3)
+	malviya_gate_parts=load_parts("res://assets/architecture/malviya_metro_gate.glb",3.6)
 	colony_lattice_parts=load_parts("res://assets/architecture/colony_lattice.glb",1.95)
 	ground=MeshInstance3D.new()
 	var plane:=PlaneMesh.new()
@@ -1442,35 +1444,99 @@ func build_transit(root: Node3D,data: Dictionary,origin: Vector3) -> void:
 			sign.position=placement.origin+Vector3.UP*2.15+placement.basis.x*4.8
 			root.add_child(sign)
 			root.set_meta("cyber_station",placement.origin)
-	# Generic above-ground entrance markers at mapped subway entrance points only.
+	build_subway_entries(root,data,origin)
+
+func build_subway_entries(root: Node3D,data: Dictionary,origin: Vector3) -> void:
+	var covers: Array[Transform3D]=[]
+	var posts: Array[Transform3D]=[]
 	for poi in data.get("pois",[]):
 		if String(poi[3])!="subway_entrance":continue
 		var pos:=Vector3(float(poi[1]),0,float(poi[2]))
 		if pos.distance_to(origin)>300.0:continue
-		var box:=MeshInstance3D.new()
-		var mesh:=BoxMesh.new()
-		mesh.size=Vector3(3.2,0.23,2.4)
-		box.mesh=mesh
-		box.material_override=entrance_mesh.material
-		box.position=pos+Vector3(0,2.65,0)
-		root.add_child(box)
+		var name:=String(poi[0])
+		if quality_level>0 and name=="Malviya Nagar Metro Station Gate Number 1" and not malviya_gate_parts.is_empty():
+			var selected:=metro_gate_pose(pos,data["r"])
+			if not selected.is_empty():
+				var placement: Transform3D=selected["placement"]
+				var gate:=Node3D.new()
+				gate.name="MalviyaGate"
+				root.add_child(gate)
+				for part in malviya_gate_parts:
+					var alignment: Array[Transform3D]=[placement*part[1]]
+					batch(gate,part[0],alignment,false,part[2])
+				add_subway_label(gate,"MALVIYA NAGAR · GATE 1",placement*Vector3(0,2.78,2.22),placement.basis.get_euler().y,false)
+				add_metro_approach(root,placement,float(selected["curb_distance"]))
+				root.set_meta("malviya_gate",placement)
+				continue
+		covers.append(Transform3D(Basis.from_scale(Vector3(3.2,0.23,2.4)),pos+Vector3(0,2.65,0)))
 		for x in [-1.4,1.4]:
 			for z in [-1.0,1.0]:
-				var leg:=MeshInstance3D.new()
-				var m:=BoxMesh.new()
-				m.size=Vector3(0.13,2.65,0.13)
-				leg.mesh=m
-				leg.material_override=metal_mesh.material
-				leg.position=pos+Vector3(float(x),1.325,float(z))
-				root.add_child(leg)
-		var label:=Label3D.new()
-		label.text=String(poi[0]).left(48)
-		label.font_size=44
-		label.pixel_size=0.0045
-		label.modulate=Color("f4efe5")
-		label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-		label.position=pos+Vector3(0,3.05,0)
-		root.add_child(label)
+				posts.append(Transform3D(Basis.from_scale(Vector3(0.13,2.65,0.13)),pos+Vector3(x,1.325,z)))
+		add_subway_label(root,name.left(48),pos+Vector3(0,3.05,0),0.0,true)
+	batch(root,entrance_mesh,covers,false)
+	batch(root,metal_mesh,posts,false)
+
+func add_subway_label(root: Node3D,title: String,where: Vector3,yaw: float,billboarded: bool) -> void:
+	var sign:=Label3D.new()
+	sign.text=title
+	sign.font_size=44
+	sign.pixel_size=0.0045 if billboarded else 0.008
+	sign.outline_size=4 if billboarded else 2
+	sign.modulate=Color("f4efe5")
+	sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED if billboarded else BaseMaterial3D.BILLBOARD_DISABLED
+	sign.position=where
+	sign.rotation.y=yaw
+	root.add_child(sign)
+
+func add_metro_approach(root: Node3D,placement: Transform3D,curb_distance: float) -> void:
+	# Finish at the mapped pavement edge, leaving the carriageway free.
+	var end:=2.5
+	for step in range(5,floori((curb_distance-0.8)*2.0)+1):
+		var length:=step*0.5
+		var clear:=true
+		for lateral in [-1.55,0.0,1.55]:
+			var sample:=placement*Vector3(lateral,0,length)
+			if not atlas.clear_street_point(Vector2(sample.x,sample.z),0.35):
+				clear=false
+				break
+		if not clear:break
+		end=length
+	if end<=3.5:return
+	var pavement:=placement*Transform3D(Basis.from_scale(Vector3(3.10,0.05,end-1.85)),Vector3(0,0.017,(end+1.85)*0.5))
+	var strips: Array[Transform3D]=[pavement]
+	batch(root,sidewalk_mesh,strips,false)
+
+func metro_gate_pose(anchor: Vector3,roads: Array) -> Dictionary:
+	var point:=Vector2(anchor.x,anchor.z)
+	var curb:=point
+	var best:=100.0*100.0
+	var half_width:=0.0
+	for strip in roads:
+		if int(strip[14])!=0:continue
+		var a:=Vector2(strip[0],strip[1])
+		var b:=Vector2(strip[2],strip[3])
+		var edge:=Geometry2D.get_closest_point_to_segment(point,a,b)
+		var distance:=point.distance_squared_to(edge)
+		if distance<best:
+			best=distance
+			curb=edge
+			half_width=float(strip[4])*0.5
+	if curb.is_equal_approx(point):return {}
+	var outward:=(curb-point).normalized()
+	var along:=Vector2(outward.y,-outward.x)
+	for setback in [2.7,3.6,4.5,5.4]:
+		var center:=point+outward*float(setback)
+		var clear:=true
+		for x in [-2.8,0.0,2.8]:
+			for z in [-2.2,0.0,2.2]:
+				if not atlas.clear_street_point(center+along*x+outward*z,0.25):
+					clear=false
+					break
+			if not clear:break
+		if clear:
+			var heading:=Basis(Vector3.UP,atan2(outward.x,outward.y))
+			return {"placement":Transform3D(heading,Vector3(center.x,0.0,center.y)),"curb_distance":sqrt(best)-float(setback)-half_width}
+	return {}
 
 # Use the mapped Cyber City stop and the closest mapped rail tangent.
 # The roof and widened platforms are approximate, with no new road-level supports.

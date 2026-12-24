@@ -33,3 +33,7 @@ The v0.36 Classic Market arcade and New Colony jali balcony are original geometr
 - The Pataudi Road West extension uses the same OpenStreetMap source and ODbL 1.0 attribution as the NCR atlas. The source window and length calculation are recorded in `tools/atlas.py`. The GitHub workflow keeps the derived database downloadable separately.
 
 - The release workflow restores the pinned v0.45 NCR dataset from `data/ncr-v45-atlas.json.gz`. Its BBBike extract timestamp, original source checksum, derived database checksum and ODbL attribution are recorded in `data/NCR_ATLAS_SOURCE.md`. The Android package includes the generated map used at runtime, and the workflow publishes the independently usable generated database and attribution.
+
+### Malviya Nagar Metro Gate 1
+
+`assets/architecture/malviya_metro_gate.glb` is original Bharat Drive geometry generated with Blender by `tools/model_street_entries.py`. The entrance position uses OpenStreetMap node `5586450405` from the ODbL atlas; the canopy and materials are an original interpretation. See [atlas provenance](data/NCR_ATLAS_SOURCE.md).
