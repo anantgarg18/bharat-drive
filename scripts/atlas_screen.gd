@@ -871,6 +871,9 @@ func open_settings() -> void:
 	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
 		game.toggle_traffic()
 		open_settings())
+	add_button(grid,"Traffic schedule / "+game.traffic_schedule.display(),func():
+		game.toggle_traffic_schedule()
+		open_settings())
 	add_button(grid,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
 		game.cycle_weather()
 		open_settings())

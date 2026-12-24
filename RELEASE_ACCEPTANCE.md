@@ -85,3 +85,7 @@ The scripted real NCR UI passes the destination, recenter, graphics preset and t
 ## v0.47 offline progression
 
 Both reward milestones were tested through normal offline mission handlers. Legacy job completions unlock their matching reward. The game restores the committed profile after an interrupted pending write, including job counts, the speed record and per-vehicle cosmetics. Rendering, Android signatures and handset evidence are separate.
+
+## v0.48 traffic schedule
+
+The three demand levels and six transitions passed the seeded twenty-minute replay at two population caps. The repeated Smooth run returned the same roster fingerprint. The schedule does not remove nearby traffic when demand falls. Existing Classic career and NCR profiles started and drove with the feature off. Rendered evidence and Android exports are verified separately.

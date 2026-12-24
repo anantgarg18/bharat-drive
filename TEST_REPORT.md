@@ -156,3 +156,7 @@ The Executive Sedan's 60 km/h dry braking distance moved from 7.578 m to 18.257 
 ## v0.47 progression and save reliability
 
 `scripts/test_v47_progression.gd` uses the real NCR scene to earn rewards, reload a profile saved before progression existed, preserve an independently stored vehicle style, leave a truncated `.pending` file, and recover the last committed profile. The next ordinary save safely replaces its staging file. Existing Classic career, sandbox and NCR job regressions remain in the integration suite.
+
+## v0.48 traffic
+
+The production NCR traffic scheduler ran 1,200 simulated seconds with each of six stops across the four featured Gurugram districts, Delhi and the expressway. The six-car and twenty-car runs peaked at their caps with no invalid or overlapping sampled poses. During declining demand 30 and 201 nearby poses respectively remained in the pool. The repeated six-car roster hash was 864644474. The legacy scene checks used the normal Classic career and NCR profile reads. Replay `tools/preview_v48_traffic_schedule.gd` for actual overnight, commute and settings renders.

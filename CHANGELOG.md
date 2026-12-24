@@ -144,3 +144,9 @@
 - Track NCR distance, world-displacement speed records and completed passenger and cargo jobs.
 - Unlock the Pearl finish after a completed passenger trip and the Teal plate after a completed cargo delivery. Existing locations, vehicles and stock cosmetics remain available.
 - Migrate prior job completions through the existing offline profile and atomic replacement path.
+
+## v0.48 optional traffic schedule
+
+- Add an opt-in accelerated town clock with overnight, daytime and commuting demand. Demand changes affect new spawns and retain nearby vehicles.
+- Prioritise appropriate vehicles from the existing pool in corporate, residential, market and arterial districts. Existing traffic, graphics and collision caps continue to apply.
+- Store the optional schedule and clock locally, with the existing behaviour as the default for older profiles.

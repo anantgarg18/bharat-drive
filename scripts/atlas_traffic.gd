@@ -5,6 +5,16 @@ const Art=preload("res://scripts/vehicle_art.gd")
 const Catalog=preload("res://scripts/catalog.gd")
 const Atlas=preload("res://scripts/atlas_data.gd")
 const Proxy=preload("res://scripts/traffic_proxy.gd")
+const Featured=preload("res://scripts/featured_gurugram.gd")
+# Existing pool slots. Favour distinct vehicle types only when selecting
+# an empty slot, so a driver's vehicle and safety dimensions stay fixed.
+const SPAWN_PRIORITIES := [
+	[0,2,8,5,1,9,7,4,3,6,10,11], # Corporate
+	[4,1,7,3,0,2,6,8,5,9,10,11], # Residential
+	[3,5,4,8,1,0,7,9,2,6,10,11], # Mixed-use
+	[3,5,7,4,8,1,0,9,2,6,10,11], # Market
+	[9,10,0,2,8,6,5,1,4,11,7,3], # Arterial
+]
 # Reserve before reaching the line, then hold until the rear clears the junction.
 const JUNCTION_APPROACH:=27.0
 const JUNCTION_CLEARANCE:=5.0
@@ -16,6 +26,7 @@ var player: Node3D
 var cars: Array[Node3D]=[]
 var records: Array[Dictionary]=[]
 var density:=16
+var demand_target:=-1
 var rng:=RandomNumberGenerator.new()
 var respawn_timer:=0.0
 var populated:=0
@@ -288,6 +299,36 @@ func reserve_junctions(active_count: int,player_point: Vector3) -> void:
 		var slot: int=junction_candidates[node]
 		junction_owners[node]=Vector2i(slot,int(records[slot].get("incarnation",0)))
 
+func spawn_with_demand(capacity: int,player_point: Vector3) -> void:
+	var population:=0
+	for i in range(capacity):
+		if cars[i].visible and records[i]["a"]>=0 and cars[i].position.distance_squared_to(player_point)<=90000.0:
+			population+=1
+	if population>=demand_target:return
+	var priority:=district_priority(Vector2(player_point.x,player_point.z))
+	var attempts:=0
+	for slot in range(capacity if priority<0 else cars.size()):
+		var i:=slot
+		if priority>=0:i=SPAWN_PRIORITIES[priority][slot%12]+(12 if slot>=12 else 0)
+		if i>=capacity or cars[i].visible:continue
+		spawn(i)
+		attempts+=1
+		if cars[i].visible:population+=1
+		if attempts==2 or population>=demand_target:return
+
+func district_priority(point: Vector2) -> int:
+	var district:=Featured.area(point)
+	if district>=0:return district
+	var cell:=Vector2i(floori(point.x/40.0),floori(point.y/40.0))
+	for x in range(-1,2):
+		for z in range(-1,2):
+			for strip in lanes.get(cell+Vector2i(x,z),[]):
+				if strip[6] not in ["motorway","trunk","primary"]:continue
+				var a:=Vector2(strip[0],strip[1])
+				var b:=Vector2(strip[2],strip[3])
+				if point.distance_squared_to(Geometry2D.get_closest_point_to_segment(point,a,b))<35.0*35.0:return 4
+	return -1
+
 func tick(dt: float) -> void:
 	if not is_finite(dt) or dt<=0.0:return
 	if not is_instance_valid(player):return
@@ -300,6 +341,7 @@ func tick(dt: float) -> void:
 	var spawn_attempts:=0
 	var player_point:=player.global_position
 	var active_count:=mini(density,active_budget)
+	if demand_target>=0 and respawn_timer>0.5:spawn_with_demand(active_count,player_point)
 	reserve_junctions(active_count,player_point)
 	for i in range(cars.size()):
 		var car:=cars[i]
@@ -313,7 +355,7 @@ func tick(dt: float) -> void:
 			car.visible=false
 			car.collision_layer=0
 			r["a"]=-1
-			if respawn_timer>0.5 and spawn_attempts<2:
+			if demand_target<0 and respawn_timer>0.5 and spawn_attempts<2:
 				spawn_attempts+=1
 				spawn(i)
 			continue

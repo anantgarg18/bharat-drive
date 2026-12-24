@@ -246,3 +246,7 @@ Build 98 is the verified v0.45 baseline at ceefc4e. See the v0.45 branch accepta
 ## development-v47
 
 The NCR driving record and two reward milestones are implemented. `test_v47_progression.gd` checks live rewards, legacy job count migration, per-vehicle cosmetics, speed records and recovery from a truncated pending save. `tools/preview_v47_progression.gd` captures the locked and earned states. Verify the exact Android packaging before tagging. Continue the scheduled traffic work on development-v48.
+
+## development-v48
+
+Optional NCR traffic demand is implemented and off by default. Use the Traffic schedule setting to enable it. `test_v48_traffic_schedule.gd` runs twenty simulated minutes across six mapped contexts. It checks a six- and twenty-car cap, all six daily transitions, nearby continuity and a Classic career save loaded with the schedule off. Verify the exact Android build before tagging; continue consolidated defects and package checks on development-v49.

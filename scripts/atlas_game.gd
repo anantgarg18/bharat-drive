@@ -12,6 +12,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Screen = preload("res://scripts/atlas_screen.gd")
 const LocalTraffic=preload("res://scripts/atlas_traffic.gd")
 var traffic: LocalTraffic
+var traffic_schedule:=preload("res://scripts/traffic_demand.gd").new()
 const StreetPeople=preload("res://scripts/atlas_people.gd")
 var pedestrians: StreetPeople
 var environment: Environment
@@ -199,6 +200,7 @@ func _ready() -> void:
 			cycle_weather()
 			traffic_level=clampi(int(cfg.get_value("drive","traffic",1)),0,3)
 			traffic.set_density([0,16,24,8][traffic_level])
+			traffic_schedule.restore_from(cfg)
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
 			car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
@@ -361,6 +363,7 @@ func _physics_process(delta: float) -> void:
 		save_elapsed=0.0
 		save_profile()
 	world.update_around(car.position,false,car.velocity)
+	update_traffic_schedule(delta)
 	traffic.tick(delta)
 	world.update_signals(traffic.signal_time)
 	pedestrians.density=pedestrian_budget
@@ -675,6 +678,14 @@ func orbit_photo(amount: float) -> void:
 	camera.global_position=camera_clearance(anchor,car.global_position+Vector3(sin(angle)*radius,2.1,cos(angle)*radius))
 	camera.look_at(car.global_position+Vector3(0,0.85,0),Vector3.UP)
 
+func update_traffic_schedule(delta: float) -> void:
+	traffic.demand_target=traffic_schedule.advance(delta,mini(traffic.density,traffic.active_budget))
+
+func toggle_traffic_schedule() -> void:
+	traffic_schedule.enabled=not traffic_schedule.enabled
+	update_traffic_schedule(0.0)
+	save_profile()
+
 func toggle_traffic() -> void:
 	traffic_level=(traffic_level+1)%4
 	traffic.set_density([0,16,24,8][traffic_level])
@@ -886,6 +897,7 @@ func save_profile() -> void:
 	jobs.save_to(cfg)
 	styles.save_to(cfg)
 	progression.save_to(cfg)
+	traffic_schedule.save_to(cfg)
 	var status:=ProfileStorage.replace_text(PROFILE,cfg.encode_to_text())
 	if status!=OK:push_warning("Could not save NCR profile: "+error_string(status))
 
