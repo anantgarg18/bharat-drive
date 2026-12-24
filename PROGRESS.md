@@ -278,3 +278,14 @@ The original Malviya Nagar Gate 1 canopy uses the mapped OSM entrance and faces 
 The Aero Coupe now has an original Smooth exterior and a right-hand-drive cockpit with speed, RPM and gear displays. The mesh and animated wheels use 1,260 triangles and 18 material surfaces, compared with 1,024 triangles and 19 surfaces for the previous Smooth exterior and wheels. The test covers dimensions, animated steering and 500 km/h instruments. Replay `tools/preview_v51_aero_coupe.gd` for matched exterior and cockpit camera angles. Verify both Android exports for this independent development build before recommending it for installation.
 
 The optional NCR parking practice has a routed approach and an actual painted bay in a mapped Cyber City lot. Its regression checks normal driving into the bay, zero collisions on the tested approach, orientation and stop rules, and offline persistence. A separate facade-placement index keeps all tested transforms identical and reduces the isolated workload. Use `tools/benchmark_frontage_grid.gd` to reproduce the timing, and TEST_REPORT.md for the scenario. Run both APK gates for this integration. Handset acceptance is still tracked against the frozen v0.50 tag.
+
+### Optional Android integration
+
+Build 108 exported the original Malviya metro entrance and Aero Coupe at `271770a`. All 38 isolated groups, the required gameplay renders, both ARM64 offline packages and signatures v1/v2/v3 passed. Its package version is `0.51.0-dev.108` (1108), separate from the frozen v0.50 candidate.
+
+- [Build 108 exact CI](https://github.com/anantgarg18/bharat-drive/actions/runs/51654777346)
+- [Build 108 Compatibility APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51654777346/artifacts/17796247666)
+- [Build 108 Vulkan Mobile APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51654777346/artifacts/17796547473)
+- [Build 108 genuine exterior, cockpit and station renders](https://github.com/anantgarg18/bharat-drive/actions/runs/51654777346/artifacts/17796616595)
+
+Build 108 artifacts expire 2027-03-24 at 19:40:59 UTC. Build 109, from `461135b`, integrates the parking practice and facade index. Check its [exact CI](https://github.com/anantgarg18/bharat-drive/actions/runs/51656328270) before using those APKs for the next playtest.

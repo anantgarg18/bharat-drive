@@ -28,3 +28,9 @@ Lock the acceptance set below before implementing each version. Changing it requ
 ### Device-dependent v0.39 gate
 
 The v0.39 engineering checkpoint and telemetry instructions are in PERFORMANCE_REPORT.md. Keep its original handset acceptance criteria unchanged. Independent v0.40 navigation work can start from the validated v0.39 development checkpoint while the matched physical runs are pending.
+
+### Engineering handoff after v0.50
+
+The finite engineering scope through v0.50 is preserved in `v0.50-rc.1` at `c3b4cf6`. Build 105 passed both signed Android exports and the consolidated regression suite. The v0.39 matched physical performance gate and the v0.49/v0.50 two-handset installation and gameplay gates stay open. Treat any later improvements as development work on `development-v51`, with their own test evidence and downloadable development packages.
+
+Earlier signed engineering checkpoints created in this sprint are `v0.45-rc.1` (Build 98), `v0.46-rc.1` (99), `v0.47-rc.1` (101), `v0.48-rc.1` (106) and `v0.49-rc.1` (107). See the branch histories and release acceptance records for exact links.
