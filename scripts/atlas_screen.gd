@@ -746,17 +746,23 @@ func open_progression() -> void:
 	var stats:=settings_group(body,"NCR totals")
 	for value in ["Distance  %.1f km"%game.trip_km,"Best speed  %.0f km/h"%game.progression.best_kmh,
 		"Passenger trips  %d"%game.jobs.completed[0],"Cargo deliveries  %d"%game.jobs.completed[1]]:
-		stats.add_child(make_label(value,21))
+		add_record_metric(stats,value,21)
 	var rewards:=settings_group(body,"Garage rewards")
 	var flags: int=game.progression.rewards
-	rewards.add_child(make_label("Pearl body finish",21))
-	rewards.add_child(make_label("Unlocked" if (flags & 1)!=0 else "Complete a passenger trip",17))
-	rewards.add_child(make_label("Teal number plate",21))
-	rewards.add_child(make_label("Unlocked" if (flags & 2)!=0 else "Complete a cargo delivery",17))
+	add_record_metric(rewards,"Pearl body finish",21)
+	add_record_metric(rewards,"Unlocked" if (flags & 1)!=0 else "Complete a passenger trip",17)
+	add_record_metric(rewards,"Teal number plate",21)
+	add_record_metric(rewards,"Unlocked" if (flags & 2)!=0 else "Complete a cargo delivery",17)
 	var links:=HBoxContainer.new()
 	body.add_child(links)
 	add_button(links,"DRIVING JOBS",open_jobs)
 	add_button(links,"GARAGE",open_garage)
+
+func add_record_metric(grid: GridContainer, value: String, font_size: int) -> void:
+	var metric:=make_label(value,font_size)
+	metric.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	metric.custom_minimum_size.y=40.0
+	grid.add_child(metric)
 
 func settings_group(content: VBoxContainer, title: String) -> GridContainer:
 	var heading:=make_label(title,21)

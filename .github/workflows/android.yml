@@ -458,6 +458,7 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           XDG_DATA_HOME="$RUNNER_TEMP/v47-preview" timeout 100s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v47_progression.gd 2>&1 | tee v47-progression.log
           test -s atlas-v47-available.png && test -s atlas-v47-unlocked.png && test -s atlas-v47-garage.png
+          if cmp -s atlas-v47-available.png atlas-v47-unlocked.png; then exit 1; fi
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed' v47-progression.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:

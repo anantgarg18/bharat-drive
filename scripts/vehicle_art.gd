@@ -53,11 +53,10 @@ static func finish_override(source: StandardMaterial3D,finish: int,materials: Di
 	var replacement:=source.duplicate() as StandardMaterial3D
 	replacement.roughness=0.76 if finish==1 else 0.17
 	replacement.metallic=0.08 if finish==1 else 0.46
-	replacement.clearcoat_enabled=finish==3
+	replacement.clearcoat_enabled=false
 	if finish==3:
 		replacement.roughness=0.31
 		replacement.albedo_color=source.albedo_color.lerp(Color("e4edf0"),0.26)
-		replacement.clearcoat=0.38
 	materials[source]=replacement
 	return replacement
 
