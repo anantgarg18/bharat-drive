@@ -148,3 +148,7 @@ The Executive Sedan's 60 km/h dry braking distance moved from 7.578 m to 18.257 
 ## v0.45 map expansion
 
 `test_v45_pataudi_expansion.gd` requires at least 2,000 metres of new connected roads inside the selected source polygon, validates the location and both directed paths, and streams along both routes at the existing Smooth budget with high-speed forward prefetch. It exercises departure clearance and driving for a full-length bus. The prior atlas nodes and edges were independently compared against matching prefixes of the regenerated atlas. `tools/preview_v45_pataudi.gd` captures the actual offline search panel, route and road.
+
+## v0.46 interface
+
+`scripts/test_v46_interface.gd` selects a real Malviya Nagar route, recenters a panned map, changes the graphics preset, and resets altered touch controls through the settings buttons at 1280×720 and 1600×720. It verifies visible button bounds, touch rectangles and saved defaults. `tools/preview_v46_interface.gd` renders the actual interface at both sizes.

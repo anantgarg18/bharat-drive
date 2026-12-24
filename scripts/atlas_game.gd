@@ -215,6 +215,11 @@ func _ready() -> void:
 	profile_ready=loaded
 	if loaded:
 		apply_quality()
+		if get_tree().has_meta("ncr_start_panel"):
+			var panel: String=get_tree().get_meta("ncr_start_panel")
+			get_tree().remove_meta("ncr_start_panel")
+			if panel=="jobs":screen.open_jobs()
+			else:screen.open_search()
 		if get_tree().has_meta("open_featured_gurugram"):
 			get_tree().remove_meta("open_featured_gurugram")
 			screen.open_search()

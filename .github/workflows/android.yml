@@ -200,6 +200,7 @@ jobs:
               "development-v42": ("0.42.0-rc.1", "org.bharatdrive.development.v42", "Bharat Drive v0.42 RC"),
               "development-v43": ("0.43.0-rc.1", "org.bharatdrive.development.v43", "Bharat Drive v0.43 RC"),
               "development-v44": ("0.44.0-rc.1", "org.bharatdrive.development.v44", "Bharat Drive v0.44 RC"),
+              "development-v46": ("0.46.0-rc.1", "org.bharatdrive.development.v46", "Bharat Drive v0.46 RC"),
               "development-v45": ("0.45.0-rc.1", "org.bharatdrive.development.v45", "Bharat Drive v0.45 RC"),
               "chatgpt-v35": (f"0.27-dev.{run}", "org.bharatdrive.candidate", "Bharat Drive Dev"),
           }
@@ -435,6 +436,19 @@ jobs:
           timeout 120s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v45_pataudi.gd 2>&1 | tee v45-pataudi-preview.log
           test -s atlas-v45-search.png && test -s atlas-v45-route.png && test -s atlas-v45-drive.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v45-pataudi-preview.log; then exit 1; fi
+      - name: Verify destination and settings renders at both landscape ratios
+        if: github.ref_name == 'development-v46'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          for bounds in 1280x720 1600x720; do
+            XDG_DATA_HOME="$RUNNER_TEMP/v46-$bounds" timeout 100s xvfb-run -a godot --audio-driver Dummy --path . --resolution "$bounds" --script res://tools/preview_v46_interface.gd 2>&1 | tee "v46-$bounds.log"
+          done
+          for view in places route settings; do
+            test -s "atlas-v46-$view-landscape.png" && test -s "atlas-v46-$view-wide.png"
+          done
+          if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed' v46-*.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: BharatDrive-desktop-previews
@@ -512,6 +526,7 @@ jobs:
             v43-monsoon-preview.log
             v44-braking-preview.log
             v45-pataudi-preview.log
+            v46-*.log
             sprint5-preview.log
             sprint6-preview.log
             realism-test.log

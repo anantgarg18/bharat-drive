@@ -132,3 +132,9 @@
 - Extend the connected NCR map west of Sector 10A using the mapped Pataudi Road approaches, service streets and local building footprints.
 - Add the searchable Pataudi Road West destination and use the existing large-vehicle clearance rule when starting there.
 - Preserve the existing source nodes and edges, new directional restrictions and the twelve-chunk Smooth prefetch budget.
+
+## v0.46 driving interface
+
+- Launch NCR Free Drive, Featured Locations and NCR driving jobs directly from the home screen. Keep Classic Free Drive and resume separate.
+- Add quick destination filters for Malviya Nagar and Pataudi Road West, an explicit map recenter action and a clearer navigation notice.
+- Group settings by function, add a persistent touch-control reset and show revs alongside speed and gear on the exterior driving HUD.

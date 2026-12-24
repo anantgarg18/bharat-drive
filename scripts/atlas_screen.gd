@@ -30,6 +30,7 @@ var right_wheel := false
 var steering_response := 1
 var minimap: RouteMap
 var active_route_map: RouteMap
+var settings_scroll: ScrollContainer
 var map_heading_up:=false
 var large_controls:=true
 const CONTROL_OPACITY: Array[float] = [1.0,0.75,0.55]
@@ -305,6 +306,7 @@ func _draw() -> void:
 			var a:=PI*0.75+PI*1.5*float(i)/12.0
 			var d:=Vector2(cos(a),sin(a))
 			draw_line(dial+d*45,dial+d*51,Color("d9e2e7"),1.5,true)
+		draw_arc(dial,46,PI*0.75,PI*0.75+PI*1.5*clampf(game.car.transmission.rpm/7800.0,0.03,1.0),36,Color("d9a65c"),2,true)
 		center_text(dial-Vector2(0,4),str(int(speed_kmh)),32,Color.WHITE)
 		center_text(dial+Vector2(0,20),"km/h",13,Color("b7c6ce"))
 		center_text(dial+Vector2(0,39),("D" if game.car.transmission.automatic and gear>0 else ("R" if gear<0 else ("N" if gear==0 else str(gear)))),15,accent)
@@ -329,6 +331,7 @@ func _draw() -> void:
 	if game.benchmark_active:
 		center_text(Vector2(size.x*0.5,155 if game.jobs.active() else 124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
 	if notice!="" and game.dest_name=="":
+		card(Rect2(size.x*0.5-206,74,412,30),bg)
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
 
 func draw_rain(strength: float) -> void:
@@ -481,7 +484,9 @@ func begin_panel(title: String) -> void:
 	overlay.offset_right=-34
 	overlay.offset_bottom=-24
 	var st := StyleBoxFlat.new()
-	st.bg_color=Color(0.055,0.065,0.075,0.94)
+	st.bg_color=Color("141c24")
+	st.set_border_width_all(1)
+	st.border_color=Color("384754")
 	st.set_corner_radius_all(7)
 	st.content_margin_left=24
 	st.content_margin_top=18
@@ -494,6 +499,7 @@ func begin_panel(title: String) -> void:
 	var top := HBoxContainer.new()
 	body.add_child(top)
 	var l:=make_label(title,30)
+	l.add_theme_color_override("font_color",Color("f1ddbb"))
 	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(l)
 	add_button(top,"BACK",func():
@@ -506,6 +512,7 @@ func close_panel() -> void:
 		remove_child(overlay)
 		overlay.queue_free()
 	overlay=null
+	settings_scroll=null
 	panel_open=false
 	clear_controls()
 	if game.loaded:game.update_mirror()
@@ -517,8 +524,7 @@ func open_unavailable() -> void:
 	add_button(body,"RETURN TO BHARAT DRIVE",game.leave)
 
 func open_search() -> void:
-	begin_panel("NCR Free Drive / Locations")
-	body.add_child(make_label("Offline road and place index · South Delhi–Gurugram corridor",16))
+	begin_panel("Find a destination")
 	query=LineEdit.new()
 	query.placeholder_text="Search a station, road or neighbourhood"
 	query.custom_minimum_size=Vector2(0,56)
@@ -527,12 +533,15 @@ func open_search() -> void:
 	var row:=HBoxContainer.new()
 	body.add_child(row)
 	add_button(row,"Malviya Nagar Metro",func():quick_search("Malviya Nagar Metro"))
+	add_button(row,"Pataudi Road West",func():quick_search("Pataudi Road West"))
 	add_button(row,"DRIVING JOBS",open_jobs)
 	add_button(row,"DRIVING SETTINGS",open_settings)
 	var scroll:=ScrollContainer.new()
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	results=VBoxContainer.new()
+	results.add_theme_constant_override("separation",10)
 	results.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.add_child(results)
 	query.text_changed.connect(refresh_search)
@@ -564,7 +573,10 @@ func refresh_search(value: String) -> void:
 		if featured_names.has(String(p[0]).to_lower()):continue
 		var row:=HBoxContainer.new()
 		results.add_child(row)
-		add_button(row,str(p[0])+"  /  "+str(p[3]),func():game.set_destination(p))
+		var route_button:=add_button(row,str(p[0]),func():game.set_destination(p))
+		route_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		route_button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		route_button.tooltip_text=str(p[0])
 		var spawn:=add_button(row,"START HERE",func():game.spawn_place(p))
 		spawn.size_flags_horizontal=Control.SIZE_SHRINK_END
 
@@ -590,7 +602,8 @@ func add_featured_location(place: Array) -> void:
 	var actions:=HBoxContainer.new()
 	detail.add_child(actions)
 	add_button(actions,"START HERE",func():game.spawn_place(place))
-	add_button(actions,"SET DESTINATION",func():game.set_destination(place))
+	var route_button:=add_button(actions,"SET DESTINATION",func():game.set_destination(place))
+	route_button.add_theme_color_override("font_color",Color("9be0fb"))
 
 func open_route_map() -> void:
 	begin_panel("Navigation map")
@@ -598,14 +611,14 @@ func open_route_map() -> void:
 	var map_view:=RouteMap.new()
 	active_route_map=map_view
 	map_view.game=game
-	map_view.custom_minimum_size=Vector2(0,300)
+	map_view.custom_minimum_size=Vector2(0,220)
 	map_view.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(map_view)
 	var row:=HBoxContainer.new()
 	body.add_child(row)
 	add_button(row,"ZOOM +",func():map_view.zoom(0.65))
 	add_button(row,"ZOOM −",func():map_view.zoom(1.55))
-	add_button(row,"MY CAR",map_view.recenter)
+	add_button(row,"RECENTER",map_view.recenter)
 	add_button(row,"FULL ROUTE",map_view.fit_route)
 	add_button(row,"SET PIN",func():set_map_pin(map_view))
 	add_button(row,"FIND PLACE",open_search)
@@ -726,17 +739,44 @@ func open_jobs() -> void:
 			if not game.begin_job(index):job_warning.text=notice)
 	body.add_child(job_warning)
 
-func open_settings() -> void:
-	begin_panel("Driving settings")
-	var scroll:=ScrollContainer.new()
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	body.add_child(scroll)
+func settings_group(content: VBoxContainer, title: String) -> GridContainer:
+	var heading:=make_label(title,21)
+	heading.add_theme_color_override("font_color",Color("efd4a9"))
+	content.add_child(heading)
 	var grid:=GridContainer.new()
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	grid.columns=2
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",9)
-	scroll.add_child(grid)
+	content.add_child(grid)
+	return grid
+
+func reset_driving_controls() -> void:
+	use_wheel=true
+	right_wheel=false
+	steering_response=1
+	large_controls=true
+	control_sizes=Vector3i.ZERO
+	wheel_opacity=0
+	accelerator_opacity=0
+	brake_opacity=0
+	clear_controls()
+	save_controls()
+	layout()
+
+func open_settings() -> void:
+	var previous:=settings_scroll.scroll_vertical if is_instance_valid(settings_scroll) and panel_open else 0
+	begin_panel("Driving settings")
+	settings_scroll=ScrollContainer.new()
+	settings_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	settings_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(settings_scroll)
+	var content:=VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",14)
+	settings_scroll.add_child(content)
+	settings_scroll.set_deferred("scroll_vertical",previous)
+	var grid:=settings_group(content,"Driving")
 	add_button(grid,"Driving Experience / "+("Unlimited Free Drive" if game.unlimited_drive else "Realistic"),func():
 		game.unlimited_drive=not game.unlimited_drive
 		game.apply_driving_experience()
@@ -757,6 +797,10 @@ func open_settings() -> void:
 	add_button(grid,"Transmission / "+("Automatic" if game.car.transmission.automatic else "Manual"),func():
 		game.car.transmission.toggle(game.car.speed)
 		open_settings())
+	grid=settings_group(content,"Touch controls")
+	add_button(grid,"Reset driving controls",func():
+		reset_driving_controls()
+		open_settings())
 	add_button(grid,"Steering / "+("WHEEL" if use_wheel else "ARROWS"),func():
 		use_wheel=not use_wheel
 		save_controls()
@@ -769,28 +813,6 @@ func open_settings() -> void:
 		open_settings())
 	add_button(grid,"Steering response / "+["SOFT","NORMAL","QUICK"][steering_response],func():
 		steering_response=(steering_response+1)%3
-		save_controls()
-		open_settings())
-	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","HIGH"][game.quality],func():
-		game.toggle_quality()
-		open_settings())
-	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
-		game.toggle_traffic()
-		open_settings())
-	add_button(grid,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
-		game.cycle_weather()
-		open_settings())
-	add_button(grid,"End monsoon shower" if game.monsoon.remaining>0.0 else "Start monsoon shower",func():
-		game.toggle_monsoon()
-		close_panel())
-	add_button(grid,"Rear-view mirror / "+("ON" if game.mirror_enabled else "OFF"),func():
-		game.mirror_enabled=not game.mirror_enabled
-		save_controls()
-		game.update_mirror()
-		open_settings())
-	add_button(grid,"Map / "+("HEADING UP" if map_heading_up else "NORTH UP"),func():
-		map_heading_up=not map_heading_up
-		minimap.heading_up=map_heading_up
 		save_controls()
 		open_settings())
 	add_button(grid,"Controls / "+("LARGE" if large_controls else "STANDARD"),func():
@@ -817,6 +839,49 @@ func open_settings() -> void:
 		brake_opacity=(brake_opacity+1)%CONTROL_OPACITY.size()
 		save_controls()
 		open_settings())
+	grid=settings_group(content,"Graphics and traffic")
+	add_button(grid,"Graphics / "+["SMOOTH","BALANCED","HIGH"][game.quality],func():
+		game.toggle_quality()
+		open_settings())
+	add_button(grid,"Traffic / "+["OFF","NORMAL","BUSY","LIGHT"][game.traffic_level],func():
+		game.toggle_traffic()
+		open_settings())
+	add_button(grid,"Weather / "+["DAY","SUNSET","NIGHT","RAIN"][game.weather],func():
+		game.cycle_weather()
+		open_settings())
+	add_button(grid,"End monsoon shower" if game.monsoon.remaining>0.0 else "Start monsoon shower",func():
+		game.toggle_monsoon()
+		close_panel())
+	add_button(grid,"FPS / "+str(game.target_fps),func():
+		game.target_fps=60 if game.target_fps==30 else 30
+		Engine.max_fps=game.target_fps
+		game.save_profile()
+		open_settings())
+	add_button(grid,"Adaptive graphics / "+("ON" if game.adaptive_graphics else "OFF"),func():
+		game.adaptive_graphics=not game.adaptive_graphics
+		game.save_profile()
+		open_settings())
+	grid=settings_group(content,"Camera and navigation")
+	add_button(grid,"Rear-view mirror / "+("ON" if game.mirror_enabled else "OFF"),func():
+		game.mirror_enabled=not game.mirror_enabled
+		save_controls()
+		game.update_mirror()
+		open_settings())
+	add_button(grid,"Map / "+("HEADING UP" if map_heading_up else "NORTH UP"),func():
+		map_heading_up=not map_heading_up
+		minimap.heading_up=map_heading_up
+		save_controls()
+		open_settings())
+	add_button(grid,"Clear navigation",func():
+		game.route.clear()
+		game.cursor=0
+		game.prepare_route()
+		game.dest_name=""
+		close_panel())
+	add_button(grid,"Camera / "+["CHASE","COCKPIT","BONNET","ORBIT"][game.camera_mode],func():
+		game.toggle_camera()
+		open_settings())
+	grid=settings_group(content,"Audio")
 	add_button(grid,"Engine audio / "+["NORMAL","LOW","OFF"][game.engine_volume],func():
 		game.engine_volume=(game.engine_volume+1)%game.AUDIO_LEVELS.size()
 		game.apply_audio_settings()
@@ -827,21 +892,7 @@ func open_settings() -> void:
 		game.apply_audio_settings()
 		game.save_profile()
 		open_settings())
-	add_button(grid,"FPS / "+str(game.target_fps),func():
-		game.target_fps=60 if game.target_fps==30 else 30
-		Engine.max_fps=game.target_fps
-		game.save_profile()
-		open_settings())
-	add_button(grid,"Adaptive graphics / "+("ON" if game.adaptive_graphics else "OFF"),func():
-		game.adaptive_graphics=not game.adaptive_graphics
-		game.save_profile()
-		open_settings())
-	add_button(grid,"Clear navigation",func():
-		game.route.clear()
-		game.cursor=0
-		game.prepare_route()
-		game.dest_name=""
-		close_panel())
+	grid=settings_group(content,"Diagnostics")
 	add_button(grid,"Live diagnostics / "+("ON" if show_diagnostics else "OFF"),func():
 		show_diagnostics=not show_diagnostics
 		open_settings())
@@ -853,6 +904,6 @@ func open_settings() -> void:
 		game.start_benchmark(1200.0))
 	add_button(grid,"Back to pause menu",open_pause)
 	if not game.benchmark_result.is_empty():
-		body.add_child(make_label("Last device test: %.1f FPS average | %.1f ms p95 | %d slow frames"%[game.benchmark_result["mean_fps"],game.benchmark_result["p95_ms"],game.benchmark_result["hitches"]],14))
-	body.add_child(make_label("Performance: %d FPS · Render scale %.0f%% · %d draw calls · %d primitives"%[cached_fps,game.live_scale*100.0,game.last_draw_calls,game.last_triangles],14))
-	body.add_child(make_label("Automatic: tap D/R at rest; accelerator drives in selected direction. P holds the parking brake.\nOpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. Collect Cars by drcollect, CC BY 4.0 (adapted), github.com/drcollect/collect-cars. Daily-use car models by vinish.dev, CC BY 4.0 (adapted), vinish.dev/free-3d-models/realistic-cars. No affiliation with GTA or vehicle manufacturers.",14))
+		content.add_child(make_label("Last device test: %.1f FPS average | %.1f ms p95 | %d slow frames"%[game.benchmark_result["mean_fps"],game.benchmark_result["p95_ms"],game.benchmark_result["hitches"]],14))
+	content.add_child(make_label("Performance: %d FPS · Render scale %.0f%% · %d draw calls · %d primitives"%[cached_fps,game.live_scale*100.0,game.last_draw_calls,game.last_triangles],14))
+	content.add_child(make_label("Hold the brake after stopping to reverse in Automatic. Where D/R is available, select a direction at rest. P applies the parking brake.\nOpenStreetMap geometry. Concept car: Eric Chadwick / Darmstadt Graphics Group GmbH, CC BY 4.0 (adapted). Poly Haven and tevy CC0 assets. Collect Cars by drcollect, CC BY 4.0 (adapted), github.com/drcollect/collect-cars. Daily-use car models by vinish.dev, CC BY 4.0 (adapted), vinish.dev/free-3d-models/realistic-cars. No affiliation with GTA or vehicle manufacturers.",14))

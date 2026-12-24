@@ -109,6 +109,7 @@ func _ready() -> void:
 	layer.add_child(menu)
 	menu.resume_requested.connect(_resume)
 	menu.atlas_requested.connect(_open_atlas)
+	menu.atlas_panel_requested.connect(_open_atlas)
 	menu.vehicle_requested.connect(_select_vehicle)
 	menu.mission_requested.connect(_start_mission)
 	menu.cancel_requested.connect(_cancel_mission)
@@ -283,9 +284,10 @@ func _switch_quality() -> void:
 	career.save()
 
 var changing_scene := false
-func _open_atlas() -> void:
+func _open_atlas(panel: String="") -> void:
 	if changing_scene or closing:return
 	changing_scene = true
+	if not panel.is_empty():get_tree().set_meta("ncr_start_panel",panel)
 	career.save()
 	car.save_progress()
 	car.stop_audio()

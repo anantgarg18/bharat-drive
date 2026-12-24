@@ -3,6 +3,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Career = preload("res://scripts/career.gd")
 const Art = preload("res://scripts/vehicle_art.gd")
 signal resume_requested
+signal atlas_panel_requested(panel: String)
 signal atlas_requested
 signal vehicle_requested(index: int,paint: int)
 signal mission_requested(index: int)
@@ -96,7 +97,7 @@ func rebuild() -> void:
 	frame.add_child(body)
 	var header := HBoxContainer.new()
 	body.add_child(header)
-	var title := make_label("BHARAT DRIVE  /  NCR",29,Color("e9e4d8"))
+	var title := make_label("Bharat Drive",29,Color("e9e4d8"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	button(header,"DRIVE  >",func(): resume_requested.emit(),true).size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -131,22 +132,23 @@ func rebuild() -> void:
 		var showcase:=VBoxContainer.new()
 		showcase.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		layout_row.add_child(showcase)
-		showcase.add_child(make_label("BHARAT  DRIVE",43,Color("f0d5aa")))
 		garage_preview(showcase)
 		showcase.add_child(make_label(Catalog.name_for(selected)+"    •    OFFLINE",22))
 		var actions:=VBoxContainer.new()
 		actions.custom_minimum_size=Vector2(350,0)
 		actions.add_theme_constant_override("separation",12)
 		layout_row.add_child(actions)
-		button(actions,"PLAY  >  REAL NCR",func():atlas_requested.emit(),true)
-		button(actions,"FREE DRIVE",func():
+		button(actions,"NCR FREE DRIVE",func():atlas_requested.emit(),true)
+		button(actions,"FEATURED LOCATIONS",func():atlas_panel_requested.emit("locations"))
+		button(actions,"NCR DRIVING JOBS",func():atlas_panel_requested.emit("jobs"))
+		button(actions,"CLASSIC FREE DRIVE",func():
 			play_mode_requested.emit(true)
 			open_page(4))
 		button(actions,"CAREER",func():
 			play_mode_requested.emit(false)
 			open_page(2))
 		button(actions,"GARAGE",func():open_page(1))
-		button(actions,"CONTINUE",func():resume_requested.emit())
+		button(actions,"RESUME CLASSIC",func():resume_requested.emit())
 		button(actions,"SETTINGS",func():open_page(3))
 		button(actions,"RECOVER VEHICLE",func():
 			reset_requested.emit()
