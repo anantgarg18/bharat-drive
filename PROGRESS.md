@@ -250,3 +250,14 @@ The NCR driving record and two reward milestones are implemented. `test_v47_prog
 ## development-v48
 
 Optional NCR traffic demand is implemented and off by default. Use the Traffic schedule setting to enable it. `test_v48_traffic_schedule.gd` runs twenty simulated minutes across six mapped contexts. It checks a six- and twenty-car cap, all six daily transitions, nearby continuity and a Classic career save loaded with the schedule off. Verify the exact Android build before tagging; continue consolidated defects and package checks on development-v49.
+
+### v0.48 signed checkpoint
+
+Build 106 packages `99af977` as `0.48.0-rc.1` (1106), with both v1/v2/v3 signatures and 35 strict regression groups. Build 102 failed because its external map providers were unavailable. Build 106 uses the committed ODbL snapshot. The next milestone is the consolidated QA checkpoint on `development-v49`.
+
+- [Exact CI](https://github.com/anantgarg18/bharat-drive/actions/runs/51652914097)
+- [Compatibility APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51652914097/artifacts/17796355222)
+- [Vulkan Mobile APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51652914097/artifacts/17796560768)
+- [Genuine desktop renders](https://github.com/anantgarg18/bharat-drive/actions/runs/51652914097/artifacts/17795993026)
+
+Artifacts expire 2027-03-24 at 19:28:16 UTC. Physical-device acceptance remains pending.
