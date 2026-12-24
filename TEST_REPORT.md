@@ -180,3 +180,15 @@ Run the same Compatibility build on a low-end reference phone and a capable phon
 5. Start a monsoon shower, enable scheduled traffic and observe density change without a nearby respawn. Disable the schedule, restart and confirm the previous traffic setting.
 6. Verify successive Unlimited limits through 500 km/h on a clear route, test high-speed braking and check the speed safeguard at an unloaded chunk boundary. Observe Smooth's resident-plus-pending cap.
 7. For each of the two reference devices repeat the matched twenty-minute protocol in PERFORMANCE_REPORT.md against the verified v0.39 baseline. Record median FPS, median and p95 frame time, memory before and after, thermal state, visible stalls and any OS throttling. Keep the reports alongside the exact APK build IDs.
+
+
+### Exact v0.50 Build 105
+
+CI passed 36/36 strict groups, including atlas import, new traffic schedule replay, legacy save recovery and the offline profile transfer tests. Required 16:9 and 20:9, progression and scheduled-traffic renders passed. Both signatures and the package metadata were checked against the same commit.
+
+| APK | SHA-256 |
+| --- | --- |
+| Compatibility | `e4c4ff817403670007b5d36e4849c57c8db41a01d01b599b58bf7c3a517d8f71` |
+| Vulkan Mobile | `e2d5455aeaf644230af48111e281f25d334b4875d68fa7c54ccdec9f114c5000` |
+
+[CI logs and provenance](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479/artifacts/17796560436)

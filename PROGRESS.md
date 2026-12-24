@@ -1,6 +1,18 @@
 # Bharat Drive resume state
 
-Branch: autonomous-v35. Target v0.35 remains incomplete. Never merge production or publish a stable release without approval. Zero additional expenditure.
+## Current checkpoint
+
+The independently verifiable v0.50 candidate gates are complete. The frozen source is `c3b4cf6`, tagged `v0.50-rc.1`. Build 105 is ARM64, package version `0.50.0-rc.1` (1105). Both debug-signed APKs passed signatures v1, v2 and v3. There is no Internet permission. The twenty-minute v0.39 handset performance gate, the two-device installation and gameplay matrix, and owner approval for production remain open. Additional expenditure was ₹0.
+
+- [Exact GitHub Actions run](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479)
+- [Standard Compatibility APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479/artifacts/17795861348)
+- [Optional Vulkan Mobile APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479/artifacts/17796520424)
+- [Desktop gameplay renders](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479/artifacts/17795352488)
+- [Validation, package metadata and checksums](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479/artifacts/17796560436)
+
+The artifacts expire on 2027-03-24 at 19:28:15 UTC. For a handset pass and offline save transfer, follow TEST_REPORT.md. Keep optional improvements on `development-v51`; start there with the original Malviya Gate 1 entrance and Aero Coupe work. The remaining sections preserve historical checkpoints.
+
+## Historical autonomous-v35 record
 
 ## Verified baseline and build
 - Latest verified source/APK: 8b4e7684cb303ec670db469e4905f6f59c82e766, Build 64, successful run https://github.com/anantgarg18/bharat-drive/actions/runs/49289839699.

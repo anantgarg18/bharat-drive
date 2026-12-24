@@ -160,3 +160,10 @@
 
 - Package the Compatibility and Vulkan Mobile candidates from one source checkpoint with explicit build provenance and file checksums.
 - Add an offline Android debug-profile backup and restore utility for transfers between isolated app packages, preserving a separate archive of the target's previous profile.
+
+
+### v0.50-rc.1 validation
+
+- Build 105 passed the consolidated 36-group regression matrix and both signed ARM64 exports.
+- Pinned the attributed OpenStreetMap atlas to make builds independent of map provider availability.
+- Preserved the exact packaged commit as `v0.50-rc.1`. Handset acceptance and production approval remain open.
