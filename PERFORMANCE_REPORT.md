@@ -67,6 +67,11 @@ Use Build 91 as the baseline for the v0.39 candidate. On each reference phone, s
 
 The shower reuses the road materials, atmosphere and existing lighting. The automated day/night pairs measured no added real-time lights or new resident chunks. The scripted stationary sites report nine resident chunks on Smooth and Balanced, and 25 on High. The existing predictive speed safeguard returned the same value before and during the shower in all six cases. Rain uses one batched line draw with at most 36, 72 or 96 streaks per configured preset. No Android performance claims are made from these checks.
 
+
+### v0.50 Build 105 CI measurements
+
+The Godot/Linux mapped expressway replay measured 500.002 km/h by displacement over 1,451.2 m. Both isolated and live-traffic runs recorded 12 peak resident chunks, six predictive loads and zero governed frames. The longest individual chunk operation was 8.120 ms without live traffic and 7.653 ms with live traffic. These are individual run timings. The v0.39 matched twenty-minute Android performance and thermal gate remains open. [Exact CI logs](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479/artifacts/17796560436)
+
 ## Post-candidate street-front queries
 
 The 40 m frontage grid runs once per streamed tile and limits facade queries to roads whose padded bounds intersect the query cell. Over seven measured iterations across eight map tiles in Godot 4.4.1 Linux headless, median time for 1,307 buildings dropped from 590.297 ms to 57.520 ms, including grid construction. The 829 storefronts and 1,763 facade modules returned the same transform fingerprint, 497709972. This measures the isolated placement workload, and the twelve-chunk Smooth budget is unchanged. Reproduce with `tools/benchmark_frontage_grid.gd` on the baseline and candidate.

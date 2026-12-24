@@ -99,3 +99,8 @@ The release matrix includes the measured sedan braking/yaw gates, graded collisi
 The independently verifiable gates cover the full Godot suite, mapped 500 km/h driving with and without live traffic, genuine interface and traffic renders, separate ARM64 packages without Internet permission, matching package versions, v1/v2/v3 APK signatures and a common source commit. The APK checksums are recorded in the exact run's Build-logs archive.
 
 Both handset acceptance passes, the two-device installation matrix, physical performance and owner approval for production remain open. The earlier v0.39 p95, median FPS, memory and thermal targets are unchanged. The signed debug candidate uses an isolated package in each renderer.
+
+
+### Build 105 evidence
+
+All 36 strict Godot/Python groups, the 500 km/h runs with and without live traffic, and the required desktop render steps passed on `c3b4cf6`. Both `org.bharatdrive.development.v50` and its `.mobile` counterpart are ARM64 with no Internet permission. The package version is `0.50.0-rc.1` (1105) and v1/v2/v3 signatures passed. The two-device installation, offline gameplay and sustained performance gates remain open. [CI and artifacts](https://github.com/anantgarg18/bharat-drive/actions/runs/51652913479)
