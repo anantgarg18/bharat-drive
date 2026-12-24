@@ -486,16 +486,16 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/v48-preview" timeout 110s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script res://tools/preview_v48_traffic_schedule.gd 2>&1 | tee v48-schedule.log
           test -s atlas-v48-traffic-overnight.png && test -s atlas-v48-traffic-commute.png && test -s atlas-v48-traffic-settings.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed' v48-schedule.log; then exit 1; fi
-      - name: Render post-candidate metro entrance and Aero Coupe
+      - name: Render post-candidate metro entrance, Aero Coupe and parking practice
         if: github.ref_name == 'development-v51'
         shell: bash
         run: |
           set -euo pipefail
           export LIBGL_ALWAYS_SOFTWARE=1
-          for view in malviya_gate aero_coupe; do
+          for view in malviya_gate aero_coupe parking; do
             XDG_DATA_HOME="$RUNNER_TEMP/v51-$view" timeout 90s xvfb-run -a godot --audio-driver Dummy --path . --resolution 1280x720 --script "res://tools/preview_v51_$view.gd" 2>&1 | tee "v51-$view.log"
           done
-          for view in malviya-street malviya-entrance aero-front aero-rear aero-cockpit; do
+          for view in malviya-street malviya-entrance aero-front aero-rear aero-cockpit parking-jobs parking-approach parking-map; do
             test -s "atlas-v51-$view.png"
           done
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed' v51-*.log; then exit 1; fi

@@ -160,3 +160,9 @@
 
 - Package the Compatibility and Vulkan Mobile candidates from one source checkpoint with explicit build provenance and file checksums.
 - Add an offline Android debug-profile backup and restore utility for transfers between isolated app packages, preserving a separate archive of the target's previous profile.
+
+## Post-v0.50 development
+
+- Added a mapped, offline Cyber City parking practice with a physical bay, route marker and persistent results.
+- Indexed road-facing architectural placement per chunk while preserving the placement order and transforms.
+- Added a host tool to compare matched twenty-minute handset telemetry without changing the device acceptance criteria.

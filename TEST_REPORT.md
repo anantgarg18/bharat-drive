@@ -180,3 +180,9 @@ Run the same Compatibility build on a low-end reference phone and a capable phon
 5. Start a monsoon shower, enable scheduled traffic and observe density change without a nearby respawn. Disable the schedule, restart and confirm the previous traffic setting.
 6. Verify successive Unlimited limits through 500 km/h on a clear route, test high-speed braking and check the speed safeguard at an unloaded chunk boundary. Observe Smooth's resident-plus-pending cap.
 7. For each of the two reference devices repeat the matched twenty-minute protocol in PERFORMANCE_REPORT.md against the verified v0.39 baseline. Record median FPS, median and p95 frame time, memory before and after, thermal state, visible stalls and any OS throttling. Keep the reports alongside the exact APK build IDs.
+
+## Post-candidate parking and facade indexing
+
+The parking integration test routes from Cyber City, drives the City Compact from the mapped road into the bay and completes the stopped hold with zero collisions at approximately (-2419.59, -761.56). It rejects elevated, moving, crosswise and outside poses and restores completed counts from the normal NCR profile path. The passive outline uses one paint batch and has no collision. The feature remains on `development-v51`.
+
+`test_v51_frontage_grid.gd` compares the new index against all roads in original order at 1,293 mapped buildings, including negative atlas coordinates and both NCR districts. The production storefront and modular facade transforms match exactly.

@@ -4,6 +4,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Featured=preload("res://scripts/featured_gurugram.gd")
 const RouteMap = preload("res://scripts/atlas_route_map.gd")
 const Jobs=preload("res://scripts/ncr_jobs.gd")
+const Parking=preload("res://scripts/parking_practice.gd")
 const GarageStyles=preload("res://scripts/vehicle_style.gd")
 const GarageView = preload("res://scripts/menu.gd")
 var game: Node3D
@@ -320,16 +321,23 @@ func _draw() -> void:
 		var r:=Rect2(size.x*0.5-177,18,354,50)
 		card(r,bg)
 		center_text(r.get_center()-Vector2(0,9),game.dest_name.left(34),17,Color.WHITE)
-		center_text(r.get_center()+Vector2(0,12),"%.1f km"% (game.remaining()/1000.0),16,accent)
-		if game.maneuver_text!="":
+		var bay_distance: float=game.car.position.distance_to(Vector3(Parking.BAY.x,0.05,Parking.BAY.y)) if game.parking.active else INF
+		var near_bay: bool=bay_distance<35.0 and game.dest_name==Parking.TITLE
+		var distance_label: String="Bay · %d m"%roundi(bay_distance) if near_bay else "%.1f km"%(game.remaining()/1000.0)
+		center_text(r.get_center()+Vector2(0,12),distance_label,16,accent)
+		if game.maneuver_text!="" and not near_bay:
 			card(Rect2(size.x*0.5-160,76,320,34),bg)
 			center_text(Vector2(size.x*0.5,93),game.maneuver_text,19,Color.WHITE)
 	# Small feedback line, not a full dashboard.
 	if game.jobs.active():
 		card(Rect2(size.x*0.5-176,116,352,30),bg)
 		center_text(Vector2(size.x*0.5,131),game.jobs.status(),15,Color.WHITE)
+	elif game.parking.active:
+		card(Rect2(size.x*0.5-176,116,352,30),bg)
+		var parking_text: String="Hold still inside the bay" if game.parking.held_time>0.0 else "Stop fully inside the marked bay"
+		center_text(Vector2(size.x*0.5,131),parking_text,15,Color.WHITE)
 	if game.benchmark_active:
-		center_text(Vector2(size.x*0.5,155 if game.jobs.active() else 124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
+		center_text(Vector2(size.x*0.5,155 if game.jobs.active() or game.parking.active else 124),"PERFORMANCE TEST  %.0f s"%maxf(0.0,game.benchmark_duration-game.benchmark_elapsed),16,Color("ffe294"))
 	if notice!="" and game.dest_name=="":
 		card(Rect2(size.x*0.5-206,74,412,30),bg)
 		center_text(Vector2(size.x*0.5,89),notice.left(56),14,Color.WHITE)
@@ -738,6 +746,17 @@ func open_jobs() -> void:
 		var action:="RESTART" if previous else "START"
 		add_button(body,"%s  ·  %d completed"%[action,game.jobs.completed[index]],func():
 			if not game.begin_job(index):job_warning.text=notice)
+	body.add_child(make_label("Cyber City parking practice",23))
+	body.add_child(make_label("Approach the marked bay, align the vehicle and stop inside for one second.",16))
+	if game.parking.active:
+		add_button(body,"CANCEL PARKING PRACTICE",func():
+			game.end_parking()
+			open_jobs())
+	else:
+		add_button(body,"PARKING PRACTICE  ·  %d completed"%game.parking.completed,func():
+			if game.jobs.active():job_warning.text="Finish or cancel the active job first."
+			elif not game.parking.fits(game.car.collision_shape.size):job_warning.text="Choose a smaller vehicle for this bay."
+			elif not game.start_parking():job_warning.text="There is no connected route to the parking bay here.")
 	body.add_child(job_warning)
 	add_button(body,"DRIVING RECORD",open_progression)
 
@@ -745,7 +764,8 @@ func open_progression() -> void:
 	begin_panel("Driving record")
 	var stats:=settings_group(body,"NCR totals")
 	for value in ["Distance  %.1f km"%game.trip_km,"Best speed  %.0f km/h"%game.progression.best_kmh,
-		"Passenger trips  %d"%game.jobs.completed[0],"Cargo deliveries  %d"%game.jobs.completed[1]]:
+		"Passenger trips  %d"%game.jobs.completed[0],"Cargo deliveries  %d"%game.jobs.completed[1],
+		"Parking practices  %d"%game.parking.completed]:
 		add_record_metric(stats,value,21)
 	var rewards:=settings_group(body,"Garage rewards")
 	var flags: int=game.progression.rewards

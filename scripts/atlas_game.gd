@@ -1,8 +1,10 @@
 extends Node3D
 const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Jobs=preload("res://scripts/ncr_jobs.gd")
+const Parking=preload("res://scripts/parking_practice.gd")
 const Featured=preload("res://scripts/featured_gurugram.gd")
 var jobs:=Jobs.new()
+var parking:=Parking.new()
 var progression:=preload("res://scripts/drive_progress.gd").new()
 var styles:=preload("res://scripts/vehicle_style.gd").new()
 const Atlas = preload("res://scripts/atlas_data.gd")
@@ -141,6 +143,7 @@ func _ready() -> void:
 			quality=posmod(int(cfg.get_value("drive","quality",1)),3)
 			styles.restore_from(cfg)
 			jobs.restore_from(cfg)
+			parking.restore_from(cfg)
 			progression.restore_from(cfg,jobs.completed)
 		car = Driver.new()
 		car.smooth_exterior=quality==0
@@ -373,6 +376,10 @@ func _physics_process(delta: float) -> void:
 		update_route_progress(Vector2(car.position.x,car.position.z),delta)
 	if jobs.active():
 		update_job(delta)
+	if parking.tick(car.position,car.rotation.y,car.speed,car.collision_shape.size,delta):
+		clear_parking_route()
+		screen.notice="Parking practice complete"
+		save_profile()
 	update_monsoon(delta)
 	nav_elapsed+=delta
 	if nav_elapsed>=0.25:
@@ -495,11 +502,42 @@ func begin_job(index: int) -> bool:
 		return false
 	var distance:=0.0
 	for i in range(1,outbound.size()):distance+=outbound[i-1].distance_to(outbound[i])
+	parking.cancel()
 	jobs.start(index,origin,destination,clampf(distance/8.0+65.0,120.0,900.0))
 	set_job_route(inbound)
 	screen.close_panel()
 	save_profile()
 	return true
+
+func start_parking() -> bool:
+	if jobs.active() or not parking.fits(car.collision_shape.size):return false
+	var pos:=Vector2(car.position.x,car.position.z)
+	var inbound:=atlas.route(pos,Parking.APPROACH,car.position.y-0.05,0.0)
+	if inbound.is_empty() and pos.distance_to(Parking.BAY)>35.0:return false
+	parking.active=true
+	parking.held_time=0.0
+	route_target=Parking.APPROACH
+	route_target_height=0.0
+	route=inbound
+	cursor=0
+	reroute_elapsed=0.0
+	dest_name=Parking.TITLE
+	prepare_route()
+	screen.close_panel()
+	save_profile()
+	return true
+
+func end_parking() -> void:
+	parking.cancel()
+	clear_parking_route()
+	save_profile()
+
+func clear_parking_route() -> void:
+	if dest_name!=Parking.TITLE:return
+	route.clear()
+	cursor=0
+	dest_name=""
+	prepare_route()
 
 func set_job_route(path: PackedVector2Array) -> void:
 	route_target=jobs.arrival_point()
@@ -895,6 +933,7 @@ func save_profile() -> void:
 	cfg.set_value("drive","has_route",not route.is_empty() and cursor<route.size())
 	cfg.set_value("drive","name",dest_name)
 	jobs.save_to(cfg)
+	parking.save_to(cfg)
 	styles.save_to(cfg)
 	progression.save_to(cfg)
 	traffic_schedule.save_to(cfg)

@@ -66,3 +66,9 @@ Use Build 91 as the baseline for the v0.39 candidate. On each reference phone, s
 ## v0.43 monsoon budgets
 
 The shower reuses the road materials, atmosphere and existing lighting. The automated day/night pairs measured no added real-time lights or new resident chunks. The scripted stationary sites report nine resident chunks on Smooth and Balanced, and 25 on High. The existing predictive speed safeguard returned the same value before and during the shower in all six cases. Rain uses one batched line draw with at most 36, 72 or 96 streaks per configured preset. No Android performance claims are made from these checks.
+
+## Post-candidate street-front queries
+
+The 40 m frontage grid runs once per streamed tile and limits facade queries to roads whose padded bounds intersect the query cell. Over seven measured iterations across eight map tiles in Godot 4.4.1 Linux headless, median time for 1,307 buildings dropped from 590.297 ms to 57.520 ms, including grid construction. The 829 storefronts and 1,763 facade modules returned the same transform fingerprint, 497709972. This measures the isolated placement workload, and the twelve-chunk Smooth budget is unchanged. Reproduce with `tools/benchmark_frontage_grid.gd` on the baseline and candidate.
+
+Summarise the numeric part of the physical v0.39 gate with `python3 tools/compare_android_telemetry.py low-baseline.json low-candidate.json capable-baseline.json capable-candidate.json`. Build 91's in-game baseline report predates its device metadata. Attach the handset model, build numbers, identical route and settings, memory and thermal captures, and sustained-stall observations. The helper's result is limited to the p95 thresholds and the observed low-end median FPS.

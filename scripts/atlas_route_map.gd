@@ -1,4 +1,5 @@
 extends Control
+const Parking=preload("res://scripts/parking_practice.gd")
 var game: Node3D
 var font: Font=ThemeDB.fallback_font
 var small_map:=false
@@ -269,6 +270,13 @@ func _draw() -> void:
 	if not game.route.is_empty():
 		var destination:=point(game.route[-1],mid,angle,scale_value)
 		if not small_map or destination.length()<radius-10.0:draw_circle(center+destination,7,Color("ffc15f"),true,-1,true)
+	if game.parking.active:
+		var bay_offset:=point(Parking.BAY,mid,angle,scale_value)
+		if not small_map or bay_offset.length()<radius-12.0:
+			var mark:=center+bay_offset
+			draw_circle(mark,10,Color("124a5c"),true,-1,true)
+			draw_circle(mark,10,Color("b7eef2"),false,2,true)
+			draw_string(font,mark+Vector2(-4,5),"P",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color.WHITE)
 	var car_point:=point(vehicle_position(),mid,angle,scale_value)
 	var direction:=heading.rotated(-angle)
 	var tip:=center+car_point

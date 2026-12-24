@@ -1,6 +1,8 @@
 extends Node3D
 const Featured=preload("res://scripts/featured_gurugram.gd")
 const Signals=preload("res://scripts/atlas_signals.gd")
+const Parking=preload("res://scripts/parking_practice.gd")
+const FRONTAGE_CELL:=40.0
 var signal_materials: Array[Array]=[]
 var displayed_signal_phase:=-1
 const Atlas = preload("res://scripts/atlas_data.gd")
@@ -419,7 +421,7 @@ func load_next_chunk(pos: Vector3) -> void:
 	var key: String=pending_chunks.pop_front()
 	if atlas.tiles.has(key) and not chunks.has(key):
 		var started:=Time.get_ticks_usec()
-		chunks[key]=create_chunk(atlas.tiles[key],pos)
+		chunks[key]=create_chunk(atlas.tiles[key],pos,key)
 		var elapsed:=float(Time.get_ticks_usec()-started)/1000.0
 		stream_peak_ms=maxf(stream_peak_ms,elapsed)
 		sample_stream_peak_ms=maxf(sample_stream_peak_ms,elapsed)
@@ -626,7 +628,7 @@ static func fork_strip_spans(center: Vector3, direction: Vector3, length: float,
 	var offset := Vector2(direction.x,direction.z)*length*0.5
 	return fork_visible_spans(point-offset,point+offset,road,branches,clearance)
 
-func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
+func create_chunk(data: Dictionary,origin: Vector3,tile_key: String="") -> Node3D:
 	var root:=Node3D.new()
 	add_child(root)
 	var roads: Array[Transform3D]=[]
@@ -696,6 +698,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 	roofs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collision:=PackedVector3Array()
 	land_surfaces(root,data)
+	if tile_key=="-7,-2":build_parking_outline(root,data.get("land",[]))
 	var cropped_nodes: Dictionary={}
 	for road in data["r"]:
 		if road.size()<=17:continue
@@ -995,6 +998,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		body_shape.basis=pier.basis.orthonormalized()
 		obstacles.add_child(body_shape)
 
+	var frontage_roads:=index_frontage_roads(data["r"]) if not data["b"].is_empty() else {}
 	for b in data["b"]:
 		var size:=Vector3(float(b[2]),float(b[4]),float(b[3]))
 		var district_point:=Vector2(float(b[0]),float(b[1]))
@@ -1029,7 +1033,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		var valid_footprint:=footprint(wall_groups[group],roofs,b,p,size.y,collision,terrace,cyber_tower)
 		if valid_footprint:
 			if quality_level>0 and group==4 and p.distance_to(origin)<190.0 and office_entry_count<8:
-				var entry:=streetfront_transform(b,p,data["r"])
+				var entry:=streetfront_transform(b,p,frontage_roads)
 				if not entry.is_empty():
 					var placement: Transform3D=entry["transform"]
 					office_entry_count+=1
@@ -1045,7 +1049,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 						entrance_steps.append(Transform3D(front*Basis.from_scale(Vector3(4.7,0.14,1.05)),
 							base+front.z*0.52+Vector3.UP*0.07))
 			if quality_level>0 and district==0 and group<4 and size.y>=3.0 and seed_value%5==0 and colony_entries.size()<[0,10,18][quality_level] and p.distance_to(origin)<[0.0,110.0,165.0][quality_level] and building_kind in ["yes","house","residential","apartments"]:
-				var entry:=streetfront_transform(b,p,data["r"])
+				var entry:=streetfront_transform(b,p,frontage_roads)
 				if not entry.is_empty():colony_entries.append(entry["transform"])
 			if district==2 and group==4 and not measured and not terrace and quality_level>0 and business_crowns<8 and p.distance_to(origin)<300.0 and not has_pitched_roof(b,p):
 				var crown_size:=Vector2(size.x*0.39,size.z*0.39)
@@ -1071,7 +1075,7 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 			var frontages: Array[Transform3D]=featured_fronts[featured-1]
 			var residential:=building_kind in ["yes","house","residential","apartments"]
 			if frontages.size()<[0,10,18][quality_level] and ((featured==1 and residential) or (featured>1 and (group==5 or residential and seed_value%4==0))):
-				var placement:=streetfront_transform(b,p,data["r"])
+				var placement:=streetfront_transform(b,p,frontage_roads)
 				if not placement.is_empty():
 					var front: Transform3D=placement["transform"]
 					frontages.append(front)
@@ -1090,24 +1094,24 @@ func create_chunk(data: Dictionary,origin: Vector3) -> Node3D:
 		# Detail follows the actual footprint edges, not its bounding box.
 		var added_modules:=0
 		if quality_level>0 and valid_footprint and not terrace and not has_pitched_roof(b,p) and group<4 and size.y>=5.6 and p.distance_to(origin)<[0.0,85.0,145.0][quality_level] and balcony_modules.size()+cage_modules.size()+service_modules.size()<[0,20,42][quality_level]:
-			added_modules=attach_facade_modules(b,p,size,data["r"],balcony_modules,cage_modules,service_modules)
+			added_modules=attach_facade_modules(b,p,size,frontage_roads,balcony_modules,cage_modules,service_modules)
 			module_count+=added_modules
 		if group<4 and not terrace and not has_pitched_roof(b,p) and p.distance_to(origin)<[42.0,75.0,165.0][quality_level] and facade_count<[1000,3500,18000][quality_level] and added_modules==0:
 			facade_count+=facade_detail(b,p,size,windows,warm_windows,window_frames,doors,balcony_rails,parapets,trims,conditioners,awnings)
 		if not has_featured_front and quality_level>0 and valid_footprint and p.distance_to(origin)<[0.0,95.0,165.0][quality_level] and posmod(int(p.x*3+p.z),2)==0 and shutter_bays.size()<[0,16,32][quality_level] and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),11)==0):
-			var front:=streetfront_transform(b,p,data["r"])
+			var front:=streetfront_transform(b,p,frontage_roads)
 			if not front.is_empty():
 				var placement: Transform3D=front["transform"]
 				if append_shop_bay(placement,shutter_bays,shutter_slats,shop_boards,entrance_steps):
 					frontage_count+=1
 		if not has_featured_front and p.distance_to(origin)<180.0 and not shop_parts.is_empty() and shops.size()<18 and (group==5 or building_kind=="yes" and posmod(int(p.x*3+p.z),9)==0) and not (quality_level>0 and posmod(int(p.x*3+p.z),2)==0):
-			var frontage:=streetfront_transform(b,p,data["r"])
+			var frontage:=streetfront_transform(b,p,frontage_roads)
 			if not frontage.is_empty():
 				shops.append(frontage["transform"])
 				commercial_fronts+=1
 		# Preserve collision for nearby structures; oriented bounding boxes approximate irregular footprints.
 		if b.size()>10 and String(b[10])!="" and local_named_buildings<3 and p.distance_to(origin)<115.0:
-			var front:=streetfront_transform(b,p,data["r"])
+			var front:=streetfront_transform(b,p,frontage_roads)
 			if not front.is_empty():
 				var placement: Transform3D=front["transform"]
 				make_building_sign(root,String(b[10]),placement)
@@ -1263,6 +1267,25 @@ func land_surfaces(root: Node3D,data: Dictionary) -> void:
 		if counts[i]==0:continue
 		commit_surface(root,groups[i],materials[i])
 		land_batches+=1
+
+func build_parking_outline(root: Node3D,areas: Array) -> void:
+	var basis:=Basis(Vector3.UP,Parking.YAW)
+	var half:=Parking.SIZE*0.5
+	var stripes: Array[Transform3D]=[]
+	for area in areas:
+		if int(area[0])!=1:continue
+		var polygon:=PackedVector2Array()
+		for vertex in area[1]:polygon.append(Vector2(vertex[0],vertex[1]))
+		if not Geometry2D.is_point_in_polygon(Parking.BAY,polygon):continue
+		for side in [-1.0,1.0]:
+			var lateral: Vector3=basis*Vector3(side*half.x,0,0)
+			var endpoint: Vector3=basis*Vector3(0,0,side*half.y)
+			var center:=Vector3(Parking.BAY.x,0.029,Parking.BAY.y)
+			stripes.append(Transform3D(basis*Basis.from_scale(Vector3(0.11,0.012,Parking.SIZE.y)),center+lateral))
+			stripes.append(Transform3D(basis*Basis.from_scale(Vector3(Parking.SIZE.x,0.012,0.11)),center+endpoint))
+		batch(root,line_mesh,stripes,false)
+		root.set_meta("parking_practice",Parking.BAY)
+		return
 
 func make_road_sign(root: Node3D,name: String,point: Vector3,yaw: float) -> void:
 	var pole:=MeshInstance3D.new()
@@ -1678,9 +1701,29 @@ func build_street_details(root: Node3D,data: Dictionary,origin: Vector3) -> void
 		for lamp in range(3):
 			batch(root,lamps[lamp],lights[axis*3+lamp],false,signal_materials[axis][lamp])
 
+# Include the widest possible facade search margin and keep original road order
+# in each bucket, including the existing tie-breaking for shared carriageways.
+func index_frontage_roads(roads: Array) -> Dictionary:
+	var bins: Dictionary={}
+	for road in roads:
+		var a:=Vector2(road[0],road[1])
+		var b:=Vector2(road[2],road[3])
+		var padding:=Vector2.ONE*(20.0+float(road[4])*0.5)
+		var low:=frontage_cell(a.min(b)-padding)
+		var high:=frontage_cell(a.max(b)+padding)
+		for x in range(low.x,high.x+1):
+			for y in range(low.y,high.y+1):
+				var key:=Vector2i(x,y)
+				if not bins.has(key):bins[key]=[]
+				bins[key].append(road)
+	return bins
+
+func frontage_cell(point: Vector2) -> Vector2i:
+	return Vector2i(floori(point.x/FRONTAGE_CELL),floori(point.y/FRONTAGE_CELL))
+
 # Align generic retail props to a footprint edge facing a nearby real road.
 # No claim that an untagged building is an actual shop.
-func streetfront_transform(b: Array,p: Vector3,roads: Array) -> Dictionary:
+func streetfront_transform(b: Array,p: Vector3,roads: Dictionary) -> Dictionary:
 	if b.size()<7 or b[6].size()<3:return {}
 	var ring:=PackedVector2Array()
 	for raw in b[6]:ring.append(Vector2(float(raw[0])+p.x,float(raw[1])+p.z))
@@ -1697,7 +1740,7 @@ func streetfront_transform(b: Array,p: Vector3,roads: Array) -> Dictionary:
 		var tangent:=(c-a).normalized()
 		var outward:=Vector2(tangent.y,-tangent.x)
 		var mid:=(a+c)*0.5
-		for r in roads:
+		for r in roads.get(frontage_cell(mid),[]):
 			if r.size()>14 and int(r[14])!=0:continue
 			var ra:=Vector2(float(r[0]),float(r[1]))
 			var rb:=Vector2(float(r[2]),float(r[3]))
@@ -1777,7 +1820,7 @@ func make_grass_tuft() -> ArrayMesh:
 
 # Place authored facade modules along road-facing actual footprint edges.
 # Visual interpretation only; not a survey of architectural appearance.
-func attach_facade_modules(b: Array,p: Vector3,size: Vector3,roads: Array,balconies: Array[Transform3D],cages: Array[Transform3D],services: Array[Transform3D]) -> int:
+func attach_facade_modules(b: Array,p: Vector3,size: Vector3,roads: Dictionary,balconies: Array[Transform3D],cages: Array[Transform3D],services: Array[Transform3D]) -> int:
 	if b.size()<7 or b[6].size()<3:return 0
 	if balcony_parts.is_empty() or cage_parts.is_empty() or service_parts.is_empty():return 0
 	var ring:=PackedVector2Array()
@@ -1795,7 +1838,7 @@ func attach_facade_modules(b: Array,p: Vector3,size: Vector3,roads: Array,balcon
 		var tangent:=(c-a).normalized()
 		var outward:=Vector2(tangent.y,-tangent.x)
 		var mid:=(a+c)*0.5
-		for r in roads:
+		for r in roads.get(frontage_cell(mid),[]):
 			var ra:=Vector2(float(r[0]),float(r[1]))
 			var rb:=Vector2(float(r[2]),float(r[3]))
 			if ra.distance_to(rb)<0.2:continue
