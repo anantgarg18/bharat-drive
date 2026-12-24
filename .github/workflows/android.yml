@@ -27,13 +27,12 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Generate seven original 1K textures and engine audio
         run: python3 tools/textures.py
-      - name: Fetch real NCR roads and open materials
+      - name: Restore the pinned offline NCR atlas and open materials
+        shell: bash
         run: |
-          if curl -fL --retry 1 --max-time 180 https://download.bbbike.org/osm/bbbike/NewDelhi/NewDelhi.osm.pbf -o /tmp/ncr.osm.pbf && python3 -m pip install --quiet osmium; then
-            ATLAS_PBF=/tmp/ncr.osm.pbf python3 tools/atlas.py
-          else
-            python3 tools/atlas.py
-          fi
+          set -euo pipefail
+          gzip -dc data/ncr-v45-atlas.json.gz > assets/atlas.json
+          printf '%s\n' 'aee791b3edb276c0cdf4c0062bfe82848529a8701a8b0b638db418c5b8519165  assets/atlas.json' | sha256sum -c -
           python3 tools/atlas_materials.py
           python3 tools/visual_assets.py
           mkdir -p /tmp/atlas-decode
@@ -47,7 +46,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Real-NCR-open-data-ODbL
-          path: assets/atlas.json
+          path: |
+            assets/atlas.json
+            data/NCR_ATLAS_SOURCE.md
       - name: Download Godot and Android templates
         shell: bash
         run: |
