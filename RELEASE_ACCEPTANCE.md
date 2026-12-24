@@ -93,3 +93,9 @@ The three demand levels and six transitions passed the seeded twenty-minute repl
 ## v0.49 consolidated QA
 
 The release matrix includes the measured sedan braking/yaw gates, graded collisions, all Unlimited speed limits, traffic junctions and schedules, expanded-road connectivity, layouts, progression, offline saves and both Android renderers. The added spawn test reproduces and fixes a real bus–truck overlap. Physical installation and gameplay on the two reference handsets remain pending. Audit-only road overlap candidates are tracked in KNOWN_ISSUES.md.
+
+## v0.50 consolidated candidate
+
+The independently verifiable gates cover the full Godot suite, mapped 500 km/h driving with and without live traffic, genuine interface and traffic renders, separate ARM64 packages without Internet permission, matching package versions, v1/v2/v3 APK signatures and a common source commit. The APK checksums are recorded in the exact run's Build-logs archive.
+
+Both handset acceptance passes, the two-device installation matrix, physical performance and owner approval for production remain open. The earlier v0.39 p95, median FPS, memory and thermal targets are unchanged. The signed debug candidate uses an isolated package in each renderer.

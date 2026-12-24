@@ -254,3 +254,7 @@ Optional NCR traffic demand is implemented and off by default. Use the Traffic s
 ## development-v49
 
 Release QA caught and fixed a bus–truck spawn overlap beyond the old 8.5 m broad-phase gap. The targeted regression fails before the fix and passes with separation between road levels preserved. Added strict offline manifest and live-traffic expressway checks for both release integration branches. Check exact CI logs and keep handset installation separately pending. Continue v0.50 from the verified source with the frozen save schema and two signed packages.
+
+## development-v50
+
+The consolidation uses the established gameplay path and package guards. `tools/android_profile.py` transfers the supported older Classic, NCR and control profiles offline between development packages. Local transaction tests cover normal migration, rejection of unexpected members and rollback after a failed second-file commit. Follow TEST_REPORT.md for the real-device matrix. Tag only after the exact dual APK workflow and manifest checks pass. The v0.39 handset performance criteria remain open.

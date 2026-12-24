@@ -164,3 +164,19 @@ The production NCR traffic scheduler ran 1,200 simulated seconds with each of si
 ## v0.49 release verification
 
 `scripts/test_v49_release_safety.gd` fails on the previous fixed-radius spawn clearance and passes on the swept-body clearance. It checks the overlapping bus and truck at 8.51 m, a clear gap and a vehicle six metres above the road. Release CI additionally requires both Android manifests to expose the ARM64 build without Internet permission, and runs the mapped 500 km/h route with live traffic.
+
+## v0.50 profile migration and handset acceptance
+
+The offline profile transfer script is tested with a local shell executing the actual staging and rollback commands. The four host cases cover a three-file migration, preservation of unrelated saves, invalid archive rejection, a failed second-file commit and protection against overwriting a previous backup. Godot tests cover actual legacy profile interpretation and ignoring a truncated pending save. A physical Android transfer remains part of the device checklist.
+
+### Two-device checklist
+
+Run the same Compatibility build on a low-end reference phone and a capable phone. On the capable phone also install and repeat with the Vulkan Mobile APK. Download the GitHub artifact ZIP, extract the contained `BharatDrive.apk` or `BharatDrive-Mobile.apk` and install it on the matching ARM64 handset. The two renderer packages install separately.
+
+1. Save an existing Classic career and NCR drive. Exit the old app, connect USB debugging and back up its exact package ID. For example, use `python3 tools/android_profile.py --package org.bharatdrive.development.v45 backup prior-profile.zip`. Exit the candidate app before restoring. For Compatibility use `python3 tools/android_profile.py --package org.bharatdrive.development.v50 restore prior-profile.zip --previous candidate-before-import.zip`. Use `org.bharatdrive.development.v50.mobile` for the Vulkan package and a different backup name. These commands use the debuggable candidate APKs and a local ADB connection. They do not synchronise files through a network.
+2. Cold-launch in airplane mode after process stop. Confirm Classic and NCR, previous position, control sizes and opacity, both mission counts, earned cosmetics and driving settings. Test cancellation and restart of a passenger or cargo job and another quit/reload.
+3. Check 16:9 or wide landscape touch as applicable, including cutouts. Hold steering and throttle together, then brake, mirror the controls, use manual G−/G+ through reverse and neutral, and verify automatic reverse braking and forward recovery.
+4. Drive to the four featured Gurugram locations, Malviya Nagar and Pataudi Road West. Recenter and pinch the map, miss a GPS turn deliberately, drive across a flyover and through Sikandarpur in both directions. Check level-aware recovery after impact.
+5. Start a monsoon shower, enable scheduled traffic and observe density change without a nearby respawn. Disable the schedule, restart and confirm the previous traffic setting.
+6. Verify successive Unlimited limits through 500 km/h on a clear route, test high-speed braking and check the speed safeguard at an unloaded chunk boundary. Observe Smooth's resident-plus-pending cap.
+7. For each of the two reference devices repeat the matched twenty-minute protocol in PERFORMANCE_REPORT.md against the verified v0.39 baseline. Record median FPS, median and p95 frame time, memory before and after, thermal state, visible stalls and any OS throttling. Keep the reports alongside the exact APK build IDs.

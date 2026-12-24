@@ -210,6 +210,7 @@ jobs:
               "development-v42": ("0.42.0-rc.1", "org.bharatdrive.development.v42", "Bharat Drive v0.42 RC"),
               "development-v43": ("0.43.0-rc.1", "org.bharatdrive.development.v43", "Bharat Drive v0.43 RC"),
               "development-v44": ("0.44.0-rc.1", "org.bharatdrive.development.v44", "Bharat Drive v0.44 RC"),
+              "development-v50": ("0.50.0-rc.1", "org.bharatdrive.development.v50", "Bharat Drive v0.50 RC"),
               "development-v49": ("0.49.0-rc.1", "org.bharatdrive.development.v49", "Bharat Drive v0.49 RC"),
               "development-v48": ("0.48.0-rc.1", "org.bharatdrive.development.v48", "Bharat Drive v0.48 RC"),
               "development-v47": ("0.47.0-rc.1", "org.bharatdrive.development.v47", "Bharat Drive v0.47 RC"),
@@ -509,6 +510,9 @@ jobs:
           trap 'cp /tmp/bd-original-project.godot project.godot; cp /tmp/bd-original-export.cfg export_presets.cfg' EXIT
           sed -i 's/GL Compatibility/Mobile/g; s/="gl_compatibility"/="mobile"/g' project.godot
           sed -i 's/org.bharatdrive.candidate/org.bharatdrive.candidate.mobile/g; s/org\.bharatdrive\.development\(\.v[0-9][0-9]*\)\?"/org.bharatdrive.development\1.mobile"/g; s/org.bharatdrive.prototype/org.bharatdrive.mobile/g; s/package\/name="Bharat Drive"/package\/name="Bharat Drive Mobile"/g' export_presets.cfg
+          if [ "$GITHUB_REF_NAME" = 'development-v50' ]; then
+            sed -i 's/package\/name="Bharat Drive v0.50 RC"/package\/name="Bharat Drive Vulkan RC"/' export_presets.cfg
+          fi
           godot --headless --path . --export-debug Android build/BharatDrive-Mobile.apk 2>&1 | tee highend-export.log
           test -s build/BharatDrive-Mobile.apk
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
@@ -535,6 +539,16 @@ jobs:
           path: build/BharatDrive-Mobile.apk
           retention-days: 90
           if-no-files-found: ignore
+      - name: Record exact v0.50 checksum and source provenance
+        if: github.ref_name == 'development-v50'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          {
+            printf 'Source commit %s\nBuild %s\nPackage version %s (%s)\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$BD_VERSION" "$BD_VERSION_CODE"
+            sha256sum build/BharatDrive.apk build/BharatDrive-Mobile.apk
+          } | tee release-build-provenance.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -580,5 +594,6 @@ jobs:
             apk-signatures.txt
             apk-permissions.txt
             apk-mobile-permissions.txt
+            release-build-provenance.txt
             apk-mobile-signatures.txt
           if-no-files-found: ignore

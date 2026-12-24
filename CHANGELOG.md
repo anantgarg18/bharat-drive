@@ -155,3 +155,8 @@
 
 - Prevent a bus and truck from spawning into one another just beyond the old 8.5 m clearance radius. Keep clearance level-aware so flyover traffic remains independent of the surface road.
 - Gate both exported Android manifests on ARM64 and absence of the Internet permission. Repeat the 500 km/h NCR run with live traffic during release integration.
+
+## v0.50 consolidated release candidate
+
+- Package the Compatibility and Vulkan Mobile candidates from one source checkpoint with explicit build provenance and file checksums.
+- Add an offline Android debug-profile backup and restore utility for transfers between isolated app packages, preserving a separate archive of the target's previous profile.
