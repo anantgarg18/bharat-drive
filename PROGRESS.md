@@ -254,3 +254,14 @@ Optional NCR traffic demand is implemented and off by default. Use the Traffic s
 ## development-v49
 
 Release QA caught and fixed a bus–truck spawn overlap beyond the old 8.5 m broad-phase gap. The targeted regression fails before the fix and passes with separation between road levels preserved. Added strict offline manifest and live-traffic expressway checks for both release integration branches. Check exact CI logs and keep handset installation separately pending. Continue v0.50 from the verified source with the frozen save schema and two signed packages.
+
+### v0.49 signed checkpoint
+
+Build 107 packages `5be39c6` as `0.49.0-rc.1` (1107). The pinned atlas restores the mapped traffic signals missing from Build 103's provider snapshot. The 36-group regression matrix, required desktop renders, both ARM64 offline manifests and v1/v2/v3 APK signatures passed. The two-device installation and gameplay matrix remains pending. The consolidated candidate is on `development-v50`.
+
+- [Exact CI run](https://github.com/anantgarg18/bharat-drive/actions/runs/51653479484)
+- [Compatibility APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51653479484/artifacts/17795746727)
+- [Vulkan Mobile APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51653479484/artifacts/17794909952)
+- [Validation and signature logs](https://github.com/anantgarg18/bharat-drive/actions/runs/51653479484/artifacts/17796476961)
+
+Artifacts expire 2027-03-24 at 19:32:04 UTC.
