@@ -89,3 +89,7 @@ Both reward milestones were tested through normal offline mission handlers. Lega
 ## v0.48 traffic schedule
 
 The three demand levels and six transitions passed the seeded twenty-minute replay at two population caps. The repeated Smooth run returned the same roster fingerprint. The schedule does not remove nearby traffic when demand falls. Existing Classic career and NCR profiles started and drove with the feature off. Rendered evidence and Android exports are verified separately.
+
+## v0.49 consolidated QA
+
+The release matrix includes the measured sedan braking/yaw gates, graded collisions, all Unlimited speed limits, traffic junctions and schedules, expanded-road connectivity, layouts, progression, offline saves and both Android renderers. The added spawn test reproduces and fixes a real bus–truck overlap. Physical installation and gameplay on the two reference handsets remain pending. Audit-only road overlap candidates are tracked in KNOWN_ISSUES.md.

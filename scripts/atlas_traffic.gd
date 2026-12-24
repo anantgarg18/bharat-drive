@@ -181,7 +181,8 @@ func spawn(index: int) -> void:
 		var distance_squared:=q.distance_squared_to(p)
 		if distance_squared<27.0*27.0 or distance_squared>300.0*300.0:continue
 		var elevation:=edge_height(start,end,q,progress/length)
-		if not spawn_clear(index,Vector3(q.x,0.05+elevation,q.y)):continue
+		var yaw:=atan2(-direction.x,-direction.y)
+		if not spawn_clear(index,Vector3(q.x,0.05+elevation,q.y),yaw):continue
 		var r:=records[index]
 		r["a"]=a
 		r["b"]=b
@@ -201,14 +202,17 @@ func spawn(index: int) -> void:
 	cars[index].collision_layer=0
 	records[index]["a"]=-1
 
-func spawn_clear(index: int,point: Vector3) -> bool:
+func spawn_clear(index: int,point: Vector3,yaw: float=0.0) -> bool:
 	var size: Vector3=records[index]["size"]
 	for j in range(cars.size()):
 		if j==index or not cars[j].visible:continue
 		var other:=cars[j].position
 		var other_size: Vector3=records[j]["size"]
 		if not vertical_overlap(other.y-point.y,size.y,other_size.y):continue
-		if Vector2(other.x-point.x,other.z-point.z).length_squared()<8.5*8.5:return false
+		var squared:=Vector2(other.x-point.x,other.z-point.z).length_squared()
+		if squared<8.5*8.5:return false
+		# Long angled vehicles can overlap beyond the ordinary spawn gap.
+		if squared<100.0 and rectangles_overlap(point,yaw,size,other,cars[j].rotation.y,other_size):return false
 	return true
 
 func edge_height(a: Vector2,b: Vector2,point: Vector2,fraction: float) -> float:

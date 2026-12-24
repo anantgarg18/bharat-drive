@@ -15,3 +15,7 @@ The Sikandarpur surface conflict near (-1958.35, 415.21) remains visible as over
 The Pataudi corrections reduce the finite-width same-layer unjoined strip inventory to 8,715. Nelson's mapped shared pavement and genuine source intersections still contribute candidates. Traffic now brakes for planned turns, with junction priority and overtaking still incomplete. The district entrances and Classic vaults are reusable and bounded, with map-wide silhouette changes still partial. Handset performance, thermal behaviour and actual Android touch acceptance remain unverified.
 
 The four Gurugram routes use genuine nearby mapped roads and original approximate architecture. Full landmark-by-landmark accuracy, distinctive buildings along the entire approaches, further fleet modelling and physical-device validation remain open. The 500 km/h road demonstration is a controlled traffic-disabled simulation; handset traffic, long high-speed sessions and sustained Android frame pacing remain to be measured.
+
+## Release acceptance boundaries
+
+The v0.49 long-vehicle spawn race reproduced on the old source at an 8.51 m gap and now passes the exact geometry check. Map-wide source overlap counts include shared geometry and remain audit candidates. Earlier handset gates remain open, including installation and the paired v0.39 p95, median FPS, memory and thermal runs. Android debug builds use isolated package IDs. Transferring saves between package IDs requires an explicit backup and restore.

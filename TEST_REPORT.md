@@ -160,3 +160,7 @@ The Executive Sedan's 60 km/h dry braking distance moved from 7.578 m to 18.257 
 ## v0.48 traffic
 
 The production NCR traffic scheduler ran 1,200 simulated seconds with each of six stops across the four featured Gurugram districts, Delhi and the expressway. The six-car and twenty-car runs peaked at their caps with no invalid or overlapping sampled poses. During declining demand 30 and 201 nearby poses respectively remained in the pool. The repeated six-car roster hash was 864644474. The legacy scene checks used the normal Classic career and NCR profile reads. Replay `tools/preview_v48_traffic_schedule.gd` for actual overnight, commute and settings renders.
+
+## v0.49 release verification
+
+`scripts/test_v49_release_safety.gd` fails on the previous fixed-radius spawn clearance and passes on the swept-body clearance. It checks the overlapping bus and truck at 8.51 m, a clear gap and a vehicle six metres above the road. Release CI additionally requires both Android manifests to expose the ARM64 build without Internet permission, and runs the mapped 500 km/h route with live traffic.

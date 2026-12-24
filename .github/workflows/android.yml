@@ -173,6 +173,16 @@ jobs:
           timeout 120s godot --headless --path . --script res://tools/benchmark_featured_expressway.gd 2>&1 | tee unlimited-expressway.log
           grep -q 'EXPRESSWAY peak' unlimited-expressway.log
           if grep -E 'ERROR:|SCRIPT ERROR' unlimited-expressway.log; then exit 1; fi
+      - name: Repeat the real expressway run with live traffic
+        if: github.ref_name == 'development-v49' || github.ref_name == 'development-v50'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/release-expressway-traffic"
+          timeout 130s godot --headless --path . --script res://tools/benchmark_featured_expressway.gd -- --live-traffic 2>&1 | tee release-expressway-traffic.log
+          grep -q 'EXPRESSWAY live traffic pose samples' release-expressway-traffic.log
+          grep -q 'EXPRESSWAY peak' release-expressway-traffic.log
+          if grep -E 'ERROR:|SCRIPT ERROR' release-expressway-traffic.log; then exit 1; fi
       - name: Verify original shop sign shader
         shell: bash
         run: |
@@ -200,6 +210,7 @@ jobs:
               "development-v42": ("0.42.0-rc.1", "org.bharatdrive.development.v42", "Bharat Drive v0.42 RC"),
               "development-v43": ("0.43.0-rc.1", "org.bharatdrive.development.v43", "Bharat Drive v0.43 RC"),
               "development-v44": ("0.44.0-rc.1", "org.bharatdrive.development.v44", "Bharat Drive v0.44 RC"),
+              "development-v49": ("0.49.0-rc.1", "org.bharatdrive.development.v49", "Bharat Drive v0.49 RC"),
               "development-v48": ("0.48.0-rc.1", "org.bharatdrive.development.v48", "Bharat Drive v0.48 RC"),
               "development-v47": ("0.47.0-rc.1", "org.bharatdrive.development.v47", "Bharat Drive v0.47 RC"),
               "development-v46": ("0.46.0-rc.1", "org.bharatdrive.development.v46", "Bharat Drive v0.46 RC"),
@@ -241,6 +252,9 @@ jobs:
             grep -F "package: name='$BD_PACKAGE' versionCode='$BD_VERSION_CODE' versionName='$BD_VERSION'" apk-info.txt
             for scheme in 1 2 3; do grep -Eq "^Verified using v${scheme} scheme.*: true$" apk-signatures.txt; done
           fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions build/BharatDrive.apk | tee apk-permissions.txt
+          grep -Eq "^native-code: 'arm64-v8a'[[:space:]]*$" apk-info.txt
+          if grep -Fq 'android.permission.INTERNET' apk-permissions.txt; then exit 1; fi
           sed -n '1,15p' apk-info.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -439,7 +453,7 @@ jobs:
           test -s atlas-v45-search.png && test -s atlas-v45-route.png && test -s atlas-v45-drive.png
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed|SCRIPT ERROR' v45-pataudi-preview.log; then exit 1; fi
       - name: Verify destination and settings renders at both landscape ratios
-        if: github.ref_name == 'development-v46'
+        if: github.ref_name == 'development-v46' || github.ref_name == 'development-v49' || github.ref_name == 'development-v50'
         shell: bash
         run: |
           set -euo pipefail
@@ -452,7 +466,7 @@ jobs:
           done
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed' v46-*.log; then exit 1; fi
       - name: Render earned progression rewards
-        if: github.ref_name == 'development-v47'
+        if: github.ref_name == 'development-v47' || github.ref_name == 'development-v49' || github.ref_name == 'development-v50'
         shell: bash
         run: |
           set -euo pipefail
@@ -462,7 +476,7 @@ jobs:
           if cmp -s atlas-v47-available.png atlas-v47-unlocked.png; then exit 1; fi
           if grep -E 'ERROR:|SHADER ERROR|Shader compilation failed' v47-progression.log; then exit 1; fi
       - name: Render scheduled NCR traffic demand
-        if: github.ref_name == 'development-v48'
+        if: github.ref_name == 'development-v48' || github.ref_name == 'development-v49' || github.ref_name == 'development-v50'
         shell: bash
         run: |
           set -euo pipefail
@@ -510,6 +524,9 @@ jobs:
             grep -F "package: name='$BD_PACKAGE.mobile' versionCode='$BD_VERSION_CODE' versionName='$BD_VERSION'" apk-mobile-info.txt
             for scheme in 1 2 3; do grep -Eq "^Verified using v${scheme} scheme.*: true$" apk-mobile-signatures.txt; done
           fi
+          "$build_tools/aapt" dump permissions build/BharatDrive-Mobile.apk | tee apk-mobile-permissions.txt
+          grep -Eq "^native-code: 'arm64-v8a'[[:space:]]*$" apk-mobile-info.txt
+          if grep -Fq 'android.permission.INTERNET' apk-mobile-permissions.txt; then exit 1; fi
           sed -n '1,15p' apk-mobile-info.txt
       - uses: actions/upload-artifact@v4
         if: steps.vulkan_export.outcome == 'success'
@@ -556,9 +573,12 @@ jobs:
             highend-export.log
             featured-preview.log
             unlimited-expressway.log
+            release-expressway-traffic.log
             expressway-preview.log
             apk-info.txt
             apk-mobile-info.txt
             apk-signatures.txt
+            apk-permissions.txt
+            apk-mobile-permissions.txt
             apk-mobile-signatures.txt
           if-no-files-found: ignore

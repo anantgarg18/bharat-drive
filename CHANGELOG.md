@@ -150,3 +150,8 @@
 - Add an opt-in accelerated town clock with overnight, daytime and commuting demand. Demand changes affect new spawns and retain nearby vehicles.
 - Prioritise appropriate vehicles from the existing pool in corporate, residential, market and arterial districts. Existing traffic, graphics and collision caps continue to apply.
 - Store the optional schedule and clock locally, with the existing behaviour as the default for older profiles.
+
+## v0.49 release QA
+
+- Prevent a bus and truck from spawning into one another just beyond the old 8.5 m clearance radius. Keep clearance level-aware so flyover traffic remains independent of the surface road.
+- Gate both exported Android manifests on ARM64 and absence of the Internet permission. Repeat the 500 km/h NCR run with live traffic during release integration.

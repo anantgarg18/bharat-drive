@@ -250,3 +250,7 @@ The NCR driving record and two reward milestones are implemented. `test_v47_prog
 ## development-v48
 
 Optional NCR traffic demand is implemented and off by default. Use the Traffic schedule setting to enable it. `test_v48_traffic_schedule.gd` runs twenty simulated minutes across six mapped contexts. It checks a six- and twenty-car cap, all six daily transitions, nearby continuity and a Classic career save loaded with the schedule off. Verify the exact Android build before tagging; continue consolidated defects and package checks on development-v49.
+
+## development-v49
+
+Release QA caught and fixed a bus–truck spawn overlap beyond the old 8.5 m broad-phase gap. The targeted regression fails before the fix and passes with separation between road levels preserved. Added strict offline manifest and live-traffic expressway checks for both release integration branches. Check exact CI logs and keep handset installation separately pending. Continue v0.50 from the verified source with the frozen save schema and two signed packages.
