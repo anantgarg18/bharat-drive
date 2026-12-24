@@ -81,3 +81,7 @@ The bounded Pataudi Road West addition contains 16,416.37 m of new source road s
 ## v0.46 interface
 
 The scripted real NCR UI passes the destination, recenter, graphics preset and touch reset gates at 16:9 and 20:9. Tappable map controls and steering and pedal bounds were checked in both layouts. The desktop render script captures Featured Locations, navigation and settings. Android signing and physical touch are separate gates.
+
+## v0.47 offline progression
+
+Both reward milestones were tested through normal offline mission handlers. Legacy job completions unlock their matching reward. The game restores the committed profile after an interrupted pending write, including job counts, the speed record and per-vehicle cosmetics. Rendering, Android signatures and handset evidence are separate.

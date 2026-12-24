@@ -138,3 +138,9 @@
 - Launch NCR Free Drive, Featured Locations and NCR driving jobs directly from the home screen. Keep Classic Free Drive and resume separate.
 - Add quick destination filters for Malviya Nagar and Pataudi Road West, an explicit map recenter action and a clearer navigation notice.
 - Group settings by function, add a persistent touch-control reset and show revs alongside speed and gear on the exterior driving HUD.
+
+## v0.47 offline driving record
+
+- Track NCR distance, world-displacement speed records and completed passenger and cargo jobs.
+- Unlock the Pearl finish after a completed passenger trip and the Teal plate after a completed cargo delivery. Existing locations, vehicles and stock cosmetics remain available.
+- Migrate prior job completions through the existing offline profile and atomic replacement path.

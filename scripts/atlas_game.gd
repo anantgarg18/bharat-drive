@@ -3,6 +3,7 @@ const ProfileStorage = preload("res://scripts/profile_storage.gd")
 const Jobs=preload("res://scripts/ncr_jobs.gd")
 const Featured=preload("res://scripts/featured_gurugram.gd")
 var jobs:=Jobs.new()
+var progression:=preload("res://scripts/drive_progress.gd").new()
 var styles:=preload("res://scripts/vehicle_style.gd").new()
 const Atlas = preload("res://scripts/atlas_data.gd")
 const World = preload("res://scripts/atlas_world.gd")
@@ -138,11 +139,13 @@ func _ready() -> void:
 		if saved:
 			quality=posmod(int(cfg.get_value("drive","quality",1)),3)
 			styles.restore_from(cfg)
+			jobs.restore_from(cfg)
+			progression.restore_from(cfg,jobs.completed)
 		car = Driver.new()
 		car.smooth_exterior=quality==0
 		car.model=int(cfg.get_value("drive","model",19)) if saved else 2
 		car.paint_index=int(cfg.get_value("drive","paint",2)) if saved else 0
-		car.cosmetic_style=styles.for_vehicle(car.model)
+		car.cosmetic_style=garage_style(car.model)
 		car.world_limit = 20000.0
 		car.road_support = atlas.grades.sample
 		car.stream_speed_limit=world.resident_speed_limit
@@ -199,7 +202,6 @@ func _ready() -> void:
 			camera_mode=clampi(int(cfg.get_value("drive","camera",0)),0,3)
 			car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 			var saved_dest: Variant=cfg.get_value("drive","destination",Vector2.ZERO)
-			jobs.restore_from(cfg)
 			if saved_dest is Vector2 and saved_dest.is_finite() and bool(cfg.get_value("drive","has_route",false)):
 				route_target=saved_dest
 				route_target_height=clampf(float(cfg.get_value("drive","destination_height",0.0)),-6.0,6.0)
@@ -353,6 +355,7 @@ func _physics_process(delta: float) -> void:
 	if car.streaming_limited and not was_limited:
 		screen.notice="Slowing while road data streams"
 	trip_km+=absf(car.speed)*delta/1000.0
+	progression.record_step(before,car.position,delta)
 	save_elapsed+=delta
 	if save_elapsed>10.0:
 		save_elapsed=0.0
@@ -516,6 +519,9 @@ func update_job(delta: float) -> void:
 	else:
 		remove_job_route()
 		screen.notice=jobs.status()
+		var unlocked:=progression.award_for_jobs(jobs.completed)
+		if unlocked==progression.SHUTTLE_REWARD:screen.notice+=" · Pearl finish unlocked"
+		elif unlocked==progression.CARGO_REWARD:screen.notice+=" · Teal plate unlocked"
 	save_profile()
 
 func end_job() -> void:
@@ -762,9 +768,12 @@ func reset_to_road() -> void:
 	pedestrians.reset_nearby()
 	update_camera(1.0)
 
+func garage_style(index: int) -> Vector2i:
+	return progression.allowed_style(styles.for_vehicle(index))
+
 func choose_vehicle(index: int,paint: int,style: Variant=null) -> void:
-	if style is Vector2i:styles.apply(index,style)
-	car.select_vehicle(index,paint,styles.for_vehicle(index))
+	if style is Vector2i:styles.apply(index,progression.allowed_style(style))
+	car.select_vehicle(index,paint,garage_style(index))
 	car.set_cockpit(camera_mode in [1,2],camera_mode==1)
 	update_camera(1.0)
 	if style is Vector2i:save_profile()
@@ -876,6 +885,7 @@ func save_profile() -> void:
 	cfg.set_value("drive","name",dest_name)
 	jobs.save_to(cfg)
 	styles.save_to(cfg)
+	progression.save_to(cfg)
 	var status:=ProfileStorage.replace_text(PROFILE,cfg.encode_to_text())
 	if status!=OK:push_warning("Could not save NCR profile: "+error_string(status))
 

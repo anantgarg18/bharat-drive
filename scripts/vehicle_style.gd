@@ -1,7 +1,7 @@
 extends RefCounted
 
-const FINISHES: Array[String]=["Factory","Matte","Gloss"]
-const PLATES: Array[String]=["Stock","Ivory","Charcoal"]
+const FINISHES: Array[String]=["Factory","Matte","Gloss","Pearl"]
+const PLATES: Array[String]=["Stock","Ivory","Charcoal","Teal"]
 
 var saved: Dictionary={}
 

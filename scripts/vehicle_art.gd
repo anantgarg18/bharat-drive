@@ -53,7 +53,11 @@ static func finish_override(source: StandardMaterial3D,finish: int,materials: Di
 	var replacement:=source.duplicate() as StandardMaterial3D
 	replacement.roughness=0.76 if finish==1 else 0.17
 	replacement.metallic=0.08 if finish==1 else 0.46
-	replacement.clearcoat_enabled=false
+	replacement.clearcoat_enabled=finish==3
+	if finish==3:
+		replacement.roughness=0.31
+		replacement.albedo_color=source.albedo_color.lerp(Color("e4edf0"),0.26)
+		replacement.clearcoat=0.38
 	materials[source]=replacement
 	return replacement
 
@@ -63,7 +67,7 @@ static func mount_plates(vehicle: Node3D,index: int,style: int) -> void:
 	plates.name="CustomPlates"
 	vehicle.add_child(plates)
 	var ivory:=style==1
-	var paint:=mat(Color("efe6c9") if ivory else Color("242a31"),0.70)
+	var paint:=mat(Color("efe6c9") if ivory else (Color("13444a") if style==3 else Color("242a31")),0.70)
 	var ink:=Color("293139") if ivory else Color("f1e9d8")
 	var width:=clampf(dimensions.x*0.26,0.25,0.55)
 	for direction in [1.0,-1.0]:

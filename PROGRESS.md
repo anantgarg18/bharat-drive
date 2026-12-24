@@ -242,3 +242,7 @@ The Pataudi Road West expansion adds 16.416 km of mapped roads connected to the 
 ## development-v46
 
 Build 98 is the verified v0.45 baseline at ceefc4e. See the v0.45 branch acceptance record for both signed APKs. v0.46 implements direct NCR menu access, destination search and grouped driving settings. `test_v46_interface.gd` exercises the destination, recenter, preset and reset buttons at 1280×720 and 1600×720. Validate the exact dual APK build before tagging. Follow with per-profile offline progression and interrupted-save recovery on development-v47.
+
+## development-v47
+
+The NCR driving record and two reward milestones are implemented. `test_v47_progression.gd` checks live rewards, legacy job count migration, per-vehicle cosmetics, speed records and recovery from a truncated pending save. `tools/preview_v47_progression.gd` captures the locked and earned states. Verify the exact Android packaging before tagging. Continue the scheduled traffic work on development-v48.

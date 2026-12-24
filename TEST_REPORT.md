@@ -152,3 +152,7 @@ The Executive Sedan's 60 km/h dry braking distance moved from 7.578 m to 18.257 
 ## v0.46 interface
 
 `scripts/test_v46_interface.gd` selects a real Malviya Nagar route, recenters a panned map, changes the graphics preset, and resets altered touch controls through the settings buttons at 1280×720 and 1600×720. It verifies visible button bounds, touch rectangles and saved defaults. `tools/preview_v46_interface.gd` renders the actual interface at both sizes.
+
+## v0.47 progression and save reliability
+
+`scripts/test_v47_progression.gd` uses the real NCR scene to earn rewards, reload a profile saved before progression existed, preserve an independently stored vehicle style, leave a truncated `.pending` file, and recover the last committed profile. The next ordinary save safely replaces its staging file. Existing Classic career, sandbox and NCR job regressions remain in the integration suite.

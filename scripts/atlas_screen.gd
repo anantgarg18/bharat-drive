@@ -638,7 +638,7 @@ func set_map_pin(map_view: RouteMap) -> void:
 func open_garage() -> void:
 	selected=game.car.model
 	paint=game.car.paint_index
-	cosmetic_preview=game.styles.for_vehicle(selected)
+	cosmetic_preview=game.garage_style(selected)
 	show_garage()
 
 func show_garage() -> void:
@@ -647,7 +647,7 @@ func show_garage() -> void:
 	body.add_child(row)
 	var previous:=add_button(row,"<",func():
 		selected=posmod(selected-1,Catalog.NAMES.size())
-		cosmetic_preview=game.styles.for_vehicle(selected)
+		cosmetic_preview=game.garage_style(selected)
 		show_garage())
 	previous.size_flags_horizontal=Control.SIZE_SHRINK_END
 	previous.custom_minimum_size.x=54.0
@@ -657,7 +657,7 @@ func show_garage() -> void:
 	row.add_child(title)
 	var next:=add_button(row,">",func():
 		selected=posmod(selected+1,Catalog.NAMES.size())
-		cosmetic_preview=game.styles.for_vehicle(selected)
+		cosmetic_preview=game.garage_style(selected)
 		show_garage())
 	next.size_flags_horizontal=Control.SIZE_SHRINK_END
 	next.custom_minimum_size.x=54.0
@@ -682,10 +682,10 @@ func show_garage() -> void:
 	cosmetics.add_theme_constant_override("separation",10)
 	body.add_child(cosmetics)
 	add_button(cosmetics,"Finish · "+GarageStyles.FINISHES[cosmetic_preview.x],func():
-		cosmetic_preview.x=(cosmetic_preview.x+1)%GarageStyles.FINISHES.size()
+		cosmetic_preview.x=(cosmetic_preview.x+1)%game.progression.style_limits().x
 		show_garage())
 	add_button(cosmetics,"Plate · "+GarageStyles.PLATES[cosmetic_preview.y],func():
-		cosmetic_preview.y=(cosmetic_preview.y+1)%GarageStyles.PLATES.size()
+		cosmetic_preview.y=(cosmetic_preview.y+1)%game.progression.style_limits().y
 		show_garage())
 	add_button(cosmetics,"RESET COSMETICS",func():
 		cosmetic_preview=Vector2i.ZERO
@@ -709,6 +709,7 @@ func open_pause() -> void:
 	add_button(row,"FIND PLACE",open_search)
 	add_button(row,"DRIVING JOBS",open_jobs)
 	add_button(row,"SETTINGS",open_settings)
+	add_button(body,"DRIVING RECORD",open_progression)
 	add_button(body,"RETURN TO MAIN MENU",game.leave)
 	var bottom:=Control.new()
 	bottom.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -738,6 +739,24 @@ func open_jobs() -> void:
 		add_button(body,"%s  ·  %d completed"%[action,game.jobs.completed[index]],func():
 			if not game.begin_job(index):job_warning.text=notice)
 	body.add_child(job_warning)
+	add_button(body,"DRIVING RECORD",open_progression)
+
+func open_progression() -> void:
+	begin_panel("Driving record")
+	var stats:=settings_group(body,"NCR totals")
+	for value in ["Distance  %.1f km"%game.trip_km,"Best speed  %.0f km/h"%game.progression.best_kmh,
+		"Passenger trips  %d"%game.jobs.completed[0],"Cargo deliveries  %d"%game.jobs.completed[1]]:
+		stats.add_child(make_label(value,21))
+	var rewards:=settings_group(body,"Garage rewards")
+	var flags: int=game.progression.rewards
+	rewards.add_child(make_label("Pearl body finish",21))
+	rewards.add_child(make_label("Unlocked" if (flags & 1)!=0 else "Complete a passenger trip",17))
+	rewards.add_child(make_label("Teal number plate",21))
+	rewards.add_child(make_label("Unlocked" if (flags & 2)!=0 else "Complete a cargo delivery",17))
+	var links:=HBoxContainer.new()
+	body.add_child(links)
+	add_button(links,"DRIVING JOBS",open_jobs)
+	add_button(links,"GARAGE",open_garage)
 
 func settings_group(content: VBoxContainer, title: String) -> GridContainer:
 	var heading:=make_label(title,21)
