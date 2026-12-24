@@ -246,3 +246,14 @@ Build 98 is the verified v0.45 baseline at ceefc4e. See the v0.45 branch accepta
 ## development-v47
 
 The NCR driving record and two reward milestones are implemented. `test_v47_progression.gd` checks live rewards, legacy job count migration, per-vehicle cosmetics, speed records and recovery from a truncated pending save. `tools/preview_v47_progression.gd` captures the locked and earned states. Verify the exact Android packaging before tagging. Continue the scheduled traffic work on development-v48.
+
+### v0.47 signed checkpoint
+
+Build 101 packages `1506d83` as `0.47.0-rc.1` (1101). All 34 regression groups and the desktop preview gates passed. The Compatibility and Vulkan APKs both verified v1, v2 and v3 signatures. Candidate tag `v0.47-rc.1` points to the packaged source. Handset acceptance remains pending.
+
+- [Exact CI run](https://github.com/anantgarg18/bharat-drive/actions/runs/51651369216)
+- [Compatibility APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51651369216/artifacts/17795716040)
+- [Vulkan Mobile APK](https://github.com/anantgarg18/bharat-drive/actions/runs/51651369216/artifacts/17795183528)
+- [Genuine desktop renders](https://github.com/anantgarg18/bharat-drive/actions/runs/51651369216/artifacts/17794568710)
+
+The artifacts expire 2027-03-24 at 19:17:45 UTC. Continue on `development-v48` for the optional traffic schedule.
